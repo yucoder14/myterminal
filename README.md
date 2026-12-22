@@ -9,7 +9,7 @@
 - [ ] Render Man page correctly
 - [ ] handle arrow keys correctly
 - [ ] figure out how to parse
-- [ ] Set up CMake just for kicks
+- [x] Set up CMake just for kicks
 - [ ] Resizing text size
 - [ ] Cursor
 - [ ] Handle Unicode Characters
@@ -25,4 +25,8 @@ wxWidgets (brew install wxWidgets)
 c++
 
 # To compile 
-run make in src directory
+```
+cmake -B build
+cmake --build build
+./build/myterminal
+```
