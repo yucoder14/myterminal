@@ -1,7 +1,5 @@
 #include "terminal.h"
 
-/*** Constructor ******************************************************/
-
 Terminal::Terminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size)
 : wxWindow(parent, id, pos, size) {
@@ -10,7 +8,6 @@ Terminal::Terminal(
 	SetBackgroundColour(*wxBLACK);
 	GetSize(&windowWidth, &windowHeight);
 
-	// Set font
 	fontSize = 15;
 	SetFont(wxFont(
 		fontSize,
@@ -22,12 +19,10 @@ Terminal::Terminal(
 	fontHeight = dim.GetHeight();
 	fontWidth = dim.GetWidth();
 
-	// initialize grids and carets
 	gridHeight = windowHeight / fontHeight;
 	gridWidth = windowWidth / fontWidth;
 	grid.ResizeRenderGrid(gridHeight, gridWidth);	
 
-	// Spawn Shell
 	const char *shellPath = "/bin/bash";
 	const char * argv[] = {NULL};
 	int forkStatus = SpawnShell(
@@ -37,18 +32,14 @@ Terminal::Terminal(
 		Close(true);
 	}
 
-	// Set even handlers
 	this->Bind(wxEVT_PAINT, &Terminal::Render, this);
 	this->Bind(wxEVT_CHAR, &Terminal::ProcessKeyPress, this);
 	this->Bind(wxEVT_SIZE, &Terminal::ReSize, this);
 
-	// Start renderTimer 
 	renderTimer = new wxTimer(this, RenderTimerId);
 	this->Bind(wxEVT_TIMER, &Terminal::Timer, this);
-	renderTimer->Start(1); // I don't like this
+	renderTimer->Start(1);
 }
-
-/*** Terminal Related Stuff *******************************************/
 
 int Terminal::SpawnShell(
 	int *ptyMaster, int *shellPid, const char *shellPath, char * argv[]) {
@@ -56,7 +47,6 @@ int Terminal::SpawnShell(
 
 	switch (*shellPid) {
 		case -1:
-			//cout << "Cannot fork" << endl;
 			return -1;
 			break;
 		case 0:
@@ -85,8 +75,6 @@ void Terminal::ReadFromPty(int ptyMaster, deque<PtyData> *rawData) {
 	}
 }
 
-/*** Rendering *******************************************************/
-
 void Terminal::Render(wxPaintEvent& WXUNUSED(event)) {
 	wxPaintDC dc(this);
 
@@ -102,12 +90,10 @@ void Terminal::Render(wxPaintEvent& WXUNUSED(event)) {
 				y = i * fontHeight;
 				Cell *cell = grid.GetRenderGridElement(i, j);
 
-				// only draw if cell exists
 				if (cell != nullptr) {
 					int keycode = cell->keycode;
 					wxUniChar b((int) keycode);
 					
-					// for debuggin purposes
 					if (cell->lineBreak) {
 						dc.SetTextForeground(*wxRED);
 					} else {	
@@ -120,7 +106,6 @@ void Terminal::Render(wxPaintEvent& WXUNUSED(event)) {
 			}
 		}
 
-		// manually draw cursor
 		int row, col, x, y;
 		grid.GetRenderGridCaret(&row, &col);	
 		x = col * fontWidth;
@@ -131,11 +116,9 @@ void Terminal::Render(wxPaintEvent& WXUNUSED(event)) {
 	}
 }
 
-/*** Event Handling **************************************************/
-
 void Terminal::ProcessKeyPress(wxKeyEvent& event) {
 	int size = 0;
-	char out[10]; // this is prone to buffer overflow --> change to vector
+	char out[10];
 
 	wxChar unicode = event.GetUnicodeKey();
 	if (unicode != WXK_NONE) {

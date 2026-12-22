@@ -2,8 +2,6 @@
 
 using namespace GRID;
 
-/*** Getters **********************************************************/
-
 Cell *GRID::Grid::GetGridElement(int row, int col) {
 	return &grid.at(row).at(col);
 }	
@@ -32,13 +30,9 @@ vector<Cell> *GRID::Grid::GetRowAtCaret() {
 	return &grid.at(caretY);
 }	
 
-/*** Checkers *********************************************************/
-
 bool GRID::Grid::isNull(int row, int col) {
 	return grid.at(row).at(col).keycode == '\0';
 }	
-
-/*** Setters **********************************************************/
 
 void GRID::Grid::SetGridElement(char data) {
 	grid.at(caretY).at(caretX).keycode = data;	
@@ -52,8 +46,6 @@ void GRID::Grid::ClearCell(int row, int col) {
 void GRID::Grid::SetLineBreak() {
 	grid.at(caretY).at(caretX).lineBreak = true; 
 }	
-
-/*** Caret Manipulations *********************************************/
 
 void GRID::Grid::ZeroCaretX() {
 	caretX = 0;
@@ -84,8 +76,6 @@ void GRID::Grid::MoveCaret(int row, int col) {
 	caretY = row + rowTop;
 }	
 
-/*** Miscellaneous ****************************************************/
-
 void GRID::Grid::IncRowTop(int numRows) {
 	rowTop += numRows;
 }	
@@ -99,7 +89,6 @@ void GRID::Grid::AddNewLine(bool addTop) {
 	}	
 }	
 
-// TODO: Implement this
 void GRID::Grid::ResizeGrid(int rows, int cols) {
 	grid.resize(rows, vector<Cell>(cols));
 }	

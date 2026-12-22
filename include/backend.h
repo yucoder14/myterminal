@@ -9,14 +9,6 @@
 
 using namespace std;
 
-/* 
-	The Grid consists of many Cells, which contain various information about each
-	cell in the grid.
-
-	Grid is what handles caret movements, scrolling, and other tasks related to 
-	rendering. Grid should set up its parameters just right, so that the Terminal
-	can just "read off" of Grid and just draw characters
-*/
 namespace GRID {
 	typedef struct Cell Cell; 
 
@@ -68,15 +60,6 @@ namespace GRID {
 		int rowTop;
 	};	
 
-	/* 
-		Render grid is the interface between the two grids (main and alt) 
-		and the Terminal; it's weird to call it an interface, but the idea
-		is that this class will get data ("instructions?") from the Terminal 
-		and propagate it to the appropriate grid, which will then do necessary
-		parsing/manipulations
-	  	the renderCaret is what is used to get the elements from Grid's to then 
-		draw it on the screen 
-	*/
 	class RenderGrid {
 	public:
 		RenderGrid(int rows, int cols) {
@@ -113,16 +96,13 @@ namespace GRID {
 		void ResizeRenderGrid(int rows, int cols);
 
 	private:
-//		Caret caret; --> to indicate where the caret 
 		Grid mainGrid = Grid(0, 0);
 		Grid altGrid = Grid(0, 0);
 		Grid *renderGrid;
 
-		// these values should be screen coordinates
 		int renderCaretX, renderCaretY;
 		int renderCaretXPrev, renderCaretYPrev;
 		
-		// these values should be values derived from window sizes
 		int renderGridHeight, renderGridWidth;
 
 	};	

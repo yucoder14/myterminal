@@ -2,7 +2,6 @@
 
 using namespace GRID;
 
-/*** Getters **********************************************************/
 int GRID::RenderGrid::GetRenderGridHeight() {
 	return renderGridHeight; 
 }	
@@ -26,8 +25,6 @@ void GRID::RenderGrid::GetRenderGridCaret(int *row, int *col) {
 	*row = renderCaretY; 
 	*col = renderCaretX;
 }	
-
-/*** Setters **********************************************************/
 
 void GRID::RenderGrid::MoveRenderCaret(int row, int col) {
 	renderCaretX = col; 
@@ -56,7 +53,6 @@ void GRID::RenderGrid::SetRenderGridElement(PtyData *data) {
 			SetNewline();
 			break;
 		case ESCAPE:
-//			ParseEscapeCode(data);
 			break;
 		case ANSI:
 			SetAnsi(data);
@@ -82,7 +78,6 @@ void GRID::RenderGrid::SetBackspace() {
 }	
 
 void GRID::RenderGrid::SetTab() {
-	// tab space is 4 for now
 	renderGrid->IncCaretX(4);
 }	
 
@@ -99,8 +94,6 @@ void GRID::RenderGrid::SetNewline() {
 		renderGrid->AddNewLine(true);
 	}
 }	
-
-/*** Miscellaneous ****************************************************/
 
 void GRID::RenderGrid::FormatRawData(deque<PtyData> *rawData) {
 	while (!rawData->empty()) {

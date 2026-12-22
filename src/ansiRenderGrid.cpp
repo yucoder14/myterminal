@@ -21,53 +21,51 @@ void GRID::RenderGrid::SetAnsi(PtyData *ansi) {
 	}	
 
 	switch (parsedAnsi.mode) {
-		case 'C': // move caret # to the right 
+		case 'C':
 			arg = (parsedAnsi.args.empty()) ? 1 : parsedAnsi.args[0];
 			renderGrid->IncCaretX(arg);
 			renderCaretX += arg;		
 			break;
-		case 'H': // move caret to row #, col #
+		case 'H':
 			row = (parsedAnsi.args.empty()) ? 0 : parsedAnsi.args[0] - 1;
 			col = (parsedAnsi.args.empty()) ? 0 : parsedAnsi.args[1] - 1;
 			MoveRenderCaret(row, col);
 			break;
-		case 'J': // erase display
+		case 'J':
 			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
 			EraseScreen(arg);
 			break;
-		case 'K': // erase line 
+		case 'K':
 			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
 			EraseLine(arg);
 			break;
-		case 'P': // delete # characters from right to left
+		case 'P':
 			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
 			DeleteCharacters(arg);
 			break;
 	}	
 }	
 
-/*** Helper Functions *************************************************/
-
 void GRID::RenderGrid::EraseScreen(int arg) {
 	int row, col, startingIndex, endingIndex;
 
 	switch (arg) {
-		case 0: // erase from caret until end of screen
+		case 0:
 			startingIndex = renderCaretY * renderGridWidth + renderCaretX;
 			endingIndex = renderGridHeight * renderGridWidth;
 			break;
-		case 1: // erase from caret to beginning of screen
+		case 1:
 			startingIndex = 0;	
 			endingIndex = renderCaretY * renderGridWidth + renderCaretX;
 			break;
-		case 2: // erase entire screen
+		case 2:
 			startingIndex = 0;	
 			endingIndex = renderGridHeight * renderGridWidth;
 			break;
-		case 3:	// erase saved lines
+		case 3:
 			return;
 			break;
-		default: // should not reach this case... 
+		default:
 			return;
 			break;
 	}	
@@ -84,19 +82,19 @@ void GRID::RenderGrid::EraseLine(int arg) {
 	row = renderCaretY + renderGrid->GetRowTop();
 
 	switch (arg) {
-		case 0: // erase from caret to end of line
+		case 0:
 			startingIndex = renderCaretX;
 			endingIndex = renderGridWidth;
 			break;
-		case 1: // erase start of line to the caret
+		case 1:
 			startingIndex = 0;
 			endingIndex = renderCaretX;
 			break;
-		case 2: // erase entire line
+		case 2:
 			startingIndex = 0;
 			endingIndex = renderGridWidth;
 			break;
-		default: // should not reach this case
+		default:
 			break;
 	}	
 
@@ -107,7 +105,7 @@ void GRID::RenderGrid::EraseLine(int arg) {
 
 void GRID::RenderGrid::SetPrivateMode(int arg) {
 	switch(arg) { 
-		case 1049: // set alternate screen 
+		case 1049:
 			renderGrid = &altGrid;
 			renderCaretXPrev = renderCaretX;
 			renderCaretYPrev = renderCaretY;
@@ -119,7 +117,7 @@ void GRID::RenderGrid::SetPrivateMode(int arg) {
 
 void GRID::RenderGrid::UnsetPrivateMode(int arg) {
 	switch(arg) { 
-		case 1049: // unset alternate screen 
+		case 1049:
 			renderGrid = &mainGrid;
 			renderCaretX = renderCaretXPrev;
 			renderCaretY = renderCaretYPrev;
