@@ -14,19 +14,19 @@ include/              all headers
   main.h              MyApp: the wxApp entry point
   frame.h             MyFrame: the top-level window
   terminal.h          Terminal: the widget (pty, input, timer, painting)
-  backend.h           GRID::Cell, GRID::Grid, GRID::RenderGrid: the screen model
+  backend.h           Cell, Grid, RenderGrid: the screen model
   ptyData.h           PtyData and PtyDataType: tokens produced from the pty bytes
-  ansi.h              PANSI and ParseAnsiString: the CSI sequence parser
+  ansi.h              ParsedAnsi and parseAnsiString: the CSI sequence parser
   constants.h         escape sequences sent for the arrow keys
 src/                  one or more .cpp files per header
   main.cpp            MyApp::OnInit
   frame.cpp           MyFrame constructor
   terminal.cpp        Terminal: shell spawn, read, key input, timer, render, resize
-  ptyData.cpp         GetPtyData: byte-level tokenizer
-  ansi.cpp            ParseAnsiString
-  grid.cpp            GRID::Grid
-  renderGrid.cpp      GRID::RenderGrid: caret, dispatch, newline and scrolling
-  ansiRenderGrid.cpp  GRID::RenderGrid: CSI command handlers (erase, cursor, alternate screen)
+  ptyData.cpp         getPtyData: byte-level tokenizer
+  ansi.cpp            parseAnsiString
+  grid.cpp            Grid
+  renderGrid.cpp      RenderGrid: caret, dispatch, newline and scrolling
+  ansiRenderGrid.cpp  RenderGrid: CSI command handlers (erase, cursor, alternate screen)
 misc/                 ignored by git: experiments and scratch files
 build/                ignored by git: CMake build tree
 ```

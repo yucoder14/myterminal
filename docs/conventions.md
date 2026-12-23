@@ -2,11 +2,39 @@
 
 [← Architecture](../ARCHITECTURE.md)
 
-- **Indentation:** tabs.
-- **Naming:** types and methods use `PascalCase`; members and locals use `camelCase`; constants use `UPPER_SNAKE` (`ESCAPE_CHAR`). There is one exception, `Grid::isNull`.
-- **Spelling:** `CARRAIGE` and `SetCarraige` are misspelled consistently across files. Rename them in every file at once or not at all. `GetRenderGridiWidth` has a typo in its name.
-- **Method definitions:** written fully qualified (`GRID::RenderGrid::SetAnsi`) even in files that have `using namespace GRID;`.
-- **Headers:**
-  - Headers that are included in many places put `using namespace std;` at file scope, so every file that includes them gets it.
-  - Only `terminal.h` has an include guard (`#pragma once`). The other headers rely on each translation unit including them only once.
-- **Comments:** the source files currently contain no comments. Design notes belong in `docs/`, and the research log is `notes.md`.
+## Naming
+
+| Kind | Style | Examples |
+|---|---|---|
+| Classes, structs, enums | `PascalCase` | `RenderGrid`, `ParsedAnsi`, `PtyDataType` |
+| Functions and methods | `camelCase` | `getPtyData`, `setNewline`, `onResize` |
+| Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
+| Member variables | `snake_case` | `render_caret_x`, `row_top`, `pty_master` |
+| Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `RENDER_TIMER_ID`, `CARRIAGE` |
+| Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_BACKEND_H` |
+
+- **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`). Calls into the wx API and wx macros keep their own names.
+- **Event handlers** are named `on<Event>` (`onTimer`, `onResize`). `render` and `processKeyPress` say what they do instead.
+- **Parameters** should not shadow members. Give them a distinct name (`master_fd`, not `pty_master`).
+
+## Headers
+
+- Every header has an `#ifndef MYTERMINAL_<FILE>_H` / `#define` / `#endif` guard. Do not use `#pragma once`.
+- **No `using namespace` in any header.** Write every standard-library name in full: `std::vector`, `std::deque`.
+- Do not use `typedef struct X X;`. It is not needed in C++.
+- **Include what you use.** A header includes only what its declarations need. Includes needed only by the implementation (POSIX headers, `<regex>`, `<iostream>`, `constants.h`) go in the `.cpp` file.
+- Include order: the file's own header, then standard-library headers, then system and POSIX headers, then wx headers, then other project headers.
+
+## Source files
+
+- Source files also write `std::` in full instead of using `using namespace`.
+- Methods are defined outside the class body with the class name (`void RenderGrid::setAnsi(...)`). Only constructors are defined inline in the header.
+
+## Formatting
+
+- Indent with tabs.
+- Write pointers and references next to the name: `PtyData *data`, `wxKeyEvent &event`.
+
+## Comments
+
+The source files have no comments. Design notes belong in `docs/`, and the research log is `notes.md`.

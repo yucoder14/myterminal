@@ -1,66 +1,71 @@
 #include "backend.h"
 
-void GRID::RenderGrid::SetAnsi(PtyData *ansi) {
-	string str(ansi->ansicode.begin(), ansi->ansicode.end());
-	PANSI parsedAnsi = ParseAnsiString(str); 
+#include <iostream>
+#include <string>
+
+#include "ansi.h"
+
+void RenderGrid::setAnsi(PtyData *ansi) {
+	std::string str(ansi->ansicode.begin(), ansi->ansicode.end());
+	ParsedAnsi parsed_ansi = parseAnsiString(str); 
 	int arg, row, col;
 
-	if (parsedAnsi.privateMode) {
-		switch (parsedAnsi.mode) {	
+	if (parsed_ansi.private_mode) {
+		switch (parsed_ansi.mode) {	
 			case 'h':
-				arg = parsedAnsi.args[0];
-				SetPrivateMode(arg);
+				arg = parsed_ansi.args[0];
+				setPrivateMode(arg);
 				break;
 			case 'l': 
-				arg = parsedAnsi.args[0];
-				UnsetPrivateMode(arg);
+				arg = parsed_ansi.args[0];
+				unsetPrivateMode(arg);
 				break;
 		}	
 
 		return;
 	}	
 
-	switch (parsedAnsi.mode) {
+	switch (parsed_ansi.mode) {
 		case 'C':
-			arg = (parsedAnsi.args.empty()) ? 1 : parsedAnsi.args[0];
-			renderGrid->IncCaretX(arg);
-			renderCaretX += arg;		
+			arg = (parsed_ansi.args.empty()) ? 1 : parsed_ansi.args[0];
+			render_grid->incCaretX(arg);
+			render_caret_x += arg;		
 			break;
 		case 'H':
-			row = (parsedAnsi.args.empty()) ? 0 : parsedAnsi.args[0] - 1;
-			col = (parsedAnsi.args.empty()) ? 0 : parsedAnsi.args[1] - 1;
-			MoveRenderCaret(row, col);
+			row = (parsed_ansi.args.empty()) ? 0 : parsed_ansi.args[0] - 1;
+			col = (parsed_ansi.args.empty()) ? 0 : parsed_ansi.args[1] - 1;
+			moveRenderCaret(row, col);
 			break;
 		case 'J':
-			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
-			EraseScreen(arg);
+			arg = (parsed_ansi.args.empty()) ? 0 :  parsed_ansi.args[0];
+			eraseScreen(arg);
 			break;
 		case 'K':
-			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
-			EraseLine(arg);
+			arg = (parsed_ansi.args.empty()) ? 0 :  parsed_ansi.args[0];
+			eraseLine(arg);
 			break;
 		case 'P':
-			arg = (parsedAnsi.args.empty()) ? 0 :  parsedAnsi.args[0];
-			DeleteCharacters(arg);
+			arg = (parsed_ansi.args.empty()) ? 0 :  parsed_ansi.args[0];
+			deleteCharacters(arg);
 			break;
 	}	
 }	
 
-void GRID::RenderGrid::EraseScreen(int arg) {
-	int row, col, startingIndex, endingIndex;
+void RenderGrid::eraseScreen(int arg) {
+	int row, col, starting_index, ending_index;
 
 	switch (arg) {
 		case 0:
-			startingIndex = renderCaretY * renderGridWidth + renderCaretX;
-			endingIndex = renderGridHeight * renderGridWidth;
+			starting_index = render_caret_y * render_grid_width + render_caret_x;
+			ending_index = render_grid_height * render_grid_width;
 			break;
 		case 1:
-			startingIndex = 0;	
-			endingIndex = renderCaretY * renderGridWidth + renderCaretX;
+			starting_index = 0;	
+			ending_index = render_caret_y * render_grid_width + render_caret_x;
 			break;
 		case 2:
-			startingIndex = 0;	
-			endingIndex = renderGridHeight * renderGridWidth;
+			starting_index = 0;	
+			ending_index = render_grid_height * render_grid_width;
 			break;
 		case 3:
 			return;
@@ -70,74 +75,74 @@ void GRID::RenderGrid::EraseScreen(int arg) {
 			break;
 	}	
 
-	for (int i = startingIndex; i < endingIndex; i++) {
-		row = i / renderGridWidth + renderGrid->GetRowTop(); 	
-		col = i % renderGridWidth;
-		renderGrid->ClearCell(row, col);
+	for (int i = starting_index; i < ending_index; i++) {
+		row = i / render_grid_width + render_grid->getRowTop(); 	
+		col = i % render_grid_width;
+		render_grid->clearCell(row, col);
 	}	
 }	
 
-void GRID::RenderGrid::EraseLine(int arg) {
-	int startingIndex, endingIndex, row;
-	row = renderCaretY + renderGrid->GetRowTop();
+void RenderGrid::eraseLine(int arg) {
+	int starting_index, ending_index, row;
+	row = render_caret_y + render_grid->getRowTop();
 
 	switch (arg) {
 		case 0:
-			startingIndex = renderCaretX;
-			endingIndex = renderGridWidth;
+			starting_index = render_caret_x;
+			ending_index = render_grid_width;
 			break;
 		case 1:
-			startingIndex = 0;
-			endingIndex = renderCaretX;
+			starting_index = 0;
+			ending_index = render_caret_x;
 			break;
 		case 2:
-			startingIndex = 0;
-			endingIndex = renderGridWidth;
+			starting_index = 0;
+			ending_index = render_grid_width;
 			break;
 		default:
 			break;
 	}	
 
-	for (int i = startingIndex; i < endingIndex; i++) {
-		renderGrid->ClearCell(row, i);
+	for (int i = starting_index; i < ending_index; i++) {
+		render_grid->clearCell(row, i);
 	}	
 }	
 
-void GRID::RenderGrid::SetPrivateMode(int arg) {
+void RenderGrid::setPrivateMode(int arg) {
 	switch(arg) { 
 		case 1049:
-			renderGrid = &altGrid;
-			renderCaretXPrev = renderCaretX;
-			renderCaretYPrev = renderCaretY;
+			render_grid = &alt_grid;
+			render_caret_x_prev = render_caret_x;
+			render_caret_y_prev = render_caret_y;
 			break;
 		default: 
 			break;
 	}	
 }	
 
-void GRID::RenderGrid::UnsetPrivateMode(int arg) {
+void RenderGrid::unsetPrivateMode(int arg) {
 	switch(arg) { 
 		case 1049:
-			renderGrid = &mainGrid;
-			renderCaretX = renderCaretXPrev;
-			renderCaretY = renderCaretYPrev;
+			render_grid = &main_grid;
+			render_caret_x = render_caret_x_prev;
+			render_caret_y = render_caret_y_prev;
 			break;
 		default: 
 			break;
 	}	
 }	
 
-void GRID::RenderGrid::DeleteCharacters(int arg) {
-	int row = renderCaretY;
-	int col = renderCaretX; 
+void RenderGrid::deleteCharacters(int arg) {
+	int row = render_caret_y;
+	int col = render_caret_x; 
 
-	while (!renderGrid->isNull(row, col)) {
+	while (!render_grid->isNull(row, col)) {
 		col++;
 	}	
 
 	for (int i = col - 1; i > col - arg - 1; i--) {
-		cout << "deleting cells: " << row << " " << i << endl;
-		renderGrid->ClearCell(row, i);
+		std::cout << "deleting cells: " << row << " " << i << std::endl;
+		render_grid->clearCell(row, i);
 	}	
 }	
 

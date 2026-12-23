@@ -1,6 +1,8 @@
 #include "ptyData.h"
 
-void GetPtyData(PtyData *data, char b, vector<char> *tmp, bool *ESC, bool *CSI) {
+#include <cctype>
+
+void getPtyData(PtyData *data, char b, std::vector<char> *tmp, bool *esc, bool *csi) {
 	switch (b) {
 		case BELL_CHAR:	
 			data->type = BELL;
@@ -14,26 +16,26 @@ void GetPtyData(PtyData *data, char b, vector<char> *tmp, bool *ESC, bool *CSI) 
 		case NEWLINE_CHAR: 
 			data->type = NEWLINE;
 			break;
-		case CARRAIGE_CHAR:
-			data->type = CARRAIGE;
+		case CARRIAGE_CHAR:
+			data->type = CARRIAGE;
 			break;
 		case ESCAPE_CHAR: 
-			*ESC = true;
+			*esc = true;
 			break;
 		default:
-			if (*ESC) {
+			if (*esc) {
 				if (b == '[') {
-					*CSI = true;
-					*ESC = false;
+					*csi = true;
+					*esc = false;
 				} else {
-					*ESC = false;
+					*esc = false;
 					data->type = ESCAPE;
 					data->ansicode.push_back(b);
 				}
-			} else if (*CSI) {
+			} else if (*csi) {
 				tmp->push_back(b);
-				if (isalpha(static_cast<unsigned char>(b)) || b == '@') {
-					*CSI = false;
+				if (std::isalpha(static_cast<unsigned char>(b)) || b == '@') {
+					*csi = false;
 					data->type = ANSI;
 					data->ansicode.swap(*tmp);
 					tmp->clear();

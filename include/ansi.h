@@ -1,15 +1,16 @@
-#include <regex> 
+#ifndef MYTERMINAL_ANSI_H
+#define MYTERMINAL_ANSI_H
+
 #include <string>
 #include <vector>
 
-using namespace std;
-
-typedef struct PANSI PANSI;
-struct PANSI { 
-	bool setMode = false;  
-	bool privateMode = false;
+struct ParsedAnsi {
+	bool set_mode = false;
+	bool private_mode = false;
 	char mode;
-	vector<int> args;
+	std::vector<int> args;
 };
 
-PANSI ParseAnsiString(string str);
+ParsedAnsi parseAnsiString(std::string str);
+
+#endif

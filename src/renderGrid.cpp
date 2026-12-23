@@ -1,112 +1,112 @@
-#include "backend.h" 
+#include "backend.h"
 
-using namespace GRID;
+#include <algorithm>
 
-int GRID::RenderGrid::GetRenderGridHeight() {
-	return renderGridHeight; 
+int RenderGrid::getRenderGridHeight() {
+	return render_grid_height; 
 }	
 
-int GRID::RenderGrid::GetRenderGridiWidth() {
-	return renderGridWidth;
+int RenderGrid::getRenderGridWidth() {
+	return render_grid_width;
 }	
 
-Cell *GRID::RenderGrid::GetRenderGridElement(int row, int col) {
-	int newRow = row + renderGrid->GetRowTop();
+Cell *RenderGrid::getRenderGridElement(int row, int col) {
+	int new_row = row + render_grid->getRowTop();
 
-	return renderGrid->GetGridElement(newRow, col);	
+	return render_grid->getGridElement(new_row, col);	
 }	
 
-void GRID::RenderGrid::GetRenderGridDimensions(int *height, int *width) {
-	*height = renderGrid->GetNumRows();	
-	*width = renderGrid->GetNumCols();
+void RenderGrid::getRenderGridDimensions(int *height, int *width) {
+	*height = render_grid->getNumRows();	
+	*width = render_grid->getNumCols();
 }	
 
-void GRID::RenderGrid::GetRenderGridCaret(int *row, int *col) {
-	*row = renderCaretY; 
-	*col = renderCaretX;
+void RenderGrid::getRenderGridCaret(int *row, int *col) {
+	*row = render_caret_y; 
+	*col = render_caret_x;
 }	
 
-void GRID::RenderGrid::MoveRenderCaret(int row, int col) {
-	renderCaretX = col; 
-	renderCaretY = row;
+void RenderGrid::moveRenderCaret(int row, int col) {
+	render_caret_x = col; 
+	render_caret_y = row;
 
-	renderGrid->MoveCaret(row, col);	
+	render_grid->moveCaret(row, col);	
 }	
 
-void GRID::RenderGrid::SetRenderGridElement(PtyData *data) {
+void RenderGrid::setRenderGridElement(PtyData *data) {
 	switch (data->type) {
 		case PRINTABLE:
-			SetPrintable(data);
+			setPrintable(data);
 			break;
 		case BACKSPACE:
-			SetBackspace();
+			setBackspace();
 			break;
 		case TAB:
-			SetTab();
+			setTab();
 			break;
 		case BELL:
 			break;
-		case CARRAIGE:
-			SetCarraige();
+		case CARRIAGE:
+			setCarriage();
 			break;
 		case NEWLINE:
-			SetNewline();
+			setNewline();
 			break;
 		case ESCAPE:
 			break;
 		case ANSI:
-			SetAnsi(data);
+			setAnsi(data);
 			break;
 	}
 }	
 
-void GRID::RenderGrid::SetPrintable(PtyData *data) {
-	renderGrid->SetGridElement(data->keycode);
-	renderGrid->IncCaretX(1);
-	renderCaretX = (renderCaretX + 1) % renderGridWidth;
+void RenderGrid::setPrintable(PtyData *data) {
+	render_grid->setGridElement(data->keycode);
+	render_grid->incCaretX(1);
+	render_caret_x = (render_caret_x + 1) % render_grid_width;
 
-	if (renderGrid->GetCaretX() == renderGrid->GetNumCols()) {
-		renderGrid->ZeroCaretX();
-		SetNewline();
-		renderGrid->SetLineBreak();
+	if (render_grid->getCaretX() == render_grid->getNumCols()) {
+		render_grid->zeroCaretX();
+		setNewline();
+		render_grid->setLineBreak();
 	}	
 }	
 
-void GRID::RenderGrid::SetBackspace() {
-	renderGrid->DecCaretX(1);
-	renderCaretX--;
+void RenderGrid::setBackspace() {
+	render_grid->decCaretX(1);
+	render_caret_x--;
 }	
 
-void GRID::RenderGrid::SetTab() {
-	renderGrid->IncCaretX(4);
+void RenderGrid::setTab() {
+	render_grid->incCaretX(4);
 }	
 
-void GRID::RenderGrid::SetCarraige() {
-	renderGrid->ZeroCaretX();
-	renderCaretX = 0;
+void RenderGrid::setCarriage() {
+	render_grid->zeroCaretX();
+	render_caret_x = 0;
 }	
 
-void GRID::RenderGrid::SetNewline() {
-	renderGrid->IncCaretY(1); 
-	renderCaretY = min(renderGridHeight - 1, ++renderCaretY);
-	if (renderGrid->GetCaretY() == 
-			renderGrid->GetNumRows()) {
-		renderGrid->AddNewLine(true);
+void RenderGrid::setNewline() {
+	render_grid->incCaretY(1); 
+	render_caret_y = std::min(render_grid_height - 1, ++render_caret_y);
+	if (render_grid->getCaretY() == 
+			render_grid->getNumRows()) {
+		render_grid->addNewLine(true);
 	}
 }	
 
-void GRID::RenderGrid::FormatRawData(deque<PtyData> *rawData) {
-	while (!rawData->empty()) {
-		PtyData data = rawData->at(0);
-		SetRenderGridElement(&data);
-		rawData->pop_front();
+void RenderGrid::formatRawData(std::deque<PtyData> *queue) {
+	while (!queue->empty()) {
+		PtyData data = queue->at(0);
+		setRenderGridElement(&data);
+		queue->pop_front();
 	}
 }	
 
-void GRID::RenderGrid::ResizeRenderGrid(int rows, int cols) {
-	renderGridHeight = rows; 
-	renderGridWidth = cols;
+void RenderGrid::resizeRenderGrid(int rows, int cols) {
+	render_grid_height = rows; 
+	render_grid_width = cols;
 
-	mainGrid.ResizeGrid(rows, cols); 
-	altGrid.ResizeGrid(rows, cols); 
+	main_grid.resizeGrid(rows, cols); 
+	alt_grid.resizeGrid(rows, cols); 
 }	

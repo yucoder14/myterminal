@@ -1,109 +1,104 @@
-#include <string>
-#include <vector>
-#include <tuple>
+#ifndef MYTERMINAL_BACKEND_H
+#define MYTERMINAL_BACKEND_H
+
 #include <deque>
-#include <iostream>
+#include <vector>
 
 #include "ptyData.h"
-#include "ansi.h"
 
-using namespace std;
+struct Cell {
+	char keycode = 0;
+	bool line_break = false;
+};
 
-namespace GRID {
-	typedef struct Cell Cell; 
+class Grid {
+public:
+	Grid(int rows, int cols) {
+		grid.resize(rows, std::vector<Cell>(cols));
+		screen_height = rows;
+		screen_width = cols;
+		caret_x = 0;
+		caret_y = 0;
+		row_top = 0;
+	}
 
-	struct Cell {
-		char keycode = 0; 
-		bool lineBreak = false;
-	};	
-	
-	class Grid {
-	public: 
-		Grid(int rows, int cols) {
-			grid.resize(rows, vector<Cell>(cols));
-			screenHeight = rows;
-			screenWidth = cols;
-			caretX = 0;
-			caretY = 0;
-			rowTop = 0;
-		}	
+	Cell *getGridElement(int row, int col);
+	int getCaretX();
+	int getCaretY();
+	int getRowTop();
+	int getNumRows();
+	int getNumCols();
+	std::vector<Cell> *getRowAtCaret();
 
-		Cell *GetGridElement(int row, int col);
-		int GetCaretX();
-		int GetCaretY();
-		int GetRowTop();
-		int GetNumRows();
-		int GetNumCols();
-		vector<Cell> *GetRowAtCaret();
+	bool isNull(int row, int col);
 
-		bool isNull(int row, int col);
+	void setGridElement(char data);
+	void clearCell(int row, int col);
+	void setLineBreak();
 
-		void SetGridElement(char data);
-		void ClearCell(int row, int col);
-		void SetLineBreak();
-		
-		void ZeroCaretX();
-		void ZeroCaretY();
-		void IncCaretX(int inc);
-		void IncCaretY(int inc);
-		void DecCaretX(int dec);
-		void DecCaretY(int dec);
-		void MoveCaret(int row, int col);
+	void zeroCaretX();
+	void zeroCaretY();
+	void incCaretX(int inc);
+	void incCaretY(int inc);
+	void decCaretX(int dec);
+	void decCaretY(int dec);
+	void moveCaret(int row, int col);
 
-		void IncRowTop(int numRows);
-		void AddNewLine(bool addTop);
-		void ResizeGrid(int rows, int cols);
-	private:
-		vector<vector<Cell>> grid;	 
-		int caretX, caretY;
-		int screenHeight, screenWidth;
-		int rowTop;
-	};	
+	void incRowTop(int num_rows);
+	void addNewLine(bool add_top);
+	void resizeGrid(int rows, int cols);
+private:
+	std::vector<std::vector<Cell>> grid;
+	int caret_x, caret_y;
+	int screen_height, screen_width;
+	int row_top;
+};
 
-	class RenderGrid {
-	public:
-		RenderGrid(int rows, int cols) {
-			mainGrid.ResizeGrid(rows, cols);
-			altGrid.ResizeGrid(rows, cols);
-			renderGridHeight = rows;
-			renderGridWidth = cols;
-			renderGrid = &mainGrid;
-		}	
+class RenderGrid {
+public:
+	RenderGrid(int rows, int cols) {
+		main_grid.resizeGrid(rows, cols);
+		alt_grid.resizeGrid(rows, cols);
+		render_grid_height = rows;
+		render_grid_width = cols;
+		render_grid = &main_grid;
+	}
 
-		int GetRenderGridHeight();
-		int GetRenderGridiWidth();
-		Cell *GetRenderGridElement(int renderCaretX, int renderCaretY);
-		void GetRenderGridDimensions(int *height, int *width);
-		void GetRenderGridCaret(int *row, int *col);
+	int getRenderGridHeight();
+	int getRenderGridWidth();
+	Cell *getRenderGridElement(int row, int col);
+	void getRenderGridDimensions(int *height, int *width);
+	void getRenderGridCaret(int *row, int *col);
 
-		void MoveRenderCaret(int row, int col);
-		void SetRenderGridElement(PtyData *data);
-		void SetPrintable(PtyData *data);
-		void SetBackspace();
-		void SetTab();
-		void SetCarraige();
-		void SetNewline();
-		void SetEscape();
+	void moveRenderCaret(int row, int col);
+	void setRenderGridElement(PtyData *data);
+	void setPrintable(PtyData *data);
+	void setBackspace();
+	void setTab();
+	void setCarriage();
+	void setNewline();
+	void setEscape();
 
-		void EraseScreen(int arg);
-		void EraseLine(int arg);
-		void SetPrivateMode(int arg);
-		void UnsetPrivateMode(int arg);
-		void DeleteCharacters(int arg);
-		void SetAnsi(PtyData *ansi);
+	void eraseScreen(int arg);
+	void eraseLine(int arg);
+	void setPrivateMode(int arg);
+	void unsetPrivateMode(int arg);
+	void deleteCharacters(int arg);
+	void setAnsi(PtyData *ansi);
 
-		void FormatRawData(deque<PtyData> *rawData); 
-		void ResizeRenderGrid(int rows, int cols);
+	void formatRawData(std::deque<PtyData> *queue);
+	void resizeRenderGrid(int rows, int cols);
 
-	private:
-		Grid mainGrid = Grid(0, 0);
-		Grid altGrid = Grid(0, 0);
-		Grid *renderGrid;
+private:
+	Grid main_grid = Grid(0, 0);
+	Grid alt_grid = Grid(0, 0);
+	Grid *render_grid;
 
-		int renderCaretX, renderCaretY;
-		int renderCaretXPrev, renderCaretYPrev;
-		
-		int renderGridHeight, renderGridWidth;
+	int render_caret_x, render_caret_y;
+	int render_caret_x_prev, render_caret_y_prev;
 
-	};	
-}	
+	int render_grid_height, render_grid_width;
+
+};
+
+#endif

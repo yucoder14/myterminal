@@ -1,33 +1,32 @@
-#include <vector>
-#include <string>
-#include <iostream>
+#ifndef MYTERMINAL_PTYDATA_H
+#define MYTERMINAL_PTYDATA_H
 
-using namespace std;
+#include <vector>
 
 constexpr char BELL_CHAR = 7;
 constexpr char BACKSPACE_CHAR = 8;
 constexpr char TAB_CHAR = 9;
 constexpr char NEWLINE_CHAR = 10;
-constexpr char CARRAIGE_CHAR = 13;
+constexpr char CARRIAGE_CHAR = 13;
 constexpr char ESCAPE_CHAR = 27;
-
-typedef struct PtyData PtyData;
 
 enum PtyDataType {
 	PRINTABLE,
 	BACKSPACE,
 	TAB,
 	BELL,
-	CARRAIGE,
+	CARRIAGE,
 	NEWLINE,
 	ESCAPE,
 	ANSI
 };
 
 struct PtyData {
-	enum PtyDataType type; 
+	PtyDataType type;
 	char keycode;
-	vector<char> ansicode;
+	std::vector<char> ansicode;
 };
 
-void GetPtyData(PtyData *data, char b, vector<char> *tmp, bool *ESC, bool *CSI);
+void getPtyData(PtyData *data, char b, std::vector<char> *tmp, bool *esc, bool *csi);
+
+#endif

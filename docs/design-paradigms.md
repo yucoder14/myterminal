@@ -5,13 +5,13 @@
 | Paradigm | Where | Why |
 |---|---|---|
 | **Layered architecture, with the model kept apart from the view** | the GUI, controller, parsing and model layers (see [ARCHITECTURE.md](../ARCHITECTURE.md)) | The terminal core has no dependency on the GUI toolkit, so it can be tested on its own and the toolkit can be replaced. |
-| **Single-threaded event loop with polling** | `wxTimer` (1 ms) + non-blocking `select` + `waitpid(WNOHANG)` in `Terminal::Timer` | Everything, the grid included, runs on the wx main thread, so no locks are needed. `notes.md` records that `wxThread` was considered and rejected for this reason. The cost is a wake-up every millisecond even when nothing is happening. |
-| **Pipeline / producer–consumer** | bytes → `GetPtyData` → `deque<PtyData>` → `FormatRawData` → `Grid` → `Render` | Each stage has one job. The queue separates tokenizing from applying the tokens. |
-| **Finite state machine** | `GetPtyData` (normal / `ESC` / `CSI` states) | Escape sequences arrive one byte at a time and are a regular language. A state machine is the simplest correct way to recognize them. |
-| **Tagged union and `switch` dispatch** | `PtyData.type`, then `SetRenderGridElement`, then `SetAnsi`, then the per-mode handlers | A command-dispatch table. Supporting a new control character or CSI command means adding one `case` and one handler method. |
-| **State switched through a pointer** | `RenderGrid::renderGrid` → `mainGrid` or `altGrid` | Every operation acts on "the active screen" without checking which one it is. |
-| **Offset-based scrolling** | `Grid::rowTop` | Scrolling costs O(1), and the history is kept with nothing copied. |
-| **Immediate-mode rendering** | `Render` redraws every visible cell on each paint event | Simple, and always matches the model, so there is no dirty-region tracking to get wrong. Fast enough at terminal grid sizes. |
+| **Single-threaded event loop with polling** | `wxTimer` (1 ms) + non-blocking `select` + `waitpid(WNOHANG)` in `Terminal::onTimer` | Everything, the grid included, runs on the wx main thread, so no locks are needed. `notes.md` records that `wxThread` was considered and rejected for this reason. The cost is a wake-up every millisecond even when nothing is happening. |
+| **Pipeline / producer–consumer** | bytes → `getPtyData` → `std::deque<PtyData>` → `formatRawData` → `Grid` → `render` | Each stage has one job. The queue separates tokenizing from applying the tokens. |
+| **Finite state machine** | `getPtyData` (normal / `esc` / `csi` states) | Escape sequences arrive one byte at a time and are a regular language. A state machine is the simplest correct way to recognize them. |
+| **Tagged union and `switch` dispatch** | `PtyData.type`, then `setRenderGridElement`, then `setAnsi`, then the per-mode handlers | A command-dispatch table. Supporting a new control character or CSI command means adding one `case` and one handler method. |
+| **State switched through a pointer** | `RenderGrid::render_grid` → `main_grid` or `alt_grid` | Every operation acts on "the active screen" without checking which one it is. |
+| **Offset-based scrolling** | `Grid::row_top` | Scrolling costs O(1), and the history is kept with nothing copied. |
+| **Immediate-mode rendering** | `render` redraws every visible cell on each paint event | Simple, and always matches the model, so there is no dirty-region tracking to get wrong. Fast enough at terminal grid sizes. |
 | **Dynamic event binding** | `Bind(wxEVT_…, &Terminal::…, this)` | The modern wx style, used instead of static event tables. Handlers are ordinary member functions. |
-| **Echo-driven input** | `ProcessKeyPress` only writes to the pty | The terminal's line discipline and the shell decide what appears on screen, as in a real terminal. |
-| **C-style interfaces** | output parameters through pointers (`GetPtyData`, `GetRenderGridCaret`), `typedef struct`, POSIX calls | Close to the POSIX APIs the program wraps. This is a style choice, not a requirement. |
+| **Echo-driven input** | `processKeyPress` only writes to the pty | The terminal's line discipline and the shell decide what appears on screen, as in a real terminal. |
+| **C-style interfaces** | output parameters through pointers (`getPtyData`, `getRenderGridCaret`), plain structs, POSIX calls | Close to the POSIX APIs the program wraps. This is a style choice, not a requirement. |

@@ -1,6 +1,6 @@
 #include "frame.h"
 
-MyFrame::MyFrame(const wxString& title)
+MyFrame::MyFrame(const wxString &title)
 : wxFrame(nullptr, wxID_ANY, title, wxDefaultPosition, wxSize(600,400)) {
 	wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
 

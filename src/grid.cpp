@@ -1,94 +1,92 @@
 #include "backend.h"
 
-using namespace GRID;
-
-Cell *GRID::Grid::GetGridElement(int row, int col) {
+Cell *Grid::getGridElement(int row, int col) {
 	return &grid.at(row).at(col);
 }	
 
-int GRID::Grid::GetCaretX() {
-	return caretX; 
+int Grid::getCaretX() {
+	return caret_x; 
 }	
 
-int GRID::Grid::GetCaretY() {
-	return caretY;
+int Grid::getCaretY() {
+	return caret_y;
 }	
 
-int GRID::Grid::GetRowTop() {
-	return rowTop;
+int Grid::getRowTop() {
+	return row_top;
 }	
 
-int GRID::Grid::GetNumRows() {
+int Grid::getNumRows() {
 	return grid.size();
 }	
 
-int GRID::Grid::GetNumCols() {
+int Grid::getNumCols() {
 	return grid.at(0).size();
 }	
 
-vector<Cell> *GRID::Grid::GetRowAtCaret() {
-	return &grid.at(caretY);
+std::vector<Cell> *Grid::getRowAtCaret() {
+	return &grid.at(caret_y);
 }	
 
-bool GRID::Grid::isNull(int row, int col) {
+bool Grid::isNull(int row, int col) {
 	return grid.at(row).at(col).keycode == '\0';
 }	
 
-void GRID::Grid::SetGridElement(char data) {
-	grid.at(caretY).at(caretX).keycode = data;	
+void Grid::setGridElement(char data) {
+	grid.at(caret_y).at(caret_x).keycode = data;	
 }	
 
-void GRID::Grid::ClearCell(int row, int col) {
-	grid.at(row).at(col).lineBreak = false;
+void Grid::clearCell(int row, int col) {
+	grid.at(row).at(col).line_break = false;
 	grid.at(row).at(col).keycode = '\0';
 }	
 
-void GRID::Grid::SetLineBreak() {
-	grid.at(caretY).at(caretX).lineBreak = true; 
+void Grid::setLineBreak() {
+	grid.at(caret_y).at(caret_x).line_break = true; 
 }	
 
-void GRID::Grid::ZeroCaretX() {
-	caretX = 0;
+void Grid::zeroCaretX() {
+	caret_x = 0;
 }	
 
-void GRID::Grid::ZeroCaretY() {
-	caretY = 0;
+void Grid::zeroCaretY() {
+	caret_y = 0;
 }	
 
-void GRID::Grid::IncCaretX(int inc) {
-	caretX += inc;
+void Grid::incCaretX(int inc) {
+	caret_x += inc;
 }	
 
-void GRID::Grid::IncCaretY(int inc) {
-	caretY += inc;
+void Grid::incCaretY(int inc) {
+	caret_y += inc;
 }	
 
-void GRID::Grid::DecCaretX(int dec) {
-	caretX -= dec;
+void Grid::decCaretX(int dec) {
+	caret_x -= dec;
 }	
 
-void GRID::Grid::DecCaretY(int dec) {
-	caretY -= dec;
+void Grid::decCaretY(int dec) {
+	caret_y -= dec;
 }	
 
-void GRID::Grid::MoveCaret(int row, int col) {
-	caretX = col;
-	caretY = row + rowTop;
+void Grid::moveCaret(int row, int col) {
+	caret_x = col;
+	caret_y = row + row_top;
 }	
 
-void GRID::Grid::IncRowTop(int numRows) {
-	rowTop += numRows;
+void Grid::incRowTop(int num_rows) {
+	row_top += num_rows;
 }	
 
-void GRID::Grid::AddNewLine(bool addTop) {
-	vector<Cell> newline;
-	newline.resize(GetNumCols());
+void Grid::addNewLine(bool add_top) {
+	std::vector<Cell> newline;
+	newline.resize(getNumCols());
 	grid.push_back(newline);
-	if (addTop) {
-		rowTop++;
+	if (add_top) {
+		row_top++;
 	}	
 }	
 
-void GRID::Grid::ResizeGrid(int rows, int cols) {
-	grid.resize(rows, vector<Cell>(cols));
+void Grid::resizeGrid(int rows, int cols) {
+	grid.resize(rows, std::vector<Cell>(cols));
 }	

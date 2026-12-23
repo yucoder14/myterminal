@@ -1,66 +1,50 @@
-#pragma once 
+#ifndef MYTERMINAL_TERMINAL_H
+#define MYTERMINAL_TERMINAL_H
 
-#include <vector>
-#include <deque> 
-#include <string>
-#include <iostream>
-#include <string>
-#include <cctype>
-#include <algorithm>
+#include <deque>
 
-#include <util.h>
-#include <unistd.h>
-#include <string.h>
-
-#include <wx/dcbuffer.h>
-#include <wx/unichar.h>
 #include <wx/wx.h>
 #include <wx/timer.h>
 #include <wx/caret.h>
 
-#include <sys/select.h>
-#include <sys/ioctl.h>
-
-using namespace std;
-
-#include "constants.h"
 #include "backend.h"
-using namespace GRID;
+#include "ptyData.h"
 
 class Terminal : public wxWindow {
 public:
 	Terminal(wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size);
-	wxTimer *renderTimer;
-	static constexpr int RenderTimerId = 1114;
+	wxTimer *render_timer;
+	static constexpr int RENDER_TIMER_ID = 1114;
 
-	void ReadFromPty(int ptyMaster, deque<PtyData> *rawData);
-	int SpawnShell(int *ptyMaster, int *shellPid, const char * shellPath, char * argv[]);
+	void readFromPty(int master_fd, std::deque<PtyData> *queue);
+	int spawnShell(int *master_fd, int *child_pid, const char *shell_path, char *argv[]);
 
-	void Render(wxPaintEvent& event);
-	void ProcessKeyPress(wxKeyEvent& event);
-	void Timer(wxTimerEvent& event);
-	void ReSize(wxSizeEvent& event);
+	void render(wxPaintEvent &event);
+	void processKeyPress(wxKeyEvent &event);
+	void onTimer(wxTimerEvent &event);
+	void onResize(wxSizeEvent &event);
 
 private:
-	int windowHeight, windowWidth;
-	
-	int ptyMaster;
-	int shellPid;
-	int shellStatus;
+	int window_height, window_width;
 
-	RenderGrid grid = RenderGrid(0,0);
-	int gridHeight, gridWidth;
+	int pty_master;
+	int shell_pid;
+	int shell_status;
+
+	RenderGrid grid = RenderGrid(0, 0);
+	int grid_height, grid_width;
 
 	wxCaret *caret;
 
-	int fontSize;
-	int fontX, fontY;
-	int fontHeight, fontWidth;
+	int font_size;
+	int font_x, font_y;
+	int font_height, font_width;
 
-	bool altScreen = false;
+	bool alt_screen = false;
 
-	deque<PtyData> rawData;
+	std::deque<PtyData> raw_data;
 
 	char buf[65536];
 };
 
+#endif
