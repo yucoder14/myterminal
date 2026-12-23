@@ -5,17 +5,17 @@
 ## Startup
 
 ```
-IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
+IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
   └─ MyApp::OnInit()
-       └─ new MyFrame("Test")              src/MyFrame.cpp (600×400 wxFrame)
-            └─ new wxTerminal(this, …, settings = Setting{})   src/wxTerminal.cpp
+       └─ new MyFrame("Test")              src/gui/MyFrame.cpp (600×400 wxFrame)
+            └─ new wxTerminal(this, …, settings = Setting{})   src/gui/wxTerminal.cpp
                  ├─ wxBG_STYLE_PAINT
                  ├─ setBackground(settings): settings.background RGB (default black)
                  ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype)
                  │    → font_width, font_height in pixels
                  │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
                  │      grid.resize(rows, cols)
-                 ├─ shell.spawn("/bin/bash", {"bash"})  src/Shell.cpp
+                 ├─ shell.spawn("/bin/bash", {"bash"})  src/core/Shell.cpp
                  │    forkpty(); the child calls execvp; the master fd is made non-blocking
                  ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
                  ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
@@ -48,7 +48,7 @@ flowchart LR
 1. **Wake** (`wxTerminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read** (`Shell::read`). `OnReadWaiting` calls `shell.read(bytes)`. The fd is non-blocking, so `Shell::read` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes its `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and appends the bytes actually read to `bytes`. Once the shell side has closed (EOF or `EIO`), `shell.exited()` becomes true. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
 3. **Tokenize** (`parser.parse(bytes)`). `PtyParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `PtyParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
-4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
+4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/layers/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
    - `PRINTABLE` → `onPrintable` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
    - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.
    - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
@@ -66,7 +66,7 @@ flowchart LR
 | Printable Unicode (≥ 32) | the character |
 | Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
 | Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/Constants.h`) |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Constants.h`) |
 
 ## Resize path
 

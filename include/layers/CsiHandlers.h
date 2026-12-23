@@ -3,8 +3,8 @@
 
 #include <unordered_map>
 
-#include "ParsedAnsi.h"
-#include "Screen.h"
+#include "layers/Screen.h"
+#include "parsers/ParsedAnsi.h"
 
 using CsiHandler = void (Screen::*)(const ParsedAnsi &);
 

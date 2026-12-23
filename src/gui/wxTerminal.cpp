@@ -1,4 +1,4 @@
-#include "wxTerminal.h"
+#include "gui/wxTerminal.h"
 
 #include <algorithm>
 #include <iterator>
@@ -8,7 +8,7 @@
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
-#include "Constants.h"
+#include "values/Constants.h"
 
 wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,

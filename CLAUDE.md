@@ -16,7 +16,7 @@ Before you fix a bug or add a feature, check `docs/known-issues.md`: it may alre
 
 ## Layer rule
 
-Only `MyApp`, `MyFrame` and `wxTerminal` may include wxWidgets headers. The shell (`Shell`), parsing (`PtyParser`, `ParsedAnsi`) and model (`RenderGrid`, `Screen`, `LineBuffer`, `Grid`, `Cell`, `Setting`) layers use only the standard library and POSIX. Keep them that way.
+Only files in `gui/` (`MyApp`, `MyFrame`, `wxTerminal`) may include wxWidgets headers. `core/` (`Shell`), `parsers/`, `layers/` and `values/` use only the standard library and POSIX. Keep them that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "layers/Screen.h"`).
 
 ## Keep them current
 
@@ -35,7 +35,7 @@ cmake --build build
 ```
 
 - Always build out of source into `build/`. Never commit the generated CMake files or the `myterminal` binary in the repository root.
-- The default build type is Debug. Sources are picked up by a glob over `src/*.cpp`, so new `.cpp` files need no CMake edit.
+- The default build type is Debug. Sources are picked up by a recursive glob over `src/`, so new `.cpp` files need no CMake edit.
 - `build/compile_commands.json` is exported for clangd.
 - There is no test suite and no linter. To verify a change, build it and run the app.
 

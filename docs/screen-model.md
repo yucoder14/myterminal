@@ -4,11 +4,11 @@
 
 | File | Type | Role |
 |---|---|---|
-| `include/Cell.h` | `struct Cell` | One character: `char keycode`, where `0` means empty. Header only. |
-| `include/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
-| `include/LineBuffer.h`, `src/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
-| `include/Grid.h`, `src/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
-| `include/RenderGrid.h`, `src/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
+| `include/values/Cell.h` | `struct Cell` | One character: `char keycode`, where `0` means empty. Header only. |
+| `include/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
+| `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
+| `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
+| `include/layers/RenderGrid.h`, `src/layers/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
 
 ## The `Screen` interface
 
@@ -17,11 +17,11 @@
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
-- **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
+- **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`
 - **Sizing:** `resize(rows, cols)`
 
-**Non-virtual handlers**, written once in `src/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
+**Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
 
 - **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`
 - **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`

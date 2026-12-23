@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "Cell.h"
-#include "Screen.h"
+#include "layers/Screen.h"
+#include "values/Cell.h"
 
 class LineBuffer : public Screen {
 public:

@@ -27,6 +27,22 @@
 - A struct may group related fields into nested structs (`Setting::Background`, `Setting::Fonts`, read as `settings.background` and `settings.fonts`). Nested structs belong to their outer type and do not count against "one type per file".
 - Header-only files are fine for plain structs (`Cell.h`, `Setting.h`) and constants (`Constants.h`). A constant table such as a dispatch map gets its own header, named after it (`TOKEN_HANDLERS` in `TokenHandlers.h`), and is defined there as `inline const`.
 
+## Directories
+
+Headers in `include/` and sources in `src/` are grouped by role, and a `.cpp` goes in the same sub-directory as its header:
+
+| Directory | Holds | May include |
+|---|---|---|
+| `values/` | enums, constants and plain structs (`Cell`, `PtyData`, `EraseMode`, `Constants.h`); header only | the standard library only |
+| `parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`) | `values/` |
+| `layers/` | the wx-free screen model (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`) | `values/`, `parsers/` |
+| `core/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
+| `gui/` | everything that uses wxWidgets (`MyApp`, `MyFrame`, `wxTerminal`) | any of the above, and wx |
+
+- wxWidgets headers are included only in `gui/`.
+- A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `layers/`), so `values/` never depends on another directory.
+- Include project headers by their path from `include/`: `#include "layers/Screen.h"`, not `#include "Screen.h"`.
+
 ## Enums
 
 - Use `enum class`, not plain `enum`, so the values stay scoped and do not leak into the global namespace.

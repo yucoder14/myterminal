@@ -3,8 +3,8 @@
 
 #include <unordered_map>
 
-#include "PtyData.h"
-#include "Screen.h"
+#include "layers/Screen.h"
+#include "values/PtyData.h"
 
 using TokenHandler = void (Screen::*)(const PtyData &);
 

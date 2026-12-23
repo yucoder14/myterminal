@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <vector>
 
-#include "Cell.h"
-#include "Screen.h"
+#include "layers/Screen.h"
+#include "values/Cell.h"
 
 class Grid : public Screen {
 public:

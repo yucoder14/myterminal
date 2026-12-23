@@ -1,10 +1,10 @@
-#include "RenderGrid.h"
+#include "layers/RenderGrid.h"
 
 #include <algorithm>
 
-#include "CsiHandlers.h"
-#include "ParsedAnsi.h"
-#include "TokenHandlers.h"
+#include "layers/CsiHandlers.h"
+#include "layers/TokenHandlers.h"
+#include "parsers/ParsedAnsi.h"
 
 RenderGrid::RenderGrid(int rows, int cols)
 : main_screen(rows, cols), alt_screen(rows, cols), active(&main_screen),

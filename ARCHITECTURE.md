@@ -8,13 +8,15 @@ This file is the high-level map. The details are in [`docs/`](docs/).
 
 The program has five layers. Each layer depends only on the layers below it.
 
-| Layer | Types and functions | Depends on | Responsibility |
-|---|---|---|---|
-| **GUI shell** | `MyApp`, `MyFrame` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `wxTerminal` (a `wxWindow`) | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, handle resize, paint cells |
-| **Shell** | `Shell` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
-| **Parsing** | `PtyParser`, `ParsedAnsi` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
-| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
+| Layer | Types and functions | Directory | Depends on | Responsibility |
+|---|---|---|---|---|
+| **GUI shell** | `MyApp`, `MyFrame` | `gui/` | wxWidgets | Start the app, create the window, lay out the widget |
+| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, handle resize, paint cells |
+| **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
+| **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
+| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
+
+Each directory has its headers under `include/` and its sources under `src/`. `values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
 
 The shell, parsing and model layers do not include any wxWidgets header. What the screen should contain is decided apart from how it is drawn and how events arrive. That keeps the terminal core testable on its own and leaves the GUI toolkit replaceable.
 

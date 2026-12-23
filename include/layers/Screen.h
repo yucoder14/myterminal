@@ -3,10 +3,10 @@
 
 #include <cstddef>
 
-#include "Cell.h"
-#include "EraseMode.h"
-#include "ParsedAnsi.h"
-#include "PtyData.h"
+#include "parsers/ParsedAnsi.h"
+#include "values/Cell.h"
+#include "values/EraseMode.h"
+#include "values/PtyData.h"
 
 class Screen {
 public:

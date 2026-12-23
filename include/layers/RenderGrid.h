@@ -3,11 +3,11 @@
 
 #include <deque>
 
-#include "Grid.h"
-#include "LineBuffer.h"
-#include "PrivateMode.h"
-#include "PtyData.h"
-#include "Screen.h"
+#include "layers/Grid.h"
+#include "layers/LineBuffer.h"
+#include "layers/Screen.h"
+#include "values/PrivateMode.h"
+#include "values/PtyData.h"
 
 class RenderGrid {
 public:

@@ -3,7 +3,7 @@
 
 #include <wx/wx.h>
 
-#include "wxTerminal.h"
+#include "gui/wxTerminal.h"
 
 class MyFrame : public wxFrame {
 public:

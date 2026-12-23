@@ -4,8 +4,8 @@
 
 Bytes from the pty go through two stages:
 
-1. **Tokenizing** (`PtyParser::parse`, `src/PtyParser.cpp`) splits the byte stream into typed `PtyData` tokens.
-2. **Parsing** (the `ParsedAnsi` constructor, `src/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
+1. **Tokenizing** (`PtyParser::parse`, `src/parsers/PtyParser.cpp`) splits the byte stream into typed `PtyData` tokens.
+2. **Parsing** (the `ParsedAnsi` constructor, `src/parsers/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
 
 ## Tokenizer state machine
 
@@ -25,11 +25,11 @@ stateDiagram-v2
 - `parse(char b)` returns the completed token by value, or `std::nullopt` while a sequence is still in progress. `parse(const std::vector<char> &bytes)` runs every byte through it and returns the completed tokens as a `std::vector<PtyData>`.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - A token is returned only when neither flag is set after the byte, so only complete tokens reach the queue. A control byte arriving inside a sequence is dropped and does not end it.
-- The control bytes (`enum class ControlChar : char`, for example `ControlChar::ESCAPE` = 27) and `enum class PtyDataType` are in `include/PtyData.h`. Their values are always written qualified, for example `PtyDataType::ANSI`. `PtyParser::parse` switches on `static_cast<ControlChar>(b)`; any byte that is not a listed control byte falls to `default`.
+- The control bytes (`enum class ControlChar : char`, for example `ControlChar::ESCAPE` = 27) and `enum class PtyDataType` are in `include/values/PtyData.h`. Their values are always written qualified, for example `PtyDataType::ANSI`. `PtyParser::parse` switches on `static_cast<ControlChar>(b)`; any byte that is not a listed control byte falls to `default`.
 
 ## CSI parser
 
-`RenderGrid::applyAnsi` (`src/RenderGrid.cpp`) constructs a `ParsedAnsi` directly from the token's `ansicode`, which is already a `std::string`, so nothing is copied. The `explicit ParsedAnsi(const std::string &csi)` constructor is the only way to get one, so every field is always set. It uses regular expressions, compiled once as `static const` locals, to fill in its private state, which is read through accessors:
+`RenderGrid::applyAnsi` (`src/layers/RenderGrid.cpp`) constructs a `ParsedAnsi` directly from the token's `ansicode`, which is already a `std::string`, so nothing is copied. The `explicit ParsedAnsi(const std::string &csi)` constructor is the only way to get one, so every field is always set. It uses regular expressions, compiled once as `static const` locals, to fill in its private state, which is read through accessors:
 
 | Accessor | Rule |
 |---|---|
@@ -48,9 +48,9 @@ The argument defaults also live in `ParsedAnsi`:
 
 ## Supported sequences
 
-`RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/PrivateMode.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
+`RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/values/PrivateMode.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/layers/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
-Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
+Each handler is a non-virtual `Screen` method, written once in `src/layers/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
 
 | Sequence | `Screen` handler | Built on | Effect |
 |---|---|---|---|

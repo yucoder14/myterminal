@@ -7,11 +7,11 @@
 #include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
-#include "PtyParser.h"
-#include "PtyData.h"
-#include "RenderGrid.h"
-#include "Setting.h"
-#include "Shell.h"
+#include "core/Shell.h"
+#include "layers/RenderGrid.h"
+#include "parsers/PtyParser.h"
+#include "values/PtyData.h"
+#include "values/Setting.h"
 
 class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
 public:

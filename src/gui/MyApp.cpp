@@ -1,5 +1,5 @@
-#include "MyApp.h"
-#include "MyFrame.h"
+#include "gui/MyApp.h"
+#include "gui/MyFrame.h"
 
 IMPLEMENT_APP(MyApp)
 
