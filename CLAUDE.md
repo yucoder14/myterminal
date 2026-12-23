@@ -38,6 +38,7 @@ cmake --build build
 - The default build type is Debug. Sources are picked up by a recursive glob over `src/`, so new `.cpp` files need no CMake edit.
 - `build/compile_commands.json` is exported for clangd.
 - There is no test suite and no linter. To verify a change, build it and run the app.
+- `misc/` is git-ignored scratch code (early experiments), and `verification/` is an untracked Lean 4 project. Neither is part of the CMake build; don't treat them as sources.
 
 ## Working agreements
 
