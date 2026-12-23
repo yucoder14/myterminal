@@ -17,8 +17,8 @@ include/              all headers, grouped by role; classes one per file, values
     Cell.h            Style (a cell's colours and attributes), Cell (keycode and Style), enum class SgrCode
     Color.h           Color, ColorKind, Rgb, ColorFormat, ANSI_PALETTE, SGR colour ranges, 256-colour cube and greys
     Commands.h        enum classes EraseMode, EscapeCommand, PrivateMode: what Screen and RenderGrid act on, valued as on the wire
-    Keys.h            bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
-    Mouse.h           enum classes MouseButton, MouseTracking, and the MOUSE_* report constants
+    Keys.h            enum class Arrow, bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
+    Mouse.h           enum classes MouseButton, MouseTracking, struct MousePointer, and the MOUSE_* report constants
     Reports.h         enum class DeviceReport, replies to requests, focus reports
     Setting.h         Setting (colours, fonts), TERM_TYPE
     Tokens.h          PtyData, PtyDataType, ControlChar, StringIntroducer, the parser's byte ranges
@@ -31,14 +31,15 @@ include/              all headers, grouped by role; classes one per file, values
     Grid.h            Grid: alternate screen, fixed rows × cols
     Pen.h             Pen: the current SGR style, SGR parsing, and the styles saved per screen (enum class PenSlot)
     RenderGrid.h      RenderGrid: owns both screens, the Pen and the modes, dispatches tokens and CSI commands, queues replies
-    Viewport.h        Viewport: owns the RenderGrid and the scroll position, gives the cells and cursor to draw
+    Viewport.h        Viewport: the scroll position over a const RenderGrid &, gives the cells and cursor to draw
+    Terminal.h        Terminal: facade owning PtyParser, RenderGrid and Viewport; feed output, read cells, encode input
     Handlers.h        TOKEN_HANDLERS and CSI_HANDLERS: token type / CSI final byte → Screen handler tables (header only)
   core/               the shell process, POSIX only
     Shell.h           Shell: the shell process on a pty (spawn, read, write, window size, close)
   gui/                everything that uses wxWidgets
     MyApp.h           MyApp: the wxApp entry point
     MyFrame.h         MyFrame: the top-level window
-    wxTerminal.h      wxTerminal: the widget (fd event source, input, painting, resize)
+    wxTerminal.h      wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
 src/                  one .cpp per header that has out-of-line definitions, in the same sub-directory as its header
   parsers/
     PtyParser.cpp     PtyParser: tokenizer state machine
@@ -50,6 +51,7 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     Pen.cpp           Pen: SGR parsing, saving and restoring
     RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching, replies
     Viewport.cpp      Viewport: scrolling, the rows of the view, returning to the bottom
+    Terminal.cpp      Terminal: feeding output, arrow keys, wheel routing, mouse and focus reports
   core/
     Shell.cpp         Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
   gui/

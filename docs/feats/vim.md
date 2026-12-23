@@ -14,8 +14,8 @@ What vim 9 sends with `TERM=xterm-256color` and the default `defaults.vim` (`mou
 | `ESC M`, line feed on the bottom margin | scroll the region | `Grid::reverseIndex` / `lineFeed` |
 | `CSI ?25 l` / `h` | hide / show the cursor while redrawing | `RenderGrid::cursor_visible` |
 | `CSI 6 n`, `CSI > c` | where is the cursor, what terminal is this | `RenderGrid::answerRequest` → `replies` |
-| `CSI ?1000 h`, `?1002 h`, `?1006 h` | report the mouse, with drags, in SGR form | `RenderGrid::mouse_tracking`, `mouse_sgr`; `wxTerminal::reportMouse` |
-| `CSI ?1004 h` | report focus changes | `RenderGrid::focus_events`; `wxTerminal::onFocus` |
+| `CSI ?1000 h`, `?1002 h`, `?1006 h` | report the mouse, with drags, in SGR form | `RenderGrid::mouse_tracking`, `mouse_sgr`; `Terminal::mouseReport` |
+| `CSI ?1004 h` | report focus changes | `RenderGrid::focus_events`; `Terminal::focus` |
 | `CSI ?2004 h` | bracketed paste | ignored (no paste yet) |
 | `ESC P zz ESC \` | a DCS string (an xterm query) | dropped by `PtyParser` |
 | `CSI > 4 ; 2 m`, `CSI ? 4 m` | modifyOtherKeys | ignored (a prefixed `m` is not SGR) |
@@ -59,17 +59,20 @@ The Lean model has the same margins and operations, with proofs that rows outsid
 sequenceDiagram
     participant V as vim
     participant T as wxTerminal
+    participant TE as Terminal
     participant RG as RenderGrid
     V->>T: ESC [ 6 n (via the pty)
-    T->>RG: formatRawData
+    T->>TE: feed(bytes)
+    TE->>RG: formatRawData
     RG->>RG: applyAnsi → answerRequest → reportStatus: replies += ESC [ row ; col R
-    T->>RG: takeReplies()
+    TE->>RG: takeReplies()
+    TE-->>T: ESC [ 12 ; 1 R
     T->>V: shell.write(ESC [ 12 ; 1 R)
 ```
 
 `RenderGrid::applyAnsi` calls `answerRequest` before it ignores prefixed sequences. Final byte `n` without a prefix goes to `reportStatus`: `CSI 6 n` (`DeviceReport::CURSOR_POSITION`) appends `CSI row ; col R` with the active screen's cursor, 1-based; `CSI 5 n` (`DeviceReport::STATUS`) appends `ESC [ 0 n`. Final byte `c` goes to `reportAttributes`: `CSI c` appends `ESC [ ? 1 ; 2 c` (`PRIMARY_ATTRIBUTES_REPLY`) and `CSI > c` appends `ESC [ > 0 ; 10 ; 0 c` (`SECONDARY_ATTRIBUTES_REPLY`).
 
-`RenderGrid` has no access to the shell, so the replies wait in `std::string replies`. `wxTerminal::OnReadWaiting` takes them with `takeReplies()` right after `formatRawData` and writes them with `writeReplies`. The program reads them as input, as if they had been typed.
+`RenderGrid` has no access to the shell, so the replies wait in `std::string replies`. `Terminal::feed` takes them with `takeReplies()` right after `formatRawData` and returns them, and `wxTerminal::OnReadWaiting` writes them to the shell. The program reads them as input, as if they had been typed.
 
 ## Mouse reporting
 
@@ -77,31 +80,34 @@ sequenceDiagram
 sequenceDiagram
     participant U as user
     participant T as wxTerminal
+    participant TE as Terminal
     participant RG as RenderGrid
     participant V as vim
     V->>RG: ESC [ ? 1000 h, ESC [ ? 1006 h (mouse_tracking = PRESS, mouse_sgr)
     U->>T: left click at pixel (x, y)
-    T->>RG: mouseTracking()
-    T->>T: onMouseButton → cellAtPointer → reportMouse(LEFT)
+    T->>TE: mouseReporting()
+    T->>TE: onMouseButton → mouseButton(LEFT, pointerAt(event), false)
+    TE->>TE: mouseReport(LEFT)
+    TE-->>T: ESC [ < 0 ; col ; row M
     T->>V: shell.write(ESC [ < 0 ; col ; row M)
     U->>T: release
     T->>V: shell.write(ESC [ < 0 ; col ; row m)
 ```
 
 1. **Modes** (`RenderGrid::setPrivateMode`). `CSI ?1000 h` sets `mouse_tracking` to `MouseTracking::PRESS` (presses and releases), `?1002 h` to `DRAG` (also motion while a button is held) and `?1003 h` to `MOTION` (all motion). `l` of any of them turns reporting off. `?1006 h` sets `mouse_sgr`, the encoding.
-2. **Events** (`src/gui/wxTerminal.cpp`). `onMouseButton` is bound to the left, middle and right down and up events; it focuses the window, and while reporting is on it captures the mouse on a press (so a drag outside the window still reports) and releases it when no button is held. `onMouseMotion` reports motion only in `DRAG` with a button held, or in `MOTION`, and only when the pointer enters a new cell (`last_mouse_row`, `last_mouse_col`). `onMouseWheel` sends wheel events while reporting is on (see [scroll.md](scroll.md)). With reporting off, button and motion events are skipped.
-3. **Position.** `cellAtPointer` divides the pointer's pixel position by the font size and clamps it to the grid.
-4. **Encoding** (`reportMouse`). The code is the `MouseButton` (`include/values/Mouse.h`: `LEFT` 0, `MIDDLE` 1, `RIGHT` 2, `WHEEL_UP` 64, `WHEEL_DOWN` 65), plus `MOUSE_SHIFT` (4), `MOUSE_ALT` (8) and `MOUSE_CONTROL` (16) for held modifiers, plus `MOUSE_MOTION_FLAG` (32) for motion.
+2. **Events** (`src/gui/wxTerminal.cpp`). `onMouseButton` is bound to the left, middle and right down and up events; it focuses the window, and while reporting is on (`Terminal::mouseReporting()`) it captures the mouse on a press (so a drag outside the window still reports), releases it when no button is held, and writes what `Terminal::mouseButton` returns. `onMouseMotion` writes what `Terminal::mouseMotion` returns, given the button held. `Terminal::mouseMotion` (`src/layers/Terminal.cpp`) reports motion only in `DRAG` with a button held, or in `MOTION`, and only when the pointer enters a new cell (`last_mouse_row`, `last_mouse_col`, which `mouseButton` also sets). `onMouseWheel` sends wheel events while reporting is on (see [scroll.md](scroll.md)). With reporting off, button and motion events are skipped.
+3. **Position.** `wxTerminal::pointerAt` divides the pointer's pixel position by the font size, clamps it to the grid, and adds the held modifiers, giving a `MousePointer` (`include/values/Mouse.h`).
+4. **Encoding** (`Terminal::mouseReport`). The code is the `MouseButton` (`include/values/Mouse.h`: `LEFT` 0, `MIDDLE` 1, `RIGHT` 2, `WHEEL_UP` 64, `WHEEL_DOWN` 65), plus `MOUSE_SHIFT` (4), `MOUSE_ALT` (8) and `MOUSE_CONTROL` (16) for held modifiers, plus `MOUSE_MOTION_FLAG` (32) for motion.
    - **SGR** (`mouse_sgr`): `ESC [ <` code `;` column `;` row, then `M` for a press or motion and `m` for a release. Positions are 1-based and unlimited.
    - **Legacy**: `ESC [ M` and three bytes, `32 +` code, `32 +` column, `32 +` row. A release has no button and is sent as code 3 (`MouseButton::RELEASE`), as is motion with no button held. A position past 223 (`MOUSE_LEGACY_LAST`) cannot be encoded and is not sent.
 
 ## Focus reporting
 
-`CSI ?1004 h` sets `focus_events`. `wxTerminal::onFocus`, bound to `wxEVT_SET_FOCUS` and `wxEVT_KILL_FOCUS`, then writes `ESC [ I` (`FOCUS_IN`) or `ESC [ O` (`FOCUS_OUT`). vim uses them to run its `FocusGained` and `FocusLost` autocommands and to check whether files changed on disk.
+`CSI ?1004 h` sets `focus_events`. `wxTerminal::onFocus`, bound to `wxEVT_SET_FOCUS` and `wxEVT_KILL_FOCUS`, writes what `Terminal::focus` returns: `ESC [ I` (`FOCUS_IN`) or `ESC [ O` (`FOCUS_OUT`) while `focus_events` is set, nothing otherwise. vim uses them to run its `FocusGained` and `FocusLost` autocommands and to check whether files changed on disk.
 
 ## Hiding the cursor
 
-vim hides the cursor (`CSI ?25 l`) while it redraws and shows it again (`CSI ?25 h`) when done, so the cursor does not flicker across the screen. `RenderGrid` keeps the mode in `cursor_visible`, and `wxTerminal::render` draws the cursor only while `viewport.grid().cursorVisible()` is true.
+vim hides the cursor (`CSI ?25 l`) while it redraws and shows it again (`CSI ?25 h`) when done, so the cursor does not flicker across the screen. `RenderGrid` keeps the mode in `cursor_visible`, and `wxTerminal::render` draws the cursor only when `Terminal::cursor` returns true, which needs `cursorVisible()`.
 
 ## Control strings
 

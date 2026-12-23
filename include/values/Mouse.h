@@ -19,6 +19,14 @@ enum class MouseTracking {
 	MOTION
 };
 
+struct MousePointer {
+	int row = 0;
+	int col = 0;
+	bool shift = false;
+	bool alt = false;
+	bool control = false;
+};
+
 constexpr std::string_view MOUSE_SGR_PREFIX = "\033[<";
 constexpr std::string_view MOUSE_LEGACY_PREFIX = "\033[M";
 constexpr char MOUSE_SGR_PRESS = 'M';

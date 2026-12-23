@@ -11,25 +11,21 @@
 
 class Viewport {
 public:
-	Viewport(int rows, int cols);
+	explicit Viewport(const RenderGrid &grid);
 	Viewport(const Viewport &) = delete;
 	Viewport &operator=(const Viewport &) = delete;
-
-	RenderGrid &grid();
-	const RenderGrid &grid() const;
 
 	const Cell *cellAt(int row, int col) const;
 	void cursor(int &row, int &col) const;
 	void scroll(int rows);
 	void scrollToBottom();
-	void resize(int rows, int cols);
 	void update();
 
 private:
 	bool followsBottom() const;
 	const std::vector<std::optional<LineBuffer::Row>> &rows() const;
 
-	RenderGrid render_grid;
+	const RenderGrid &render_grid;
 	std::optional<LineBuffer::Row> top;
 	std::size_t seen_epoch = 0;
 

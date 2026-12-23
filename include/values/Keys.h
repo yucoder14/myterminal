@@ -3,6 +3,13 @@
 
 #include <string_view>
 
+enum class Arrow {
+	UP,
+	DOWN,
+	RIGHT,
+	LEFT
+};
+
 constexpr std::string_view ARROW_UP = "\033[A";
 constexpr std::string_view ARROW_DOWN = "\033[B";
 constexpr std::string_view ARROW_RIGHT = "\033[C";

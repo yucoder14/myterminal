@@ -1,20 +1,15 @@
 #ifndef MYTERMINAL_WXTERMINAL_H
 #define MYTERMINAL_WXTERMINAL_H
 
-#include <deque>
-#include <string>
-
 #include <wx/wx.h>
 #include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
 #include "core/Shell.h"
-#include "layers/Viewport.h"
-#include "parsers/PtyParser.h"
+#include "layers/Terminal.h"
 #include "values/Color.h"
 #include "values/Mouse.h"
 #include "values/Setting.h"
-#include "values/Tokens.h"
 
 class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
 public:
@@ -39,9 +34,7 @@ public:
 private:
 	void onShellExit();
 	void fitGridToWindow();
-	void writeReplies();
-	void cellAtPointer(const wxMouseEvent &event, int &row, int &col) const;
-	void reportMouse(MouseButton button, const wxMouseEvent &event, bool release, bool motion);
+	MousePointer pointerAt(const wxMouseEvent &event) const;
 	wxColour colour(const Color &color, const Rgb &fallback) const;
 	const wxFont &fontFor(bool bold, bool italic) const;
 
@@ -50,7 +43,7 @@ private:
 	Shell shell;
 	wxEventLoopSource *pty_source = nullptr;
 
-	Viewport viewport{1, 1};
+	Terminal terminal{1, 1};
 
 	wxCaret *caret = nullptr;
 
@@ -59,11 +52,6 @@ private:
 	Rgb default_foreground;
 	Rgb default_background;
 	int wheel_remainder = 0;
-	int last_mouse_row = -1;
-	int last_mouse_col = -1;
-
-	std::deque<PtyData> raw_data;
-	PtyParser parser;
 };
 
 #endif

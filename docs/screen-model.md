@@ -10,7 +10,8 @@
 | `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
 | `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
 | `include/layers/RenderGrid.h`, `src/layers/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
-| `include/layers/Viewport.h`, `src/layers/Viewport.cpp` | `class Viewport` | Owns the `RenderGrid` and the scroll position; gives the cells and cursor to draw |
+| `include/layers/Viewport.h`, `src/layers/Viewport.cpp` | `class Viewport` | Keeps the scroll position; reads the `RenderGrid` through a `const` reference and gives the cells and cursor to draw |
+| `include/layers/Terminal.h`, `src/layers/Terminal.cpp` | `class Terminal` | Facade over the parser, `RenderGrid` and `Viewport`: the only part of the core `wxTerminal` talks to |
 
 ## The `Screen` interface
 
@@ -20,7 +21,7 @@
 
 - **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
-- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read the screen the shell addresses, because the CSI handlers build their moves on `cursor`. `wxTerminal` does not draw from them directly: it draws through `Viewport::cellAt` and `Viewport::cursor`, which read the active screen when the view follows the bottom and the scrolled rows of the main screen otherwise, with row `-1` when the cursor is not in the view (see [feats/scroll.md](feats/scroll.md)).
+- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read the screen the shell addresses, because the CSI handlers build their moves on `cursor`. `wxTerminal` does not draw from them directly: it draws through `Terminal::cellAt` and `Terminal::cursor`, which go to `Viewport::cellAt` and `Viewport::cursor`, which read the active screen when the view follows the bottom and the scrolled rows of the main screen otherwise, with row `-1` when the cursor is not in the view (see [feats/scroll.md](feats/scroll.md)).
 - **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
 - **Sizing:** `resize(rows, cols)`, `rowCount()` (the number of rows, which `setMargins` uses for a missing bottom margin)
 
@@ -40,7 +41,7 @@ The primitives stay the only thing a screen class implements.
 
 The handlers are deliberately named differently from the primitives (`eraseDisplay` versus `eraseInDisplay`), so no overload hides another.
 
-`RenderGrid` and `wxTerminal::render` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
+`RenderGrid` and `Viewport` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
 
 `cellAt` returns null for a cell that is keycode 0 with the default style, so a coloured blank is still drawn.
 

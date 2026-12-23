@@ -1,15 +1,7 @@
 #include "layers/Viewport.h"
 
-Viewport::Viewport(int rows, int cols)
-: render_grid(rows, cols) {
-}
-
-RenderGrid &Viewport::grid() {
-	return render_grid;
-}
-
-const RenderGrid &Viewport::grid() const {
-	return render_grid;
+Viewport::Viewport(const RenderGrid &grid)
+: render_grid(grid) {
 }
 
 bool Viewport::followsBottom() const {
@@ -98,20 +90,16 @@ void Viewport::scrollToBottom() {
 	top.reset();
 }
 
-void Viewport::resize(int rows, int cols) {
-	render_grid.resize(rows, cols);
-	if (top) {
-		top = render_grid.mainScreen().clampRow(*top);
-		if (followsBottom()) {
-			top.reset();
-		}
-	}
-}
-
 void Viewport::update() {
 	std::size_t epoch = render_grid.mainScreen().historyEpoch();
 	if (render_grid.altScreenActive() || epoch != seen_epoch) {
 		top.reset();
 	}
 	seen_epoch = epoch;
+	if (top) {
+		top = render_grid.mainScreen().clampRow(*top);
+		if (followsBottom()) {
+			top.reset();
+		}
+	}
 }

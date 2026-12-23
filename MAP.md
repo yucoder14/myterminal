@@ -23,6 +23,7 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `include/layers/Screen.h` | `src/layers/Screen.cpp` |
 | `include/values/Setting.h` | header only |
 | `include/core/Shell.h` | `src/core/Shell.cpp` |
+| `include/layers/Terminal.h` | `src/layers/Terminal.cpp` |
 | `include/values/Tokens.h` | header only |
 | `include/layers/Viewport.h` | `src/layers/Viewport.cpp` |
 | `include/gui/wxTerminal.h` | `src/gui/wxTerminal.cpp` |
@@ -113,15 +114,16 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
-| `ARROW_UP` | constant | `include/values/Keys.h:6` | in header |
-| `ARROW_DOWN` | constant | `include/values/Keys.h:7` | in header |
-| `ARROW_RIGHT` | constant | `include/values/Keys.h:8` | in header |
-| `ARROW_LEFT` | constant | `include/values/Keys.h:9` | in header |
-| `APP_ARROW_UP` | constant | `include/values/Keys.h:11` | in header |
-| `APP_ARROW_DOWN` | constant | `include/values/Keys.h:12` | in header |
-| `APP_ARROW_RIGHT` | constant | `include/values/Keys.h:13` | in header |
-| `APP_ARROW_LEFT` | constant | `include/values/Keys.h:14` | in header |
-| `CONTROL_MASK` | constant | `include/values/Keys.h:16` | in header |
+| `Arrow` | enum class | `include/values/Keys.h:6` | — |
+| `ARROW_UP` | constant | `include/values/Keys.h:13` | in header |
+| `ARROW_DOWN` | constant | `include/values/Keys.h:14` | in header |
+| `ARROW_RIGHT` | constant | `include/values/Keys.h:15` | in header |
+| `ARROW_LEFT` | constant | `include/values/Keys.h:16` | in header |
+| `APP_ARROW_UP` | constant | `include/values/Keys.h:18` | in header |
+| `APP_ARROW_DOWN` | constant | `include/values/Keys.h:19` | in header |
+| `APP_ARROW_RIGHT` | constant | `include/values/Keys.h:20` | in header |
+| `APP_ARROW_LEFT` | constant | `include/values/Keys.h:21` | in header |
+| `CONTROL_MASK` | constant | `include/values/Keys.h:23` | in header |
 
 ## `include/layers/LineBuffer.h` / `src/layers/LineBuffer.cpp`
 
@@ -175,16 +177,17 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 |---|---|---|---|
 | `MouseButton` | enum class | `include/values/Mouse.h:6` | — |
 | `MouseTracking` | enum class | `include/values/Mouse.h:15` | — |
-| `MOUSE_SGR_PREFIX` | constant | `include/values/Mouse.h:22` | in header |
-| `MOUSE_LEGACY_PREFIX` | constant | `include/values/Mouse.h:23` | in header |
-| `MOUSE_SGR_PRESS` | constant | `include/values/Mouse.h:24` | in header |
-| `MOUSE_SGR_RELEASE` | constant | `include/values/Mouse.h:25` | in header |
-| `MOUSE_SHIFT` | constant | `include/values/Mouse.h:26` | in header |
-| `MOUSE_ALT` | constant | `include/values/Mouse.h:27` | in header |
-| `MOUSE_CONTROL` | constant | `include/values/Mouse.h:28` | in header |
-| `MOUSE_MOTION_FLAG` | constant | `include/values/Mouse.h:29` | in header |
-| `MOUSE_LEGACY_OFFSET` | constant | `include/values/Mouse.h:30` | in header |
-| `MOUSE_LEGACY_LAST` | constant | `include/values/Mouse.h:31` | in header |
+| `MousePointer` | struct | `include/values/Mouse.h:22` | — |
+| `MOUSE_SGR_PREFIX` | constant | `include/values/Mouse.h:30` | in header |
+| `MOUSE_LEGACY_PREFIX` | constant | `include/values/Mouse.h:31` | in header |
+| `MOUSE_SGR_PRESS` | constant | `include/values/Mouse.h:32` | in header |
+| `MOUSE_SGR_RELEASE` | constant | `include/values/Mouse.h:33` | in header |
+| `MOUSE_SHIFT` | constant | `include/values/Mouse.h:34` | in header |
+| `MOUSE_ALT` | constant | `include/values/Mouse.h:35` | in header |
+| `MOUSE_CONTROL` | constant | `include/values/Mouse.h:36` | in header |
+| `MOUSE_MOTION_FLAG` | constant | `include/values/Mouse.h:37` | in header |
+| `MOUSE_LEGACY_OFFSET` | constant | `include/values/Mouse.h:38` | in header |
+| `MOUSE_LEGACY_LAST` | constant | `include/values/Mouse.h:39` | in header |
 
 ## `include/gui/MyApp.h` / `src/gui/MyApp.cpp`
 
@@ -368,6 +371,30 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `Shell::exited` | method | `include/core/Shell.h:22` | `src/core/Shell.cpp:109` |
 | `Shell::MIN_READ_SIZE` | constant | `include/core/Shell.h:24` | in header |
 
+## `include/layers/Terminal.h` / `src/layers/Terminal.cpp`
+
+| Symbol | Kind | Declared | Defined |
+|---|---|---|---|
+| `Terminal` | class | `include/layers/Terminal.h:16` | — |
+| `Terminal::Terminal(int rows, int cols)` | constructor | `include/layers/Terminal.h:18` | `src/layers/Terminal.cpp:8` |
+| `Terminal::Terminal` | copy constructor | `include/layers/Terminal.h:19` | deleted |
+| `Terminal::operator=` | copy assignment | `include/layers/Terminal.h:20` | deleted |
+| `Terminal::feed` | method | `include/layers/Terminal.h:22` | `src/layers/Terminal.cpp:12` |
+| `Terminal::rows` | method | `include/layers/Terminal.h:23` | `src/layers/Terminal.cpp:20` |
+| `Terminal::cols` | method | `include/layers/Terminal.h:24` | `src/layers/Terminal.cpp:24` |
+| `Terminal::resize` | method | `include/layers/Terminal.h:25` | `src/layers/Terminal.cpp:28` |
+| `Terminal::cellAt` | method | `include/layers/Terminal.h:27` | `src/layers/Terminal.cpp:37` |
+| `Terminal::cursor` | method | `include/layers/Terminal.h:28` | `src/layers/Terminal.cpp:41` |
+| `Terminal::typeChar` | method | `include/layers/Terminal.h:30` | `src/layers/Terminal.cpp:46` |
+| `Terminal::typeArrow` | method | `include/layers/Terminal.h:31` | `src/layers/Terminal.cpp:51` |
+| `Terminal::wheel` | method | `include/layers/Terminal.h:32` | `src/layers/Terminal.cpp:56` |
+| `Terminal::mouseReporting` | method | `include/layers/Terminal.h:33` | `src/layers/Terminal.cpp:74` |
+| `Terminal::mouseButton` | method | `include/layers/Terminal.h:34` | `src/layers/Terminal.cpp:78` |
+| `Terminal::mouseMotion` | method | `include/layers/Terminal.h:35` | `src/layers/Terminal.cpp:87` |
+| `Terminal::focus` | method | `include/layers/Terminal.h:36` | `src/layers/Terminal.cpp:102` |
+| `Terminal::arrowBytes` | method | `include/layers/Terminal.h:39` | `src/layers/Terminal.cpp:109` |
+| `Terminal::mouseReport` | method | `include/layers/Terminal.h:40` | `src/layers/Terminal.cpp:124` |
+
 ## `include/values/Tokens.h` (header only)
 
 | Symbol | Kind | Declared | Defined |
@@ -388,42 +415,38 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
 | `Viewport` | class | `include/layers/Viewport.h:12` | — |
-| `Viewport::Viewport(int rows, int cols)` | constructor | `include/layers/Viewport.h:14` | `src/layers/Viewport.cpp:3` |
+| `Viewport::Viewport(const RenderGrid &grid)` | constructor | `include/layers/Viewport.h:14` | `src/layers/Viewport.cpp:3` |
 | `Viewport::Viewport` | copy constructor | `include/layers/Viewport.h:15` | deleted |
 | `Viewport::operator=` | copy assignment | `include/layers/Viewport.h:16` | deleted |
-| `Viewport::grid` | method | `include/layers/Viewport.h:18` | `src/layers/Viewport.cpp:7` |
-| `Viewport::cellAt` | method | `include/layers/Viewport.h:21` | `src/layers/Viewport.cpp:45` |
-| `Viewport::cursor` | method | `include/layers/Viewport.h:22` | `src/layers/Viewport.cpp:56` |
-| `Viewport::scroll` | method | `include/layers/Viewport.h:23` | `src/layers/Viewport.cpp:73` |
-| `Viewport::scrollToBottom` | method | `include/layers/Viewport.h:24` | `src/layers/Viewport.cpp:97` |
-| `Viewport::resize` | method | `include/layers/Viewport.h:25` | `src/layers/Viewport.cpp:101` |
-| `Viewport::update` | method | `include/layers/Viewport.h:26` | `src/layers/Viewport.cpp:111` |
-| `Viewport::followsBottom` | method | `include/layers/Viewport.h:29` | `src/layers/Viewport.cpp:15` |
-| `Viewport::rows` | method | `include/layers/Viewport.h:30` | `src/layers/Viewport.cpp:23` |
+| `Viewport::cellAt` | method | `include/layers/Viewport.h:18` | `src/layers/Viewport.cpp:37` |
+| `Viewport::cursor` | method | `include/layers/Viewport.h:19` | `src/layers/Viewport.cpp:48` |
+| `Viewport::scroll` | method | `include/layers/Viewport.h:20` | `src/layers/Viewport.cpp:65` |
+| `Viewport::scrollToBottom` | method | `include/layers/Viewport.h:21` | `src/layers/Viewport.cpp:89` |
+| `Viewport::update` | method | `include/layers/Viewport.h:22` | `src/layers/Viewport.cpp:93` |
+| `Viewport::followsBottom` | method | `include/layers/Viewport.h:25` | `src/layers/Viewport.cpp:7` |
+| `Viewport::rows` | method | `include/layers/Viewport.h:26` | `src/layers/Viewport.cpp:15` |
 
 ## `include/gui/wxTerminal.h` / `src/gui/wxTerminal.cpp`
 
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
-| `wxTerminal` | class | `include/gui/wxTerminal.h:19` | — |
-| `wxTerminal::wxTerminal` | constructor | `include/gui/wxTerminal.h:21` | `src/gui/wxTerminal.cpp:20` |
-| `wxTerminal::~wxTerminal` | destructor | `include/gui/wxTerminal.h:22` | `src/gui/wxTerminal.cpp:52` |
-| `wxTerminal::OnReadWaiting` | override | `include/gui/wxTerminal.h:24` | `src/gui/wxTerminal.cpp:57` |
-| `wxTerminal::OnWriteWaiting` | override | `include/gui/wxTerminal.h:25` | inline (empty) |
-| `wxTerminal::OnExceptionWaiting` | override | `include/gui/wxTerminal.h:26` | `src/gui/wxTerminal.cpp:79` |
-| `wxTerminal::render` | method | `include/gui/wxTerminal.h:28` | `src/gui/wxTerminal.cpp:92` |
-| `wxTerminal::processKeyPress` | method | `include/gui/wxTerminal.h:29` | `src/gui/wxTerminal.cpp:159` |
-| `wxTerminal::onResize` | method | `include/gui/wxTerminal.h:30` | `src/gui/wxTerminal.cpp:195` |
-| `wxTerminal::onMouseWheel` | method | `include/gui/wxTerminal.h:31` | `src/gui/wxTerminal.cpp:200` |
-| `wxTerminal::onMouseButton` | method | `include/gui/wxTerminal.h:32` | `src/gui/wxTerminal.cpp:235` |
-| `wxTerminal::onMouseMotion` | method | `include/gui/wxTerminal.h:33` | `src/gui/wxTerminal.cpp:270` |
-| `wxTerminal::onFocus` | method | `include/gui/wxTerminal.h:34` | `src/gui/wxTerminal.cpp:298` |
-| `wxTerminal::setColors` | method | `include/gui/wxTerminal.h:36` | `src/gui/wxTerminal.cpp:360` |
-| `wxTerminal::setFont` | method | `include/gui/wxTerminal.h:37` | `src/gui/wxTerminal.cpp:367` |
-| `wxTerminal::onShellExit` | method | `include/gui/wxTerminal.h:40` | `src/gui/wxTerminal.cpp:83` |
-| `wxTerminal::fitGridToWindow` | method | `include/gui/wxTerminal.h:41` | `src/gui/wxTerminal.cpp:388` |
-| `wxTerminal::writeReplies` | method | `include/gui/wxTerminal.h:42` | `src/gui/wxTerminal.cpp:353` |
-| `wxTerminal::cellAtPointer` | method | `include/gui/wxTerminal.h:43` | `src/gui/wxTerminal.cpp:305` |
-| `wxTerminal::reportMouse` | method | `include/gui/wxTerminal.h:44` | `src/gui/wxTerminal.cpp:311` |
-| `wxTerminal::colour` | method | `include/gui/wxTerminal.h:45` | `src/gui/wxTerminal.cpp:401` |
-| `wxTerminal::fontFor` | method | `include/gui/wxTerminal.h:46` | `src/gui/wxTerminal.cpp:431` |
+| `wxTerminal` | class | `include/gui/wxTerminal.h:14` | — |
+| `wxTerminal::wxTerminal` | constructor | `include/gui/wxTerminal.h:16` | `src/gui/wxTerminal.cpp:16` |
+| `wxTerminal::~wxTerminal` | destructor | `include/gui/wxTerminal.h:17` | `src/gui/wxTerminal.cpp:48` |
+| `wxTerminal::OnReadWaiting` | override | `include/gui/wxTerminal.h:19` | `src/gui/wxTerminal.cpp:53` |
+| `wxTerminal::OnWriteWaiting` | override | `include/gui/wxTerminal.h:20` | inline (empty) |
+| `wxTerminal::OnExceptionWaiting` | override | `include/gui/wxTerminal.h:21` | `src/gui/wxTerminal.cpp:71` |
+| `wxTerminal::render` | method | `include/gui/wxTerminal.h:23` | `src/gui/wxTerminal.cpp:84` |
+| `wxTerminal::processKeyPress` | method | `include/gui/wxTerminal.h:24` | `src/gui/wxTerminal.cpp:150` |
+| `wxTerminal::onResize` | method | `include/gui/wxTerminal.h:25` | `src/gui/wxTerminal.cpp:184` |
+| `wxTerminal::onMouseWheel` | method | `include/gui/wxTerminal.h:26` | `src/gui/wxTerminal.cpp:189` |
+| `wxTerminal::onMouseButton` | method | `include/gui/wxTerminal.h:27` | `src/gui/wxTerminal.cpp:207` |
+| `wxTerminal::onMouseMotion` | method | `include/gui/wxTerminal.h:28` | `src/gui/wxTerminal.cpp:241` |
+| `wxTerminal::onFocus` | method | `include/gui/wxTerminal.h:29` | `src/gui/wxTerminal.cpp:258` |
+| `wxTerminal::setColors` | method | `include/gui/wxTerminal.h:31` | `src/gui/wxTerminal.cpp:274` |
+| `wxTerminal::setFont` | method | `include/gui/wxTerminal.h:32` | `src/gui/wxTerminal.cpp:281` |
+| `wxTerminal::onShellExit` | method | `include/gui/wxTerminal.h:35` | `src/gui/wxTerminal.cpp:75` |
+| `wxTerminal::fitGridToWindow` | method | `include/gui/wxTerminal.h:36` | `src/gui/wxTerminal.cpp:302` |
+| `wxTerminal::pointerAt` | method | `include/gui/wxTerminal.h:37` | `src/gui/wxTerminal.cpp:263` |
+| `wxTerminal::colour` | method | `include/gui/wxTerminal.h:38` | `src/gui/wxTerminal.cpp:314` |
+| `wxTerminal::fontFor` | method | `include/gui/wxTerminal.h:39` | `src/gui/wxTerminal.cpp:344` |

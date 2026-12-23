@@ -6,13 +6,14 @@ This file is the high-level map. The details are in [`docs/`](docs/).
 
 ## Layers
 
-The program has six layers. Each layer depends only on the layers below it.
+The program has seven layers. Each layer depends only on the layers below it.
 
 | Layer | Types and functions | Directory | Depends on | Responsibility |
 |---|---|---|---|---|
 | **GUI shell** | `MyApp`, `MyFrame` | `gui/` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, view | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, turn the mouse wheel into scrolling (or arrow keys on the alternate screen), handle resize, paint cells |
-| **View** | `Viewport` | `layers/` | model, standard library | Own the `RenderGrid`, keep the scroll position, and give `wxTerminal` the cells and cursor to draw |
+| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, facade | Register the shell's fd with the wx event loop, turn wx events (keys, mouse, focus, resize) into `Terminal` calls and write the bytes they return to the shell, paint cells |
+| **Facade** | `Terminal` | `layers/` | parsing, view, model | The wx-free entry point to the terminal core: feed it shell output, ask it what to draw, and turn user input into the bytes to send (arrow keys, wheel, mouse and focus reports) |
+| **View** | `Viewport` | `layers/` | model, standard library | Keep the scroll position and give the cells and cursor to draw, reading the `RenderGrid` through a `const` reference |
 | **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
 | **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
 | **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Apply escape codes to the two screens; hold the screen contents, the cursor, the scrollback and the alternate screen |
@@ -30,17 +31,19 @@ flowchart LR
     SHELL <--> SH[bash]
     EL[wx event loop: kqueue watches the fd] -->|readable| RW[wxTerminal::OnReadWaiting]
     RW -->|"shell.read"| SHELL
-    RW --> TOK[PtyParser tokenizer]
+    RW -->|"terminal.feed"| TE[Terminal facade]
+    TE --> TOK[PtyParser tokenizer]
     TOK --> Q[(deque&lt;PtyData&gt;)]
     Q --> RG[RenderGrid]
     RG --> G[(Screen: LineBuffer main / Grid alt)]
     RG -->|ANSI tokens| PA[ParsedAnsi]
     G --> VP[Viewport]
-    WH[mouse wheel] -->|scroll| VP
+    WH[mouse wheel] -->|"terminal.wheel"| TE
+    TE -->|scroll| VP
     VP --> R[wxTerminal::render]
 ```
 
-- **Output:** the wx event loop wakes the app only when the pty has data. Bytes are turned into tokens, the tokens are applied to the active grid (`viewport.grid().formatRawData`), `Viewport::update` checks whether the view must return to the bottom, and the window is repainted through `Viewport`.
+- **Output:** the wx event loop wakes the app only when the pty has data. Bytes are turned into tokens, the tokens are applied to the active grid, `Viewport::update` checks whether the view must return to the bottom, and the window is repainted through `Terminal` and `Viewport`. All of that is one call, `terminal.feed(bytes)`, which returns the replies to write back to the shell.
 - **Input:** keystrokes are translated into bytes and written to the pty. Nothing is drawn until the shell echoes it back.
 - **Concurrency:** a single thread runs everything on the wx event loop. Nothing is shared between threads, so no locks are needed. The app does not wake up while idle.
 
@@ -52,7 +55,8 @@ flowchart LR
 - Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.
 - The main screen stores logical lines of any length, and wrapping is worked out from the current width when the screen is laid out, so resizing reflows the text instead of corrupting it.
 - The main screen and the alternate screen (a fixed grid) implement one `Screen` interface; `RenderGrid` switches between them by repointing `Screen *active`.
-- Scrolling is kept out of the model. `wxTerminal` holds only a `Viewport`, which owns the `RenderGrid` and exposes it through `grid()` for everything that is not scrolling. `Viewport` keeps the scroll position as a logical-line anchor `(line, segment)` into the main screen and reads rows through `LineBuffer`'s const row API, so the screens only know about the screen the shell addresses.
+- `wxTerminal` talks to the core through one facade, `Terminal`, which owns the `PtyParser`, the `RenderGrid` and the `Viewport`. Its calls are intents (`feed`, `typeArrow`, `wheel`, `mouseButton`, `focus`, `resize`, `cellAt`), and the ones that come from the user return the bytes to send. So `wxTerminal` never reaches through one object into another (no `a.b().c()` chains), and everything that is not wx, including the key and mouse encodings, can be driven without a GUI.
+- Scrolling is kept out of the model. `Viewport` is a sibling of `RenderGrid`, not its owner: it reads the grid through a `const RenderGrid &` and keeps the scroll position as a logical-line anchor `(line, segment)` into the main screen, using `LineBuffer`'s const row API. The screens only know about the screen the shell addresses.
 - Every visible cell is redrawn on each paint (immediate-mode rendering).
 
 ## Documentation index

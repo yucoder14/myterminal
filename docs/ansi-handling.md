@@ -103,7 +103,7 @@ Final byte `m` (SGR, colours and attributes) is also handled in `RenderGrid`: `p
 
 Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do. `wxTerminal` reads the modes through `appCursorKeys()`, `cursorVisible()`, `mouseTracking()`, `mouseSgr()` and `focusEvents()`.
 
-Replies to requests are appended to `RenderGrid::replies`, a `std::string`. `wxTerminal::OnReadWaiting` takes them with `takeReplies()` right after `formatRawData` and writes them to the pty (`writeReplies`), so they reach the program as if typed. The reply strings and final bytes are in `include/values/Reports.h` (`STATUS_OK_REPLY`, `PRIMARY_ATTRIBUTES_REPLY`, `SECONDARY_ATTRIBUTES_REPLY`, `CURSOR_REPORT_FINAL`, …); the report numbers are `enum class DeviceReport` (`include/values/Reports.h`).
+Replies to requests are appended to `RenderGrid::replies`, a `std::string`. `Terminal::feed` takes them with `takeReplies()` right after `formatRawData` and returns them, and `wxTerminal::OnReadWaiting` writes them to the pty, so they reach the program as if typed. The reply strings and final bytes are in `include/values/Reports.h` (`STATUS_OK_REPLY`, `PRIMARY_ATTRIBUTES_REPLY`, `SECONDARY_ATTRIBUTES_REPLY`, `CURSOR_REPORT_FINAL`, …); the report numbers are `enum class DeviceReport` (`include/values/Reports.h`).
 
 Any other final byte is tokenized and parsed but then ignored.
 
