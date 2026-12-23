@@ -308,6 +308,55 @@ void LineBuffer::deleteChars(std::size_t count) {
 	markDirty();
 }
 
+void LineBuffer::insertChars(std::size_t count) {
+	std::size_t segment = cursorSegment();
+	std::size_t at = segment * width + cursorColumn();
+
+	std::vector<Cell> &line = lines[cursor_line];
+	std::size_t length = line.size();
+	if (at >= length) {
+		return;
+	}
+
+	std::size_t row_end = (segment + 1) * width;
+	count = std::min(count, row_end - at);
+	line.insert(line.begin() + at, count, blankCell());
+
+	std::size_t drop_begin = std::max(at + count, row_end);
+	std::size_t drop_end = std::min(length, row_end) + count;
+	if (drop_begin < drop_end) {
+		line.erase(line.begin() + drop_begin, line.begin() + drop_end);
+	}
+	markDirty();
+}
+
+void LineBuffer::eraseChars(std::size_t count) {
+	std::size_t segment = cursorSegment();
+	std::size_t at = segment * width + cursorColumn();
+	count = std::min(count, (segment + 1) * width - at);
+	blankRange(cursor_line, at, at + count);
+	markDirty();
+}
+
+void LineBuffer::setScrollRegion(int top, int bottom) {
+	int last = static_cast<int>(height) - 1;
+	if (std::clamp(top, 0, last) < std::clamp(bottom, 0, last)) {
+		moveCursor(0, 0);
+	}
+}
+
+void LineBuffer::insertRows(std::size_t) {
+}
+
+void LineBuffer::deleteRows(std::size_t) {
+}
+
+void LineBuffer::scrollRegionUp(std::size_t) {
+}
+
+void LineBuffer::scrollRegionDown(std::size_t) {
+}
+
 const Cell *LineBuffer::cellAt(int row, int col) const {
 	if (row < 0 || col < 0) {
 		return nullptr;
@@ -343,6 +392,10 @@ void LineBuffer::cursor(int &row, int &col) const {
 		}
 	}
 	col = cursorColumn();
+}
+
+int LineBuffer::rowCount() const {
+	return static_cast<int>(height);
 }
 
 void LineBuffer::viewCursor(int &row, int &col) const {

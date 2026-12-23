@@ -18,14 +18,15 @@
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
-- **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
+- **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. `cellAt` reads what is drawn: on the main screen that is the scrolled view. `cursor` is always the position on the screen the shell addresses, because the CSI handlers build their moves on it. To draw the cursor, `wxTerminal` uses `RenderGrid::viewCursor`, which on the main screen gives the position in the view, or row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
-- **Sizing:** `resize(rows, cols)`
+- **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
+- **Sizing:** `resize(rows, cols)`, `rowCount()` (the number of rows, which `setMargins` uses for a missing bottom margin)
 
 **Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
 
 - **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`, `onEscape`
-- **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`
+- **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`, `insertCharacters`, `eraseCharacters`, `setMargins`, `insertLines`, `deleteLines`, `scrollContentUp`, `scrollContentDown`
 
 The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count()`, `csi.position(0)`, `csi.arg(0, 0)`), so `Screen` holds screen logic only. See [ansi-handling.md](ansi-handling.md).
 
@@ -83,15 +84,23 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 | `eraseInLine` | With the default background: truncates the line if the erased range reaches its end, otherwise blanks the cells. With a coloured pen background: fills the range with `blankCell()`, extending the line if needed. |
 | `eraseInDisplay` | `TO_END`: truncates from the cursor (with a coloured pen background: fills to the end of the row) and replaces everything below with as many empty rows as it occupied, so nothing visible moves; with a coloured background the new rows are filled and reach the bottom of the screen. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
 | `deleteChars(n)` | Deletes `n` cells within the visual row. If more segments follow in the same line, blanks are inserted at the end of the row so they don't shift. |
+| `insertChars(n)` | Inserts `n` blanks at the cursor within the visual row; the cells pushed past the end of the row are dropped, so the line's later segments don't shift. Nothing happens past the end of the line. |
+| `eraseChars(n)` | Blanks up to `n` cells from the cursor, stopping at the end of the visual row, without shifting. |
+| `setScrollRegion` | Only homes the cursor (for a valid region). The main screen has no scroll region; see [known-issues.md](known-issues.md). |
+| `insertRows`, `deleteRows`, `scrollRegionUp`, `scrollRegionDown` | Do nothing; see [known-issues.md](known-issues.md). |
 
 ## `Grid`: the fixed alternate screen
 
 Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?1049h`. They address absolute cells and redraw everything on `SIGWINCH`, so this screen is a plain `rows × cols` grid with no reflow and no scrollback.
 
-- Erases, the blanks `deleteChars` inserts, and the rows `scrollUp`/`scrollDown` bring in are `blankCell()`, so they take the pen's background. `resize` pads with default cells.
-- `putChar` uses the same pending-wrap rule. A line feed on the last row scrolls the grid up by one row (`scrollUp`). A reverse index (`ESC M`) on the top row scrolls it down by one row (`scrollDown`: the bottom row is dropped and a blank row is inserted at the top); elsewhere it moves the cursor up one row. Both clear the pending wrap.
-- `resize` pads or truncates every row to the new width and the grid to the new height, then clamps the cursor.
-- Entering the alternate screen clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.
+- **Scroll region.** `top_margin` and `bottom_margin` bound the rows that scroll; they start as the whole grid. `setScrollRegion(top, bottom)` (`CSI t;b r`) clamps both to the grid; if `top < bottom` it sets them and homes the cursor, otherwise it changes nothing.
+- **Shifting rows.** Two private helpers move rows within the region and nothing else. `shiftUp(top, n)` erases rows `[top, top + k)` and inserts `k` blank rows ending at `bottom_margin`; `shiftDown(top, n)` erases the last `k` rows of the region and inserts `k` blank rows at `top`. `k` is `regionCount(top, n)`, `n` capped at the rows from `top` to `bottom_margin`. Rows outside the margins never move.
+- Erases, the blanks `deleteChars` and `insertChars` insert, and the rows the shifts bring in are `blankCell()`, so they take the pen's background. `resize` pads with default cells.
+- `putChar` uses the same pending-wrap rule. A line feed on the bottom margin scrolls the region up (`shiftUp(top_margin, 1)`); elsewhere it moves down one row, stopping at the last row. A reverse index (`ESC M`) on the top margin scrolls the region down (`shiftDown(top_margin, 1)`); elsewhere it moves up one row, stopping at row 0. Both clear the pending wrap.
+- `insertRows(n)` (`CSI L`) is `shiftDown(cursor_row, n)` and `deleteRows(n)` (`CSI M`) is `shiftUp(cursor_row, n)`; both do nothing when the cursor is outside the margins, and move the cursor to column 0. `scrollRegionUp`/`Down` (`CSI S`/`T`) shift from `top_margin` and leave the cursor alone. vim draws `Ctrl-E`, `dd`, `O` and split windows with these.
+- `insertChars(n)` (`CSI @`) inserts blanks at the cursor and cuts the row back to `cols`; `eraseChars(n)` (`CSI X`) blanks cells from the cursor without shifting.
+- `resize` pads or truncates every row to the new width and the grid to the new height, resets the margins to the whole grid, then clamps the cursor.
+- Entering the alternate screen resets the margins, clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.
 
 ## Design choices
 

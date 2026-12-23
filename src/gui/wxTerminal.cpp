@@ -36,6 +36,15 @@ wxTerminal::wxTerminal(
 	this->Bind(wxEVT_CHAR, &wxTerminal::processKeyPress, this);
 	this->Bind(wxEVT_SIZE, &wxTerminal::onResize, this);
 	this->Bind(wxEVT_MOUSEWHEEL, &wxTerminal::onMouseWheel, this);
+	this->Bind(wxEVT_LEFT_DOWN, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_LEFT_UP, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_MIDDLE_DOWN, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_MIDDLE_UP, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_RIGHT_DOWN, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_RIGHT_UP, &wxTerminal::onMouseButton, this);
+	this->Bind(wxEVT_MOTION, &wxTerminal::onMouseMotion, this);
+	this->Bind(wxEVT_SET_FOCUS, &wxTerminal::onFocus, this);
+	this->Bind(wxEVT_KILL_FOCUS, &wxTerminal::onFocus, this);
 }
 
 wxTerminal::~wxTerminal() {
@@ -55,6 +64,7 @@ void wxTerminal::OnReadWaiting() {
 		std::vector<PtyData> tokens = parser.parse(bytes);
 		raw_data.insert(raw_data.end(), std::make_move_iterator(tokens.begin()), std::make_move_iterator(tokens.end()));
 		grid.formatRawData(raw_data);
+		writeReplies();
 		Refresh();
 	}
 
@@ -135,7 +145,7 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 
 		int cursor_row, cursor_col;
 		grid.viewCursor(cursor_row, cursor_col);
-		if (cursor_row >= 0 && cursor_row < grid.getHeight()) {
+		if (grid.cursorVisible() && cursor_row >= 0 && cursor_row < grid.getHeight()) {
 			dc.SetPen(*wxTRANSPARENT_PEN);
 			dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
 			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
@@ -200,7 +210,12 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 		return;
 	}
 
-	if (grid.altScreenActive()) {
+	if (grid.mouseTracking() != MouseTracking::OFF) {
+		MouseButton button = rows > 0 ? MouseButton::WHEEL_UP : MouseButton::WHEEL_DOWN;
+		for (int i = 0; i < std::abs(rows); i++) {
+			reportMouse(button, event, false, false);
+		}
+	} else if (grid.altScreenActive()) {
 		std::string out;
 		bool application = grid.appCursorKeys();
 		std::string_view up = application ? APP_ARROW_UP : ARROW_UP;
@@ -213,6 +228,131 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 	} else {
 		grid.scrollView(rows);
 		Refresh();
+	}
+}
+
+void wxTerminal::onMouseButton(wxMouseEvent &event) {
+	if (event.ButtonDown()) {
+		SetFocus();
+	}
+	if (grid.mouseTracking() == MouseTracking::OFF) {
+		event.Skip();
+		return;
+	}
+
+	MouseButton button;
+	switch (event.GetButton()) {
+		case wxMOUSE_BTN_LEFT:
+			button = MouseButton::LEFT;
+			break;
+		case wxMOUSE_BTN_MIDDLE:
+			button = MouseButton::MIDDLE;
+			break;
+		case wxMOUSE_BTN_RIGHT:
+			button = MouseButton::RIGHT;
+			break;
+		default:
+			return;
+	}
+
+	if (event.ButtonDown()) {
+		if (!HasCapture()) {
+			CaptureMouse();
+		}
+	} else if (HasCapture() && !event.ButtonIsDown(wxMOUSE_BTN_ANY)) {
+		ReleaseMouse();
+	}
+	cellAtPointer(event, last_mouse_row, last_mouse_col);
+	reportMouse(button, event, event.ButtonUp(), false);
+}
+
+void wxTerminal::onMouseMotion(wxMouseEvent &event) {
+	MouseTracking tracking = grid.mouseTracking();
+	bool dragging = event.LeftIsDown() || event.MiddleIsDown() || event.RightIsDown();
+	if (tracking == MouseTracking::OFF || tracking == MouseTracking::PRESS
+			|| (tracking == MouseTracking::DRAG && !dragging)) {
+		event.Skip();
+		return;
+	}
+
+	int row, col;
+	cellAtPointer(event, row, col);
+	if (row == last_mouse_row && col == last_mouse_col) {
+		return;
+	}
+	last_mouse_row = row;
+	last_mouse_col = col;
+
+	MouseButton button = MouseButton::RELEASE;
+	if (event.LeftIsDown()) {
+		button = MouseButton::LEFT;
+	} else if (event.MiddleIsDown()) {
+		button = MouseButton::MIDDLE;
+	} else if (event.RightIsDown()) {
+		button = MouseButton::RIGHT;
+	}
+	reportMouse(button, event, false, true);
+}
+
+void wxTerminal::onFocus(wxFocusEvent &event) {
+	if (grid.focusEvents()) {
+		shell.write(event.GetEventType() == wxEVT_SET_FOCUS ? FOCUS_IN : FOCUS_OUT);
+	}
+	event.Skip();
+}
+
+void wxTerminal::cellAtPointer(const wxMouseEvent &event, int &row, int &col) const {
+	wxPoint position = event.GetPosition();
+	row = std::clamp(position.y / font_height, 0, grid.getHeight() - 1);
+	col = std::clamp(position.x / font_width, 0, grid.getWidth() - 1);
+}
+
+void wxTerminal::reportMouse(MouseButton button, const wxMouseEvent &event, bool release, bool motion) {
+	int row, col;
+	cellAtPointer(event, row, col);
+
+	int code = static_cast<int>(button);
+	if (release && !grid.mouseSgr()) {
+		code = static_cast<int>(MouseButton::RELEASE);
+	}
+	if (event.ShiftDown()) {
+		code += MOUSE_SHIFT;
+	}
+	if (event.AltDown()) {
+		code += MOUSE_ALT;
+	}
+	if (event.RawControlDown()) {
+		code += MOUSE_CONTROL;
+	}
+	if (motion) {
+		code += MOUSE_MOTION_FLAG;
+	}
+
+	std::string out;
+	if (grid.mouseSgr()) {
+		out += MOUSE_SGR_PREFIX;
+		out += std::to_string(code);
+		out += REPLY_SEPARATOR;
+		out += std::to_string(col + 1);
+		out += REPLY_SEPARATOR;
+		out += std::to_string(row + 1);
+		out += release ? MOUSE_SGR_RELEASE : MOUSE_SGR_PRESS;
+	} else {
+		if (col + 1 > MOUSE_LEGACY_LAST || row + 1 > MOUSE_LEGACY_LAST) {
+			return;
+		}
+		out += MOUSE_LEGACY_PREFIX;
+		out.push_back(static_cast<char>(MOUSE_LEGACY_OFFSET + code));
+		out.push_back(static_cast<char>(MOUSE_LEGACY_OFFSET + col + 1));
+		out.push_back(static_cast<char>(MOUSE_LEGACY_OFFSET + row + 1));
+	}
+	shell.write(out);
+}
+
+void wxTerminal::writeReplies() {
+	std::string replies = grid.takeReplies();
+	if (!replies.empty()) {
+		shell.write(replies);
 	}
 }
 

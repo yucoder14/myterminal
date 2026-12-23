@@ -15,7 +15,7 @@
 - [x] Cursor
 - [ ] Handle Unicode Characters; cells hold single bytes, so UTF-8 is drawn byte by byte
 - [x] Colors (16, 256 and RGB) and highlights (bold, dim, italic, underline, inverse, hidden, strikethrough)
-- [ ] Run vim properly; the alternate screen and colors work, but scroll regions and insert/delete lines are still missing
+- [x] Run vim properly; scroll regions, insert/delete lines and characters, cursor position and terminal replies, mouse (SGR and legacy) and focus reporting
 
 # Useful Readings
 https://tldp.org/HOWTO/Text-Terminal-HOWTO-7.html#ss7.2

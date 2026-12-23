@@ -11,7 +11,9 @@ public:
 
 	char mode() const;
 	bool isPrivate() const;
-	bool isSet() const;
+	bool hasPrefix() const;
+	char prefix() const;
+	bool hasIntermediate() const;
 	const std::vector<int> &args() const;
 	int arg(std::size_t index, int fallback) const;
 	int count() const;
@@ -19,7 +21,8 @@ public:
 
 private:
 	bool private_mode = false;
-	bool set_mode = false;
+	char prefix_char = 0;
+	bool intermediate = false;
 	char final_char = 0;
 	std::vector<int> params;
 };

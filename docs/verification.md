@@ -17,15 +17,16 @@ Lean cannot read C++, so there are two separate pieces of evidence:
 | `Color`, `Style` | `inductive Color` (`default`, `indexed n`, `rgb r g b`) and `structure Style` with the same fields |
 | `Screen::setPen`, `Screen::blankCell` | `Grid.pen`, `Grid.setPen`, `Grid.blankCell` (`Cell.blankWith pen`: keycode 0, the pen's background only) |
 | `EraseMode` | `EraseMode`, plus `other` for any parameter without a name (`EraseMode.ofInt` is the `static_cast`) |
-| `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap`, and `pen` (in C++ inherited from `Screen`) |
-| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `resize`, …) |
+| `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap`, `pen` (in C++ inherited from `Screen`), `topMargin`, `bottomMargin` |
+| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `insertChars`, `eraseChars`, `setScrollRegion`, `insertRows`, `deleteRows`, `scrollRegionUp`, `scrollRegionDown`, `resize`, …) |
+| `Grid::shiftUp`, `Grid::shiftDown`, `Grid::regionCount` | `shiftUp`, `shiftDown`, `regionCount`, written with `eraseRange` and `insertAt`, which are `std::vector::erase` and `insert` on a list |
 | a call to a public method | `Op`, applied by `Grid.step`; `Grid.run` applies a list of them |
 
 Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int` and clamp it the same way: `clampTo` is `std::clamp(x, 0, n - 1)`, and `atLeastOne` is `std::max(1, n)`. `putChar` is split into its three steps (`takeWrap`, `writeAtCursor`, `advance`) so each can be reasoned about on its own.
 
 ## What is proved
 
-**Well-formedness.** `Grid.WF g` says the grid has `rows ≥ 1` rows of `cols ≥ 1` cells and the cursor is on it. Every operation keeps it (`step_wf`, built from one `*_wf` lemma per operation), so `init_run_wf` holds: any sequence of operations, starting from the constructor with any sizes, leaves a well-formed grid. For the C++ code, this means no `Grid` operation can index outside `cells`.
+**Well-formedness.** `Grid.WF g` says the grid has `rows ≥ 1` rows of `cols ≥ 1` cells, the cursor is on it, and `topMargin ≤ bottomMargin < rows`. Every operation keeps it (`step_wf`, built from one `*_wf` lemma per operation), so `init_run_wf` holds: any sequence of operations, starting from the constructor with any sizes, leaves a well-formed grid. For the C++ code, this means no `Grid` operation can index outside `cells`.
 
 **What each operation does.** `Grid.cell g r c` is the cell at row `r`, column `c`, or `none` off the grid.
 
@@ -44,15 +45,23 @@ Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int`
 | `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor, with the pen as its style |
 | `blankCell_spec` | an erased cell has keycode 0 and only the pen's background (background color erase); the erase, `deleteChars` and scroll theorems are stated with `g.blankCell` |
 | `setPen_spec` | `setPen` changes only the pen |
-| `reverseIndex_top_cells` | `ESC M` on the top row makes the cells `blank row :: cells.dropLast` and keeps the cursor on row 0 |
-| `reverseIndex_top_shift` | `ESC M` on the top row, cell by cell: row `r + 1` holds what row `r` held, for every `r + 1 < rows` |
-| `reverseIndex_not_top` | `ESC M` below the top row moves the cursor up one row and leaves the cells unchanged |
+| `shiftUp_cells` | `shiftUp top n`, row by row: rows outside `[top, bottomMargin]` are unchanged; inside, row `r` holds old row `r + k` while that is in the region, and the last `k` rows are blank (`k = regionCount top n`) |
+| `shiftDown_cells` | `shiftDown top n`, row by row: rows outside `[top, bottomMargin]` are unchanged; inside, the first `k` rows from `top` are blank and row `r` holds old row `r - k` |
+| `lineFeed_at_bottom` | a line feed on the bottom margin scrolls only the region up one row; rows outside the margins are unchanged |
+| `lineFeed_not_bottom` | a line feed anywhere else leaves the cells unchanged |
+| `reverseIndex_at_top` | `ESC M` on the top margin scrolls only the region down one row, with a blank row at the top margin |
+| `reverseIndex_not_top` | `ESC M` anywhere else moves the cursor up one row (not past row 0) and leaves the cells unchanged |
+| `setScrollRegion_spec` | `DECSTBM` with clamped `top < bottom` sets the margins and homes the cursor without touching the cells; otherwise it changes nothing |
+| `insertRows_in_region`, `deleteRows_in_region` | `IL n` / `DL n` with the cursor in the region are `shiftDown` / `shiftUp` from the cursor row, and the cursor goes to column 0 |
+| `insertRows_outside`, `deleteRows_outside`, `scrollRegion_outside` | `IL`, `DL`, `SU` and `SD` never change a row outside the margins |
+| `eraseChars_cell` | `ECH n` blanks exactly the cells `[col, col + k)` of the cursor's row, `k = min n (cols - col)` |
+| `insertChars_cursor_row` | `ICH n`, cell by cell on the cursor's row: cells left of the cursor stay, `k` blanks follow, then the old cells from the cursor, cut off at `cols` |
 
 The theorems depend only on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`). None uses `sorry`.
 
 ## What is not covered
 
-- The theorems are about the Lean model. That the model matches `Grid.cpp` rests on reading the two side by side and on the cross-check, which samples random sequences (sizes from 1 to 6, coordinates out of range and negative) but cannot try every input.
+- The theorems are about the Lean model. That the model matches `Grid.cpp` rests on reading the two side by side and on the cross-check, which samples random sequences (sizes from 1 to 7, coordinates out of range and negative) but cannot try every input.
 - `Grid::cellAt` and `Grid::cursor` are only used by the cross-check, not modelled as theorems.
 - `LineBuffer`, `Screen`'s handlers, `RenderGrid`, `PtyParser` and `ParsedAnsi` are not modelled.
 
@@ -65,6 +74,6 @@ cd verification && lake build             # checks every proof and builds gridsi
 python3 verification/cross/check.py       # from the repository root; --runs N, --seed S
 ```
 
-`check.py` builds `gridsim` (the model) and `build/verification/grid_driver` (the C++ `Grid`), runs both on each sequence, and prints the first mismatch, if any. Both read the same text format: a first line `init <rows> <cols>`, then one operation per line (`put <byte>`, `lf`, `cr`, `bs`, `move <r> <c>`, `el <n>`, `ed <n>`, `dch <n>`, `resize <r> <c>`). Both print `rows cols cursorRow cursorCol`, then one line of keycodes per row.
+`check.py` builds `gridsim` (the model) and `build/verification/grid_driver` (the C++ `Grid`), runs both on each sequence, and prints the first mismatch, if any. Both read the same text format: a first line `init <rows> <cols>`, then one operation per line (`put <byte>`, `lf`, `ri`, `cr`, `bs`, `move <r> <c>`, `el <n>`, `ed <n>`, `dch <n>`, `ich <n>`, `ech <n>`, `region <top> <bottom>`, `il <n>`, `dl <n>`, `su <n>`, `sd <n>`, `resize <r> <c>`, `pen …`). Both print `rows cols cursorRow cursorCol`, then one line of keycodes per row.
 
 When `Grid.cpp` changes, change the model to match, rerun `lake build` to see which proofs break, and rerun `check.py`.

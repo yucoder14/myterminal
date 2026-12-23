@@ -61,6 +61,7 @@ flowchart LR
 | [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap, screen vs. view), `Grid` (alternate screen) |
 | [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to the viewport |
 | [docs/feats/colors.md](docs/feats/colors.md) | Colors and highlights: SGR, the pen, background color erase and drawing |
+| [docs/feats/vim.md](docs/feats/vim.md) | Running vim: scroll regions and line editing, replies to requests, mouse and focus reporting, control strings |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |

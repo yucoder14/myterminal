@@ -32,7 +32,7 @@ sequenceDiagram
 ## Step by step
 
 1. **Tokenizing.** `PtyParser` turns `ESC [ … m` into one `ANSI` token, like every CSI sequence (see [ansi-handling.md](../ansi-handling.md)).
-2. **Updating the pen** (`RenderGrid::selectGraphicRendition`, `src/layers/RenderGrid.cpp`). `RenderGrid::applyAnsi` sends final byte `m` here instead of to `CSI_HANDLERS`, because the pen is terminal-wide state, like the private modes. It walks `csi.args()`:
+2. **Updating the pen** (`RenderGrid::selectGraphicRendition`, `src/layers/RenderGrid.cpp`). `RenderGrid::applyAnsi` sends final byte `m` here instead of to `CSI_HANDLERS`, unless the sequence has a parameter prefix (`ParsedAnsi::hasPrefix`): vim sends `CSI > 4 ; 2 m` and `CSI > 4 ; m` (xterm's modifyOtherKeys), which are not SGR and are ignored. Sending final byte `m` here, because the pen is terminal-wide state, like the private modes. It walks `csi.args()`:
    - **No arguments** is a reset.
    - **30–37 / 40–47** set the foreground / background to palette index 0–7. **90–97 / 100–107** set index 8–15. The bounds are named constants in `include/values/Constants.h`.
    - **38 / 48** read a `ColorFormat` (`include/values/ColorFormat.h`) through `readExtendedColor`: `5;n` gives palette index `n`, `2;r;g;b` gives RGB. The arguments it uses are skipped.
@@ -46,7 +46,7 @@ sequenceDiagram
    - `?47` and `?1047` switch screens without saving, so the pen carries over.
 3. **Writing** (`putChar` in `src/layers/Grid.cpp` and `src/layers/LineBuffer.cpp`). A character is stored as `Cell{c, getPen()}`.
 4. **Erasing** (background color erase). `Screen::blankCell()` is a cell with keycode 0 whose style keeps only the pen's background.
-   - **`Grid`:** `clearRow`, the blanks `deleteChars` inserts, and the rows `scrollUp`/`scrollDown` bring in all use it.
+   - **`Grid`:** `clearRow` (and so `eraseChars`), the blanks `deleteChars` and `insertChars` insert, and the rows `shiftUp`/`shiftDown` bring in (scrolling, insert and delete lines) all use it.
    - **`LineBuffer`, default background:** erases truncate the line as before.
    - **`LineBuffer`, coloured background:**
      - `blankRange` extends the line to the end of the range and fills it;

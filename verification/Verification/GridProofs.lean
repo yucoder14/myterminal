@@ -3,7 +3,8 @@ import Verification.Grid
 /-!
 # Proofs about the `Grid` model
 
-* `Grid.WF`: the grid is `rows × cols` and the cursor is on it.
+* `Grid.WF`: the grid is `rows × cols`, the cursor is on it, and the scroll region
+  `[topMargin, bottomMargin]` is a range of its rows.
   Every operation keeps it (`step_wf`), so any sequence of operations from the
   constructor does too (`init_run_wf`).
 * What each operation does to the cells: `deleteChars`, `eraseInLine`,
@@ -70,6 +71,63 @@ theorem clampTo_of_ge (x : Int) {n : Nat} (hn : 0 < n) (hx : (n : Int) ≤ x) : 
   simp [clampTo]
   omega
 
+theorem length_eraseRange {α : Type} (l : List α) (at_ k : Nat) :
+    (eraseRange l at_ k).length = min at_ l.length + (l.length - (at_ + k)) := by
+  simp [eraseRange]
+
+theorem length_insertAt {α : Type} (l : List α) (at_ : Nat) (xs : List α) :
+    (insertAt l at_ xs).length = min at_ l.length + xs.length + (l.length - at_) := by
+  simp [insertAt]
+  omega
+
+theorem mem_eraseRange {α : Type} {l : List α} {at_ k : Nat} {x : α} (hx : x ∈ eraseRange l at_ k) : x ∈ l := by
+  simp only [eraseRange, List.mem_append] at hx
+  rcases hx with hx | hx
+  · exact List.mem_of_mem_take hx
+  · exact List.mem_of_mem_drop hx
+
+theorem mem_insertAt {α : Type} {l : List α} {at_ : Nat} {xs : List α} {x : α} (hx : x ∈ insertAt l at_ xs) :
+    x ∈ l ∨ x ∈ xs := by
+  simp only [insertAt, List.mem_append] at hx
+  rcases hx with (hx | hx) | hx
+  · exact .inl (List.mem_of_mem_take hx)
+  · exact .inr hx
+  · exact .inl (List.mem_of_mem_drop hx)
+
+theorem getElem?_eraseRange {α : Type} (l : List α) {at_ k : Nat} (h : at_ + k ≤ l.length) (i : Nat) :
+    (eraseRange l at_ k)[i]? = if i < at_ then l[i]? else l[i + k]? := by
+  unfold eraseRange
+  rw [List.getElem?_append]
+  simp only [List.length_take, List.getElem?_take, List.getElem?_drop]
+  by_cases hi : i < at_
+  · have hm : i < min at_ l.length := by omega
+    simp only [hi, hm, ↓reduceIte]
+  · have hm : ¬ i < min at_ l.length := by omega
+    simp only [hi, hm, ↓reduceIte]
+    congr 1
+    omega
+
+theorem getElem?_insertAt {α : Type} (l : List α) {at_ : Nat} (xs : List α) (h : at_ ≤ l.length) (i : Nat) :
+    (insertAt l at_ xs)[i]? =
+      if i < at_ then l[i]? else if i < at_ + xs.length then xs[i - at_]? else l[i - xs.length]? := by
+  unfold insertAt
+  rw [List.getElem?_append]
+  simp only [List.length_append, List.length_take, List.getElem?_drop]
+  by_cases hi : i < at_
+  · have hm : i < min at_ l.length + xs.length := by omega
+    have hm' : i < (List.take at_ l).length := by simp; omega
+    simp only [hi, hm, ↓reduceIte, List.getElem?_append_left hm', List.getElem?_take]
+  · by_cases hj : i < at_ + xs.length
+    · have hm : i < min at_ l.length + xs.length := by omega
+      have hm' : (List.take at_ l).length ≤ i := by simp; omega
+      simp only [hi, hj, hm, ↓reduceIte, List.getElem?_append_right hm', List.length_take]
+      congr 1
+      omega
+    · have hm : ¬ i < min at_ l.length + xs.length := by omega
+      simp only [hi, hj, hm, ↓reduceIte]
+      congr 1
+      omega
+
 theorem length_deleteRow (row : List Cell) (at_ count : Nat) (blank : Cell) (h : at_ + count ≤ row.length) :
     (Grid.deleteRow row at_ count blank).length = row.length := by
   simp [Grid.deleteRow, blankRow]
@@ -85,6 +143,8 @@ structure Grid.WF (g : Grid) : Prop where
   row_length : ∀ row ∈ g.cells, row.length = g.cols
   row_lt : g.cursorRow < g.rows
   col_lt : g.cursorCol < g.cols
+  margin_le : g.topMargin ≤ g.bottomMargin
+  bottom_lt : g.bottomMargin < g.rows
 
 namespace Grid
 
@@ -99,6 +159,8 @@ theorem init_wf (rows cols : Int) : (init rows cols).WF where
     simp
   row_lt := atLeastOne_pos rows
   col_lt := atLeastOne_pos cols
+  margin_le := Nat.zero_le _
+  bottom_lt := by have := atLeastOne_pos rows; simp [init]; omega
 
 theorem clearRow_wf {g : Grid} (h : g.WF) (row b e : Nat) : (g.clearRow row b e).WF where
   rows_pos := h.rows_pos
@@ -107,6 +169,8 @@ theorem clearRow_wf {g : Grid} (h : g.WF) (row b e : Nat) : (g.clearRow row b e)
   row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by rw [length_clearRange, hr])
   row_lt := h.row_lt
   col_lt := h.col_lt
+  margin_le := h.margin_le
+  bottom_lt := h.bottom_lt
 
 theorem clearRowsWhere_wf {g : Grid} (h : g.WF) (p : Nat → Bool) : (g.clearRowsWhere p).WF where
   rows_pos := h.rows_pos
@@ -115,55 +179,57 @@ theorem clearRowsWhere_wf {g : Grid} (h : g.WF) (p : Nat → Bool) : (g.clearRow
   row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by rw [length_clearRange, hr])
   row_lt := h.row_lt
   col_lt := h.col_lt
+  margin_le := h.margin_le
+  bottom_lt := h.bottom_lt
 
-theorem scrollUp_wf {g : Grid} (h : g.WF) : g.scrollUp.WF where
-  rows_pos := h.rows_pos
-  cols_pos := h.cols_pos
-  length := by
-    have := h.length
-    have := h.rows_pos
-    simp [scrollUp]
-    omega
-  row_length := by
-    intro row hrow
-    simp only [scrollUp, List.mem_append, List.mem_singleton] at hrow
-    rcases hrow with hrow | rfl
-    · exact h.row_length _ (List.mem_of_mem_tail hrow)
-    · simp [blankRow, scrollUp]
-  row_lt := h.row_lt
-  col_lt := h.col_lt
+theorem blankRows_mem {g : Grid} {row : List Cell} (hrow : row ∈ g.blankRows k) : row.length = g.cols := by
+  simp only [blankRows, List.mem_replicate] at hrow
+  rw [hrow.2]
+  simp [blankRow]
+
+theorem shiftUp_wf {g : Grid} (h : g.WF) (top n : Nat) : (g.shiftUp top n).WF :=
+  { h with
+    length := by
+      have := h.length
+      have := h.bottom_lt
+      simp only [shiftUp, length_insertAt, length_eraseRange, blankRows, List.length_replicate, regionCount]
+      omega
+    row_length := by
+      intro row hrow
+      rcases mem_insertAt hrow with hrow | hrow
+      · exact h.row_length _ (mem_eraseRange hrow)
+      · exact blankRows_mem hrow }
+
+theorem shiftDown_wf {g : Grid} (h : g.WF) (top n : Nat) : (g.shiftDown top n).WF :=
+  { h with
+    length := by
+      have := h.length
+      have := h.bottom_lt
+      simp only [shiftDown, length_insertAt, length_eraseRange, blankRows, List.length_replicate, regionCount]
+      omega
+    row_length := by
+      intro row hrow
+      rcases mem_insertAt hrow with hrow | hrow
+      · exact h.row_length _ (mem_eraseRange hrow)
+      · exact blankRows_mem hrow }
 
 theorem lineFeed_wf {g : Grid} (h : g.WF) : g.lineFeed.WF := by
   dsimp only [lineFeed]
   split
-  · exact scrollUp_wf { h with }
-  · rename_i hne
-    have := h.row_lt
-    exact { h with row_lt := by simp at hne ⊢; omega }
-
-theorem scrollDown_wf {g : Grid} (h : g.WF) : g.scrollDown.WF where
-  rows_pos := h.rows_pos
-  cols_pos := h.cols_pos
-  length := by
-    have := h.length
-    have := h.rows_pos
-    simp [scrollDown]
-    omega
-  row_length := by
-    intro row hrow
-    simp only [scrollDown, List.mem_cons] at hrow
-    rcases hrow with rfl | hrow
-    · simp [blankRow, scrollDown]
-    · exact h.row_length _ (List.dropLast_subset _ hrow)
-  row_lt := h.row_lt
-  col_lt := h.col_lt
+  · exact shiftUp_wf (g := { g with pendingWrap := false }) { h with } _ _
+  · split
+    · rename_i hlt
+      exact { h with row_lt := by simp at hlt ⊢; omega }
+    · exact { h with }
 
 theorem reverseIndex_wf {g : Grid} (h : g.WF) : g.reverseIndex.WF := by
   dsimp only [reverseIndex]
   split
-  · exact scrollDown_wf { h with }
-  · have := h.row_lt
-    exact { h with row_lt := by simp; omega }
+  · exact shiftDown_wf (g := { g with pendingWrap := false }) { h with } _ _
+  · split
+    · have := h.row_lt
+      exact { h with row_lt := by simp; omega }
+    · exact { h with }
 
 theorem takeWrap_wf {g : Grid} (h : g.WF) : g.takeWrap.WF := by
   unfold takeWrap
@@ -220,6 +286,45 @@ theorem deleteChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteChars n).WF :=
     row_length := rows_mapRowsWhere _ _ h.row_length (fun row hr => by
       rw [length_deleteRow _ _ _ _ (by rw [hr]; exact deleteCount_le h n), hr]) }
 
+theorem insertRow_length (row : List Cell) (at_ count cols : Nat) (blank : Cell) :
+    (insertRow row at_ count cols blank).length = cols :=
+  length_resizeList _ _ _
+
+theorem insertChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.insertChars n).WF :=
+  { h with
+    length := by simp [insertChars, length_mapRowsWhere, h.length]
+    row_length := rows_mapRowsWhere _ _ h.row_length (fun _ _ => insertRow_length _ _ _ _ _) }
+
+theorem eraseChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.eraseChars n).WF :=
+  clearRow_wf h _ _ _
+
+theorem setScrollRegion_wf {g : Grid} (h : g.WF) (top bottom : Int) : (g.setScrollRegion top bottom).WF := by
+  dsimp only [setScrollRegion]
+  split
+  · rename_i hlt
+    exact { h with
+      row_lt := h.rows_pos
+      col_lt := h.cols_pos
+      margin_le := Nat.le_of_lt hlt
+      bottom_lt := clampTo_lt bottom h.rows_pos }
+  · exact h
+
+theorem insertRows_wf {g : Grid} (h : g.WF) (n : Nat) : (g.insertRows n).WF := by
+  unfold insertRows
+  split
+  · exact { shiftDown_wf h _ n with col_lt := h.cols_pos }
+  · exact h
+
+theorem deleteRows_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteRows n).WF := by
+  unfold deleteRows
+  split
+  · exact { shiftUp_wf h _ n with col_lt := h.cols_pos }
+  · exact h
+
+theorem scrollRegionUp_wf {g : Grid} (h : g.WF) (n : Nat) : (g.scrollRegionUp n).WF := shiftUp_wf h _ n
+
+theorem scrollRegionDown_wf {g : Grid} (h : g.WF) (n : Nat) : (g.scrollRegionDown n).WF := shiftDown_wf h _ n
+
 theorem resize_wf (g : Grid) (rows cols : Int) : (g.resize rows cols).WF where
   rows_pos := atLeastOne_pos rows
   cols_pos := atLeastOne_pos cols
@@ -231,6 +336,8 @@ theorem resize_wf (g : Grid) (rows cols : Int) : (g.resize rows cols).WF where
     exact length_resizeList _ _ _
   row_lt := by have := atLeastOne_pos rows; simp [resize]; omega
   col_lt := by have := atLeastOne_pos cols; simp [resize]; omega
+  margin_le := Nat.zero_le _
+  bottom_lt := by have := atLeastOne_pos rows; simp [resize]; omega
 
 theorem setPen_wf {g : Grid} (h : g.WF) (s : Style) : (g.setPen s).WF := { h with }
 
@@ -247,6 +354,13 @@ theorem step_wf {g : Grid} (h : g.WF) (op : Op) : (g.step op).WF := by
   | dch n => exact deleteChars_wf h n
   | resize r c => exact resize_wf g r c
   | pen s => exact setPen_wf h s
+  | ich n => exact insertChars_wf h n
+  | ech n => exact eraseChars_wf h n
+  | region t b => exact setScrollRegion_wf h t b
+  | il n => exact insertRows_wf h n
+  | dl n => exact deleteRows_wf h n
+  | su n => exact scrollRegionUp_wf h n
+  | sd n => exact scrollRegionDown_wf h n
 
 theorem run_wf {g : Grid} (h : g.WF) (ops : List Op) : (g.run ops).WF := by
   induction ops generalizing g with
@@ -404,27 +518,195 @@ theorem setPen_spec (g : Grid) (s : Style) :
       (g.setPen s).cursorCol = g.cursorCol :=
   ⟨rfl, rfl, rfl, rfl⟩
 
-/-- `ESC M` on the top row: the new top row is blank and every other row is the old row above it. -/
-theorem reverseIndex_top_cells (g : Grid) (hr : g.cursorRow = 0) :
-    g.reverseIndex.cells = blankRow g.cols g.blankCell :: g.cells.dropLast ∧ g.reverseIndex.cursorRow = 0 := by
-  simp [reverseIndex, scrollDown, blankCell, hr]
+/-! ## Scroll regions -/
 
-/-- `ESC M` below the top row moves the cursor up one and leaves the cells alone. -/
-theorem reverseIndex_not_top (g : Grid) (hr : g.cursorRow ≠ 0) :
-    g.reverseIndex.cells = g.cells ∧ g.reverseIndex.cursorRow = g.cursorRow - 1 := by
-  simp [reverseIndex, hr]
-
-/-- `ESC M` on the top row, cell by cell: row `r + 1` holds what row `r` held, for every row that
-stays on the grid. -/
-theorem reverseIndex_top_shift {g : Grid} (h : g.WF) (hr : g.cursorRow = 0) {r : Nat}
-    (hlt : r + 1 < g.rows) (c : Nat) : g.reverseIndex.cell (r + 1) c = g.cell r c := by
+/-- `shiftUp top n` moves the rows of `[top, bottomMargin]` up by `k = regionCount top n` and fills the
+last `k` rows of the region with blanks. Rows outside `[top, bottomMargin]` do not change. -/
+theorem shiftUp_cells {g : Grid} (h : g.WF) {top : Nat} (ht : top ≤ g.bottomMargin) (n r : Nat) :
+    (g.shiftUp top n).cells[r]? =
+      if r < top ∨ g.bottomMargin < r then g.cells[r]?
+      else if r + g.regionCount top n ≤ g.bottomMargin then g.cells[r + g.regionCount top n]?
+      else some (blankRow g.cols g.blankCell) := by
   have hl := h.length
+  have hb := h.bottom_lt
+  have hk : g.regionCount top n ≤ g.bottomMargin + 1 - top := Nat.min_le_right _ _
+  have he : top + g.regionCount top n ≤ g.cells.length := by omega
+  simp only [shiftUp]
+  rw [getElem?_insertAt _ _ (by rw [length_eraseRange]; omega)]
+  simp only [blankRows, List.length_replicate, List.getElem?_replicate, getElem?_eraseRange _ he]
+  generalize g.regionCount top n = k at *
+  repeat' split
+  all_goals first | rfl | omega | (congr 1; omega)
+
+/-- `shiftDown top n` moves the rows of `[top, bottomMargin]` down by `k = regionCount top n` and fills
+the first `k` rows from `top` with blanks. Rows outside `[top, bottomMargin]` do not change. -/
+theorem shiftDown_cells {g : Grid} (h : g.WF) {top : Nat} (ht : top ≤ g.bottomMargin) (n r : Nat) :
+    (g.shiftDown top n).cells[r]? =
+      if r < top ∨ g.bottomMargin < r then g.cells[r]?
+      else if r < top + g.regionCount top n then some (blankRow g.cols g.blankCell)
+      else g.cells[r - g.regionCount top n]? := by
+  have hl := h.length
+  have hb := h.bottom_lt
+  have hk : g.regionCount top n ≤ g.bottomMargin + 1 - top := Nat.min_le_right _ _
+  have he : g.bottomMargin + 1 - g.regionCount top n + g.regionCount top n ≤ g.cells.length := by omega
+  simp only [shiftDown]
+  rw [getElem?_insertAt _ _ (by rw [length_eraseRange]; omega)]
+  simp only [blankRows, List.length_replicate, List.getElem?_replicate, getElem?_eraseRange _ he]
+  generalize g.regionCount top n = k at *
+  repeat' split
+  all_goals first | rfl | omega | (congr 1; omega)
+
+theorem regionCount_one {g : Grid} {top : Nat} (ht : top ≤ g.bottomMargin) : g.regionCount top 1 = 1 := by
+  simp [regionCount]
+  omega
+
+/-- A line feed on the bottom margin scrolls only the region: each row of it takes the row below,
+the last row of the region is blank, and the rows outside the margins do not change. -/
+theorem lineFeed_at_bottom {g : Grid} (h : g.WF) (hr : g.cursorRow = g.bottomMargin) (r : Nat) :
+    g.lineFeed.cells[r]? =
+      if r < g.topMargin ∨ g.bottomMargin < r then g.cells[r]?
+      else if r < g.bottomMargin then g.cells[r + 1]?
+      else some (blankRow g.cols g.blankCell) := by
+  have hs := shiftUp_cells (g := { g with pendingWrap := false }) { h with } h.margin_le 1 r
+  simp only [regionCount_one (g := { g with pendingWrap := false }) h.margin_le] at hs
+  have hc : (g.cursorRow == g.bottomMargin) = true := by simp [hr]
+  simp only [lineFeed, hc, ↓reduceIte]
+  rw [hs]
+  by_cases ho : r < g.topMargin ∨ g.bottomMargin < r
+  · simp only [ho, ↓reduceIte]
+  · by_cases hb : r < g.bottomMargin
+    · simp only [ho, hb, ↓reduceIte, show r + 1 ≤ g.bottomMargin by omega]
+      try rfl
+    · simp only [ho, hb, ↓reduceIte, show ¬ r + 1 ≤ g.bottomMargin by omega]
+      try rfl
+
+/-- A line feed anywhere but the bottom margin leaves the cells alone. -/
+theorem lineFeed_not_bottom (g : Grid) (hr : g.cursorRow ≠ g.bottomMargin) : g.lineFeed.cells = g.cells := by
+  simp only [lineFeed, beq_iff_eq, hr, ↓reduceIte]
+  split <;> rfl
+
+/-- `ESC M` on the top margin scrolls only the region down: its first row is blank, each other
+row of it takes the row above, and the rows outside the margins do not change. -/
+theorem reverseIndex_at_top {g : Grid} (h : g.WF) (hr : g.cursorRow = g.topMargin) (r : Nat) :
+    g.reverseIndex.cells[r]? =
+      if r < g.topMargin ∨ g.bottomMargin < r then g.cells[r]?
+      else if r = g.topMargin then some (blankRow g.cols g.blankCell)
+      else g.cells[r - 1]? := by
+  have hs := shiftDown_cells (g := { g with pendingWrap := false }) { h with } h.margin_le 1 r
+  simp only [regionCount_one (g := { g with pendingWrap := false }) h.margin_le] at hs
+  have hc : (g.cursorRow == g.topMargin) = true := by simp [hr]
+  simp only [reverseIndex, hc, ↓reduceIte]
+  rw [hs]
+  by_cases ho : r < g.topMargin ∨ g.bottomMargin < r
+  · simp only [ho, ↓reduceIte]
+  · by_cases ht : r = g.topMargin
+    · simp only [ht, ↓reduceIte, show g.topMargin < g.topMargin + 1 by omega]
+      try rfl
+    · simp only [ho, ht, ↓reduceIte, show ¬ r < g.topMargin + 1 by omega]
+      try rfl
+
+/-- `ESC M` anywhere but the top margin moves the cursor up one (not past row 0) and leaves the cells alone. -/
+theorem reverseIndex_not_top (g : Grid) (hr : g.cursorRow ≠ g.topMargin) :
+    g.reverseIndex.cells = g.cells ∧ g.reverseIndex.cursorRow = g.cursorRow - 1 := by
+  simp only [reverseIndex, beq_iff_eq, hr, ↓reduceIte]
+  split
+  · exact ⟨rfl, rfl⟩
+  · rename_i h0
+    exact ⟨rfl, by simp; omega⟩
+
+/-- `DECSTBM` with at least two rows sets the margins and homes the cursor; otherwise it changes nothing. -/
+theorem setScrollRegion_spec (g : Grid) (top bottom : Int) :
+    (clampTo top g.rows < clampTo bottom g.rows →
+      (g.setScrollRegion top bottom).topMargin = clampTo top g.rows ∧
+      (g.setScrollRegion top bottom).bottomMargin = clampTo bottom g.rows ∧
+      (g.setScrollRegion top bottom).cursorRow = 0 ∧ (g.setScrollRegion top bottom).cursorCol = 0 ∧
+      (g.setScrollRegion top bottom).cells = g.cells) ∧
+    (¬ clampTo top g.rows < clampTo bottom g.rows → g.setScrollRegion top bottom = g) := by
+  constructor
+  · intro hlt
+    simp [setScrollRegion, hlt]
+  · intro hge
+    simp only [setScrollRegion, hge, ↓reduceIte]
+
+/-- `IL n` with the cursor in the region is `shiftDown` from the cursor row (see `shiftDown_cells`),
+and the cursor goes to column 0. -/
+theorem insertRows_in_region (g : Grid) (n : Nat) (hin : g.inRegion = true) :
+    (g.insertRows n).cells = (g.shiftDown g.cursorRow n).cells ∧ (g.insertRows n).cursorCol = 0 := by
+  simp [insertRows, hin]
+
+/-- `DL n` with the cursor in the region is `shiftUp` from the cursor row (see `shiftUp_cells`),
+and the cursor goes to column 0. -/
+theorem deleteRows_in_region (g : Grid) (n : Nat) (hin : g.inRegion = true) :
+    (g.deleteRows n).cells = (g.shiftUp g.cursorRow n).cells ∧ (g.deleteRows n).cursorCol = 0 := by
+  simp [deleteRows, hin]
+
+/-- `IL n` never changes a row outside the margins. -/
+theorem insertRows_outside {g : Grid} (h : g.WF) (n : Nat) {r : Nat}
+    (hr : r < g.topMargin ∨ g.bottomMargin < r) : (g.insertRows n).cells[r]? = g.cells[r]? := by
+  unfold insertRows
+  split
+  · rename_i hin
+    simp only [inRegion, Bool.and_eq_true, decide_eq_true_eq] at hin
+    show (g.shiftDown g.cursorRow n).cells[r]? = _
+    rw [shiftDown_cells h hin.2]
+    simp only [show r < g.cursorRow ∨ g.bottomMargin < r by omega, ↓reduceIte]
+  · rfl
+
+/-- `DL n` never changes a row outside the margins. -/
+theorem deleteRows_outside {g : Grid} (h : g.WF) (n : Nat) {r : Nat}
+    (hr : r < g.topMargin ∨ g.bottomMargin < r) : (g.deleteRows n).cells[r]? = g.cells[r]? := by
+  unfold deleteRows
+  split
+  · rename_i hin
+    simp only [inRegion, Bool.and_eq_true, decide_eq_true_eq] at hin
+    show (g.shiftUp g.cursorRow n).cells[r]? = _
+    rw [shiftUp_cells h hin.2]
+    simp only [show r < g.cursorRow ∨ g.bottomMargin < r by omega, ↓reduceIte]
+  · rfl
+
+/-- `SU n` and `SD n` never change a row outside the margins. -/
+theorem scrollRegion_outside {g : Grid} (h : g.WF) (n : Nat) {r : Nat}
+    (hr : r < g.topMargin ∨ g.bottomMargin < r) :
+    (g.scrollRegionUp n).cells[r]? = g.cells[r]? ∧ (g.scrollRegionDown n).cells[r]? = g.cells[r]? := by
+  constructor
+  · simp only [scrollRegionUp, shiftUp_cells h h.margin_le, hr, ↓reduceIte]
+  · simp only [scrollRegionDown, shiftDown_cells h h.margin_le, hr, ↓reduceIte]
+
+/-! ## Inserting and erasing characters -/
+
+/-- `ECH n`: blanks the `deleteCount n` cells from the cursor, and nothing else. -/
+theorem eraseChars_cell {g : Grid} (h : g.WF) (n r c : Nat) :
+    (g.eraseChars n).cell r c =
+      if r = g.cursorRow ∧ g.cursorCol ≤ c ∧ c < g.cursorCol + g.deleteCount n then
+        (g.cell r c).map (fun _ => g.blankCell)
+      else g.cell r c := by
+  unfold eraseChars
+  rw [clearRow_cell, Nat.min_eq_left (deleteCount_le h n)]
+
+theorem resizeList_of_le {α : Type} {l : List α} {n : Nat} (d : α) (h : n ≤ l.length) :
+    resizeList l n d = l.take n := by
+  simp [resizeList, show n - l.length = 0 by omega]
+
+/-- `ICH n` on the cursor's row: cells left of the cursor stay, `k = deleteCount n` blanks follow,
+then the old cells from the cursor on, cut off at the right edge. -/
+theorem insertChars_cursor_row {g : Grid} (h : g.WF) (n c : Nat) :
+    (g.insertChars n).cell g.cursorRow c =
+      if c < g.cursorCol then g.cell g.cursorRow c
+      else if c < g.cursorCol + g.deleteCount n then some g.blankCell
+      else if c < g.cols then g.cell g.cursorRow (c - g.deleteCount n)
+      else none := by
+  have hrow_lt : g.cursorRow < g.cells.length := by rw [h.length]; exact h.row_lt
+  have hl := h.row_length _ (List.getElem_mem hrow_lt)
+  have hk := deleteCount_le h n
   unfold cell
-  rw [(reverseIndex_top_cells g hr).1]
-  simp only [List.getElem?_cons_succ]
-  rw [List.getElem?_dropLast]
-  have : r < g.cells.length - 1 := by omega
-  simp [this]
+  simp only [insertChars, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
+    beq_self_eq_true, ↓reduceIte, Option.bind_some, insertRow]
+  rw [resizeList_of_le _ (by rw [length_insertAt]; simp [blankRow]; omega), List.getElem?_take,
+    getElem?_insertAt _ _ (by omega)]
+  simp only [blankRow, List.length_replicate, List.getElem?_replicate]
+  generalize g.deleteCount n = k at *
+  repeat' split
+  all_goals first | rfl | omega | (congr 1; omega) | (simp_all; omega)
 
 end Grid
 

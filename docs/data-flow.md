@@ -40,6 +40,7 @@ flowchart LR
     DISP -->|PRINTABLE / BS / TAB / CR / LF| G[active Screen: LineBuffer or Grid]
     DISP -->|ANSI| ANSI[applyAnsi → ParsedAnsi → Screen methods]
     ANSI --> G
+    FMT -->|"takeReplies()"| REP["shell.write (replies to requests)"]
     FMT --> RF["Refresh()"]
     RF --> PAINT[wxTerminal::render]
     PAINT -->|cellAt for each visible cell| G
@@ -57,7 +58,10 @@ flowchart LR
    - `ESCAPE` → `onEscape`: `ESC 7`/`ESC 8` save and restore the cursor (and, in `RenderGrid::saveOrRestorePen` just before, the pen), `ESC D` → `lineFeed`, `ESC E` → `carriageReturn` + `lineFeed`, `ESC M` → `reverseIndex` (up one row, or scroll down on the top row); other escape sequences are ignored. See [ansi-handling.md](ansi-handling.md).
    - `BELL` has no entry in the table, so it is ignored.
    - `ANSI` tokens with final byte `m` (SGR) update `RenderGrid`'s pen instead of going to a `Screen` handler; see [feats/colors.md](feats/colors.md).
-5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means an empty cell with the default style. Otherwise it resolves the cell's colours, fills the background if it is not the default (or the cell is inverse), draws the character with the font for its bold/italic flags at `(col × font_width, row × font_height)` unless it is empty or hidden, and draws underline and strikethrough lines (see [feats/colors.md](feats/colors.md)). Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
+   - Requests (`CSI 6 n`, `CSI c`, `CSI > c`, …) append a reply to `RenderGrid::replies`.
+
+   **Replies** (`wxTerminal::writeReplies`): right after `formatRawData`, `OnReadWaiting` takes the queued replies with `grid.takeReplies()` and writes them to the shell, so a program that asked for the cursor position or the terminal type gets its answer as input. See [feats/vim.md](feats/vim.md).
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means an empty cell with the default style. Otherwise it resolves the cell's colours, fills the background if it is not the default (or the cell is inverse), draws the character with the font for its bold/italic flags at `(col × font_width, row × font_height)` unless it is empty or hidden, and draws underline and strikethrough lines (see [feats/colors.md](feats/colors.md)). Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the program has hidden it (`CSI ?25 l`, `grid.cursorVisible()`) or the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
 
 ## Input path: from the keyboard to the shell
 
@@ -72,7 +76,11 @@ flowchart LR
 
 ## Scroll path
 
-`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows. On the main screen it calls `grid.scrollView(rows)`, which moves the view through the history, then `Refresh()`; nothing is sent to the shell. On the alternate screen it writes one Up or Down arrow per row to the shell instead, in the same form as a typed arrow key. The full trace is in [feats/scroll.md](feats/scroll.md).
+`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows. If the program has turned on mouse reporting, each row is sent as a wheel event (see the mouse path below). Otherwise, on the main screen it calls `grid.scrollView(rows)`, which moves the view through the history, then `Refresh()`; nothing is sent to the shell. On the alternate screen it writes one Up or Down arrow per row to the shell instead, in the same form as a typed arrow key. The full trace is in [feats/scroll.md](feats/scroll.md).
+
+## Mouse and focus path
+
+Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and motion (`wxEVT_MOTION`, `onMouseMotion`) are sent to the shell only while the program has asked for mouse reporting (`CSI ?1000`/`?1002`/`?1003 h`, `grid.mouseTracking()`). `reportMouse` encodes the button, the modifiers and the cell under the pointer as `ESC [ < b ; x ; y M`/`m` (SGR, `CSI ?1006 h`) or as `ESC [ M` and three bytes. Focus changes (`wxEVT_SET_FOCUS`, `wxEVT_KILL_FOCUS`, `onFocus`) send `ESC [ I` / `ESC [ O` while focus reporting is on (`CSI ?1004 h`). The full trace is in [feats/vim.md](feats/vim.md).
 
 ## Resize path
 

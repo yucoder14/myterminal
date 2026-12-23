@@ -1,12 +1,14 @@
 #include "layers/RenderGrid.h"
 
 #include <algorithm>
+#include <string>
 
 #include "layers/CsiHandlers.h"
 #include "layers/TokenHandlers.h"
 #include "parsers/ParsedAnsi.h"
 #include "values/ColorFormat.h"
 #include "values/Constants.h"
+#include "values/DeviceReport.h"
 #include "values/EscapeCommand.h"
 #include "values/SgrCode.h"
 
@@ -41,6 +43,28 @@ bool RenderGrid::altScreenActive() const {
 
 bool RenderGrid::appCursorKeys() const {
 	return app_cursor_keys;
+}
+
+bool RenderGrid::cursorVisible() const {
+	return cursor_visible;
+}
+
+MouseTracking RenderGrid::mouseTracking() const {
+	return mouse_tracking;
+}
+
+bool RenderGrid::mouseSgr() const {
+	return mouse_sgr;
+}
+
+bool RenderGrid::focusEvents() const {
+	return focus_events;
+}
+
+std::string RenderGrid::takeReplies() {
+	std::string taken;
+	taken.swap(replies);
+	return taken;
 }
 
 void RenderGrid::formatRawData(std::deque<PtyData> &queue) {
@@ -100,6 +124,10 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 		return;
 	}
 
+	if (parsed_ansi.hasIntermediate() || answerRequest(parsed_ansi) || parsed_ansi.hasPrefix()) {
+		return;
+	}
+
 	if (parsed_ansi.mode() == 'm') {
 		selectGraphicRendition(parsed_ansi);
 		return;
@@ -111,10 +139,71 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 	}
 }
 
+bool RenderGrid::answerRequest(const ParsedAnsi &csi) {
+	if (csi.mode() == DEVICE_STATUS_REQUEST && !csi.hasPrefix()) {
+		reportStatus(csi);
+		return true;
+	}
+	if (csi.mode() == DEVICE_ATTRIBUTES_REQUEST) {
+		reportAttributes(csi);
+		return true;
+	}
+	return false;
+}
+
+void RenderGrid::reportStatus(const ParsedAnsi &csi) {
+	switch (static_cast<DeviceReport>(csi.arg(0, 0))) {
+		case DeviceReport::STATUS:
+			replies += STATUS_OK_REPLY;
+			break;
+		case DeviceReport::CURSOR_POSITION: {
+			int row, col;
+			active->cursor(row, col);
+			replies += CSI;
+			replies += std::to_string(row + 1);
+			replies += REPLY_SEPARATOR;
+			replies += std::to_string(col + 1);
+			replies += CURSOR_REPORT_FINAL;
+			break;
+		}
+		default:
+			break;
+	}
+}
+
+void RenderGrid::reportAttributes(const ParsedAnsi &csi) {
+	if (csi.arg(0, 0) != 0) {
+		return;
+	}
+	if (!csi.hasPrefix()) {
+		replies += PRIMARY_ATTRIBUTES_REPLY;
+	} else if (csi.prefix() == SECONDARY_ATTRIBUTES_PREFIX) {
+		replies += SECONDARY_ATTRIBUTES_REPLY;
+	}
+}
+
 void RenderGrid::setPrivateMode(PrivateMode mode) {
 	switch (mode) {
 		case PrivateMode::APP_CURSOR_KEYS:
 			app_cursor_keys = true;
+			break;
+		case PrivateMode::SHOW_CURSOR:
+			cursor_visible = true;
+			break;
+		case PrivateMode::MOUSE_PRESS:
+			mouse_tracking = MouseTracking::PRESS;
+			break;
+		case PrivateMode::MOUSE_DRAG:
+			mouse_tracking = MouseTracking::DRAG;
+			break;
+		case PrivateMode::MOUSE_MOTION:
+			mouse_tracking = MouseTracking::MOTION;
+			break;
+		case PrivateMode::FOCUS_EVENTS:
+			focus_events = true;
+			break;
+		case PrivateMode::MOUSE_SGR:
+			mouse_sgr = true;
 			break;
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			if (active != &alt_screen) {
@@ -135,6 +224,20 @@ void RenderGrid::unsetPrivateMode(PrivateMode mode) {
 	switch (mode) {
 		case PrivateMode::APP_CURSOR_KEYS:
 			app_cursor_keys = false;
+			break;
+		case PrivateMode::SHOW_CURSOR:
+			cursor_visible = false;
+			break;
+		case PrivateMode::MOUSE_PRESS:
+		case PrivateMode::MOUSE_DRAG:
+		case PrivateMode::MOUSE_MOTION:
+			mouse_tracking = MouseTracking::OFF;
+			break;
+		case PrivateMode::FOCUS_EVENTS:
+			focus_events = false;
+			break;
+		case PrivateMode::MOUSE_SGR:
+			mouse_sgr = false;
 			break;
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			if (active == &alt_screen) {
@@ -158,6 +261,7 @@ void RenderGrid::enterAltScreen() {
 	}
 	main_screen.scrollViewToBottom();
 	active = &alt_screen;
+	alt_screen.setScrollRegion(0, height - 1);
 	alt_screen.eraseInDisplay(EraseMode::ALL);
 	alt_screen.moveCursor(0, 0);
 }

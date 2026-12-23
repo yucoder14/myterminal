@@ -112,10 +112,29 @@ int main() {
 			style.hidden = bits & 32;
 			style.strikethrough = bits & 64;
 			grid->setPen(style);
-		} else if (op == "dch") {
+		} else if (op == "dch" || op == "ich" || op == "ech" || op == "il" || op == "dl" || op == "su" || op == "sd") {
 			std::size_t count = 0;
 			words >> count;
-			grid->deleteChars(count);
+			if (op == "dch") {
+				grid->deleteChars(count);
+			} else if (op == "ich") {
+				grid->insertChars(count);
+			} else if (op == "ech") {
+				grid->eraseChars(count);
+			} else if (op == "il") {
+				grid->insertRows(count);
+			} else if (op == "dl") {
+				grid->deleteRows(count);
+			} else if (op == "su") {
+				grid->scrollRegionUp(count);
+			} else {
+				grid->scrollRegionDown(count);
+			}
+		} else if (op == "region") {
+			int top = 0;
+			int bottom = 0;
+			words >> top >> bottom;
+			grid->setScrollRegion(top, bottom);
 		} else {
 			std::cerr << "unknown op: " << line << "\n";
 			return 1;

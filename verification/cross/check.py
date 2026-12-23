@@ -36,8 +36,9 @@ def random_color(rng):
 
 def random_op(rng):
     kind = rng.choices(
-        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize", "pen"],
-        weights=[30, 6, 6, 6, 6, 12, 8, 6, 10, 4, 8],
+        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize", "pen",
+         "ich", "ech", "region", "il", "dl", "su", "sd"],
+        weights=[30, 12, 10, 6, 6, 12, 8, 6, 8, 2, 8, 6, 6, 10, 6, 6, 4, 4],
     )[0]
     if kind == "put":
         return f"put {rng.randint(32, 126)}"
@@ -45,8 +46,11 @@ def random_op(rng):
         return f"move {rng.randint(-3, 8)} {rng.randint(-3, 8)}"
     if kind in ("el", "ed"):
         return f"{kind} {rng.randint(-1, 4)}"
-    if kind == "dch":
-        return f"dch {rng.randint(0, 8)}"
+    if kind in ("dch", "ich", "ech", "il", "dl", "su", "sd"):
+        return f"{kind} {rng.randint(0, 8)}"
+    if kind == "region":
+        top = rng.randint(-1, 4)
+        return f"region {top} {top + rng.randint(-1, 4)}"
     if kind == "pen":
         return f"pen {random_color(rng)} {random_color(rng)} {rng.randint(0, 127)}"
     if kind == "resize":
@@ -55,8 +59,8 @@ def random_op(rng):
 
 
 def random_sequence(rng):
-    ops = [f"init {rng.randint(-1, 6)} {rng.randint(-1, 6)}"]
-    ops += [random_op(rng) for _ in range(rng.randint(0, 40))]
+    ops = [f"init {rng.randint(-1, 7)} {rng.randint(-1, 6)}"]
+    ops += [random_op(rng) for _ in range(rng.randint(0, 60))]
     return "\n".join(ops) + "\n"
 
 

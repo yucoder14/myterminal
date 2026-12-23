@@ -20,19 +20,31 @@ public:
 	void eraseInLine(EraseMode mode) override;
 	void eraseInDisplay(EraseMode mode) override;
 	void deleteChars(std::size_t count) override;
+	void insertChars(std::size_t count) override;
+	void eraseChars(std::size_t count) override;
+	void setScrollRegion(int top, int bottom) override;
+	void insertRows(std::size_t count) override;
+	void deleteRows(std::size_t count) override;
+	void scrollRegionUp(std::size_t count) override;
+	void scrollRegionDown(std::size_t count) override;
 
 	const Cell *cellAt(int row, int col) const override;
 	void cursor(int &row, int &col) const override;
 	void resize(int rows, int cols) override;
+	int rowCount() const override;
 
 private:
-	void scrollUp();
-	void scrollDown();
+	int regionCount(int top, std::size_t count) const;
+	void shiftUp(int top, std::size_t count);
+	void shiftDown(int top, std::size_t count);
 	void clearRow(int row, int begin, int end);
 
 	std::vector<std::vector<Cell>> cells;
 	int num_rows;
 	int num_cols;
+
+	int top_margin = 0;
+	int bottom_margin;
 
 	int cursor_row = 0;
 	int cursor_col = 0;

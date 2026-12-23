@@ -32,6 +32,13 @@ def parseOp (line : String) : Except String Op := do
   | ["ed", m] => return .ed (EraseMode.ofInt (← parseInt m))
   | ["dch", n] => return .dch (← parseInt n).toNat
   | ["resize", r, c] => return .resize (← parseInt r) (← parseInt c)
+  | ["ich", n] => return .ich (← parseInt n).toNat
+  | ["ech", n] => return .ech (← parseInt n).toNat
+  | ["region", t, b] => return .region (← parseInt t) (← parseInt b)
+  | ["il", n] => return .il (← parseInt n).toNat
+  | ["dl", n] => return .dl (← parseInt n).toNat
+  | ["su", n] => return .su (← parseInt n).toNat
+  | ["sd", n] => return .sd (← parseInt n).toNat
   | ["pen", fk, fa, fb, fc, bk, ba, bb, bc, attrs] => return .pen (← parseStyle fk fa fb fc bk ba bb bc attrs)
   | _ => throw s!"unknown op: {line}"
 

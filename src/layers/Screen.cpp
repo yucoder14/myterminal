@@ -115,3 +115,32 @@ void Screen::eraseLine(const ParsedAnsi &csi) {
 void Screen::deleteCharacters(const ParsedAnsi &csi) {
 	deleteChars(static_cast<std::size_t>(csi.count()));
 }
+
+void Screen::insertCharacters(const ParsedAnsi &csi) {
+	insertChars(static_cast<std::size_t>(csi.count()));
+}
+
+void Screen::eraseCharacters(const ParsedAnsi &csi) {
+	eraseChars(static_cast<std::size_t>(csi.count()));
+}
+
+void Screen::setMargins(const ParsedAnsi &csi) {
+	int bottom = csi.arg(1, 0);
+	setScrollRegion(csi.position(0), bottom > 0 ? bottom - 1 : rowCount() - 1);
+}
+
+void Screen::insertLines(const ParsedAnsi &csi) {
+	insertRows(static_cast<std::size_t>(csi.count()));
+}
+
+void Screen::deleteLines(const ParsedAnsi &csi) {
+	deleteRows(static_cast<std::size_t>(csi.count()));
+}
+
+void Screen::scrollContentUp(const ParsedAnsi &csi) {
+	scrollRegionUp(static_cast<std::size_t>(csi.count()));
+}
+
+void Screen::scrollContentDown(const ParsedAnsi &csi) {
+	scrollRegionDown(static_cast<std::size_t>(csi.count()));
+}

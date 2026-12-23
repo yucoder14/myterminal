@@ -17,10 +17,17 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Escape sequences
 
-- **Reverse index (`ESC M`) on the main screen's top row does nothing.** On the alternate screen it scrolls the grid down, which is what `less` needs. On the main screen it would mean pushing the bottom row out of a screen that is laid out from the bottom, so it is left out; elsewhere on the main screen it moves the cursor up one row.
+- **Reverse index (`ESC M`) on the main screen's top row does nothing.** On the alternate screen it scrolls the region down, which is what `less` needs. On the main screen it would mean pushing the bottom row out of a screen that is laid out from the bottom, so it is left out; elsewhere on the main screen it moves the cursor up one row.
+- **The main screen has no scroll region.** `CSI t;b r` only homes the cursor there, and insert/delete lines (`CSI L`/`M`) and scroll up/down (`CSI S`/`T`) do nothing. The alternate screen handles all of them; programs that use them on the main screen (a status line kept by `tmux`-like tools, some REPLs) will draw wrongly.
+- **CSI coverage is partial.** Saving and restoring the cursor with `CSI s`/`u` is not handled (`ESC 7`/`ESC 8` are), nor origin mode (`CSI ?6 h`), tab stops, or the cursor style (`CSI n SP q`). They are tokenized correctly but then ignored. See [ansi-handling.md](ansi-handling.md) for what is supported.
+- **A huge CSI number throws.** `ParsedAnsi` reads each run of digits with `std::stoi`, which throws `std::out_of_range` for a number that does not fit in an `int`, and nothing catches it.
+- **Character sets, the keypad mode and reset are ignored.** `ESC ( 0` (line-drawing characters) is parsed but not applied, so box-drawing shows as plain letters such as `q` and `x`. `ESC =`/`ESC >` and the full reset `ESC c` are ignored. OSC, DCS and the other control strings are dropped whole, so a window title (`ESC ] 0 ; title BEL`) is never shown.
+- **Bracketed paste (`CSI ?2004 h`) is ignored.** The terminal has no paste yet, so there is nothing to bracket.
 
-- **CSI coverage is partial.** Insert characters (`@`), scroll regions (`r`), insert and delete lines (`L`, `M`), and saving and restoring the cursor with `CSI s`/`u` are not handled (`ESC 7`/`ESC 8` are). They are tokenized correctly but then ignored. See [ansi-handling.md](ansi-handling.md) for what is supported.
-- **Character sets, the keypad mode and reset are ignored.** `ESC ( 0` (line-drawing characters) is parsed but not applied, so box-drawing shows as plain letters such as `q` and `x`. `ESC =`/`ESC >` and the full reset `ESC c` are ignored. OSC sequences (`ESC ]`, such as window titles) are not recognized by the tokenizer.
+## Mouse
+
+- **No selection or copy.** Clicks and drags are only ever sent to a program that asked for mouse reporting; with reporting off they do nothing. There is also no way to bypass reporting (xterm uses Shift), so text in vim with `mouse=a` cannot be selected.
+- **The legacy mouse encoding stops at column and row 223**, where a byte can no longer hold the position; events past it are not sent. Programs that turn on SGR reporting (`CSI ?1006 h`), as vim does, are not affected. UTF-8 (`?1005`) and urxvt (`?1015`) encodings are not supported.
 
 ## Colors
 

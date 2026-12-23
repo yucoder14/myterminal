@@ -67,6 +67,8 @@ structure Grid where
   cursorCol : Nat
   pendingWrap : Bool
   pen : Style := {}
+  topMargin : Nat := 0
+  bottomMargin : Nat
   deriving Repr
 
 def blankRow (n : Nat) (blank : Cell := Cell.blank) : List Cell := List.replicate n blank
@@ -86,6 +88,14 @@ def mapRowsWhere (cells : List (List Cell)) (p : Nat → Bool) (f : List Cell �
     List (List Cell) :=
   cells.mapIdx fun i row => if p i then f row else row
 
+/-- `std::vector::erase(begin + at, begin + at + k)`. -/
+def eraseRange {α : Type} (l : List α) (at_ k : Nat) : List α :=
+  l.take at_ ++ l.drop (at_ + k)
+
+/-- `std::vector::insert(begin + at, xs.begin(), xs.end())`. -/
+def insertAt {α : Type} (l : List α) (at_ : Nat) (xs : List α) : List α :=
+  l.take at_ ++ xs ++ l.drop at_
+
 /-- `std::vector::resize(n)` with `d` as the value of new elements. -/
 def resizeList {α : Type} (l : List α) (n : Nat) (d : α) : List α :=
   l.take n ++ List.replicate (n - l.length) d
@@ -97,7 +107,7 @@ def init (rows cols : Int) : Grid :=
   let r := atLeastOne rows
   let c := atLeastOne cols
   { rows := r, cols := c, cells := List.replicate r (blankRow c),
-    cursorRow := 0, cursorCol := 0, pendingWrap := false }
+    cursorRow := 0, cursorCol := 0, pendingWrap := false, bottomMargin := r - 1 }
 
 /-- `Screen::blankCell` for the grid's pen. -/
 def blankCell (g : Grid) : Cell := Cell.blankWith g.pen
@@ -108,21 +118,39 @@ def setPen (g : Grid) (s : Style) : Grid := { g with pen := s }
 def clearRow (g : Grid) (row b e : Nat) : Grid :=
   { g with cells := mapRowsWhere g.cells (· == row) (clearRange · b (min e g.cols) g.blankCell) }
 
-def scrollUp (g : Grid) : Grid :=
-  { g with cells := g.cells.tail ++ [blankRow g.cols g.blankCell] }
+/-- `Grid::regionCount`: how many rows a shift from `top` moves, `std::min(count, bottom_margin - top + 1)`. -/
+def regionCount (g : Grid) (top n : Nat) : Nat := min n (g.bottomMargin + 1 - top)
 
+/-- `k` blank rows in the pen's background. -/
+def blankRows (g : Grid) (k : Nat) : List (List Cell) := List.replicate k (blankRow g.cols g.blankCell)
+
+/-- `Grid::shiftUp`: rows `[top, top + k)` are erased and `k` blank rows are inserted so that
+the region still ends at `bottomMargin`. Rows below the region do not move. -/
+def shiftUp (g : Grid) (top n : Nat) : Grid :=
+  let k := g.regionCount top n
+  { g with cells := insertAt (eraseRange g.cells top k) (g.bottomMargin + 1 - k) (g.blankRows k) }
+
+/-- `Grid::shiftDown`: the last `k` rows of the region are erased and `k` blank rows are
+inserted at `top`. Rows above `top` and below the region do not move. -/
+def shiftDown (g : Grid) (top n : Nat) : Grid :=
+  let k := g.regionCount top n
+  { g with cells := insertAt (eraseRange g.cells (g.bottomMargin + 1 - k) k) top (g.blankRows k) }
+
+/-- On the bottom margin the region scrolls up one; elsewhere the cursor moves down one,
+if it is not on the last row. -/
 def lineFeed (g : Grid) : Grid :=
   let g := { g with pendingWrap := false }
-  if g.cursorRow == g.rows - 1 then g.scrollUp else { g with cursorRow := g.cursorRow + 1 }
+  if g.cursorRow == g.bottomMargin then g.shiftUp g.topMargin 1
+  else if g.cursorRow < g.rows - 1 then { g with cursorRow := g.cursorRow + 1 }
+  else g
 
-/-- `cells.pop_back()` then a blank row inserted at the front. -/
-def scrollDown (g : Grid) : Grid :=
-  { g with cells := blankRow g.cols g.blankCell :: g.cells.dropLast }
-
-/-- `ESC M`: on the top row the rows move down one; otherwise the cursor moves up one. -/
+/-- `ESC M`: on the top margin the region scrolls down one; elsewhere the cursor moves up one,
+if it is not on row 0. -/
 def reverseIndex (g : Grid) : Grid :=
   let g := { g with pendingWrap := false }
-  if g.cursorRow == 0 then g.scrollDown else { g with cursorRow := g.cursorRow - 1 }
+  if g.cursorRow == g.topMargin then g.shiftDown g.topMargin 1
+  else if 0 < g.cursorRow then { g with cursorRow := g.cursorRow - 1 }
+  else g
 
 /-- The first step of `putChar`: a pending wrap moves to the start of the next row. -/
 def takeWrap (g : Grid) : Grid :=
@@ -174,13 +202,49 @@ def deleteRow (row : List Cell) (at_ count : Nat) (blank : Cell) : List Cell :=
 def deleteChars (g : Grid) (n : Nat) : Grid :=
   { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (deleteRow · g.cursorCol (g.deleteCount n) g.blankCell) }
 
+/-- `ICH n`: `n` blanks are inserted at the cursor and the row is cut back to `cols` cells. -/
+def insertRow (row : List Cell) (at_ count cols : Nat) (blank : Cell) : List Cell :=
+  resizeList (insertAt row at_ (blankRow count blank)) cols Cell.blank
+
+def insertChars (g : Grid) (n : Nat) : Grid :=
+  { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (insertRow · g.cursorCol (g.deleteCount n) g.cols g.blankCell) }
+
+/-- `ECH n`: `std::min(n, num_cols - cursor_col)` cells from the cursor are blanked, without shifting. -/
+def eraseChars (g : Grid) (n : Nat) : Grid :=
+  g.clearRow g.cursorRow g.cursorCol (g.cursorCol + g.deleteCount n)
+
+/-- `DECSTBM`: both margins are clamped to the screen; a region of fewer than two rows is
+ignored, otherwise the margins are set and the cursor goes home. -/
+def setScrollRegion (g : Grid) (top bottom : Int) : Grid :=
+  let t := clampTo top g.rows
+  let b := clampTo bottom g.rows
+  if t < b then { g with topMargin := t, bottomMargin := b, pendingWrap := false, cursorRow := 0, cursorCol := 0 }
+  else g
+
+/-- Whether the cursor is inside the scroll region. -/
+def inRegion (g : Grid) : Bool := g.topMargin ≤ g.cursorRow && g.cursorRow ≤ g.bottomMargin
+
+/-- `IL n`: inside the region, `n` blank rows are inserted at the cursor row. -/
+def insertRows (g : Grid) (n : Nat) : Grid :=
+  if g.inRegion then { g.shiftDown g.cursorRow n with cursorCol := 0, pendingWrap := false } else g
+
+/-- `DL n`: inside the region, `n` rows are deleted at the cursor row. -/
+def deleteRows (g : Grid) (n : Nat) : Grid :=
+  if g.inRegion then { g.shiftUp g.cursorRow n with cursorCol := 0, pendingWrap := false } else g
+
+/-- `SU n`. -/
+def scrollRegionUp (g : Grid) (n : Nat) : Grid := g.shiftUp g.topMargin n
+
+/-- `SD n`. -/
+def scrollRegionDown (g : Grid) (n : Nat) : Grid := g.shiftDown g.topMargin n
+
 def resize (g : Grid) (rows cols : Int) : Grid :=
   let r := atLeastOne rows
   let c := atLeastOne cols
   { rows := r, cols := c,
     cells := (resizeList g.cells r []).map (resizeList · c Cell.blank),
     cursorRow := min g.cursorRow (r - 1), cursorCol := min g.cursorCol (c - 1),
-    pendingWrap := false, pen := g.pen }
+    pendingWrap := false, pen := g.pen, topMargin := 0, bottomMargin := r - 1 }
 
 end Grid
 
@@ -197,6 +261,13 @@ inductive Op where
   | dch (count : Nat)
   | resize (rows cols : Int)
   | pen (style : Style)
+  | ich (count : Nat)
+  | ech (count : Nat)
+  | region (top bottom : Int)
+  | il (count : Nat)
+  | dl (count : Nat)
+  | su (count : Nat)
+  | sd (count : Nat)
   deriving Repr
 
 def Grid.step (g : Grid) : Op → Grid
@@ -211,6 +282,13 @@ def Grid.step (g : Grid) : Op → Grid
   | .dch n => g.deleteChars n
   | .resize r c => g.resize r c
   | .pen s => g.setPen s
+  | .ich n => g.insertChars n
+  | .ech n => g.eraseChars n
+  | .region t b => g.setScrollRegion t b
+  | .il n => g.insertRows n
+  | .dl n => g.deleteRows n
+  | .su n => g.scrollRegionUp n
+  | .sd n => g.scrollRegionDown n
 
 def Grid.run (g : Grid) (ops : List Op) : Grid := ops.foldl Grid.step g
 

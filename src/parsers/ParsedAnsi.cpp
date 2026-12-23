@@ -3,18 +3,22 @@
 #include <algorithm>
 #include <regex>
 
+#include "values/Constants.h"
+
 ParsedAnsi::ParsedAnsi(const std::string &csi) {
-	static const std::regex set_regex("^(=).+");
 	static const std::regex private_regex("^\\?.+");
-	static const std::regex mode_regex("[a-zA-Z]$");
 	static const std::regex arg_regex("([0-9]+)");
 
-	set_mode = std::regex_match(csi, set_regex);
+	if (!csi.empty() && csi[0] >= CSI_PREFIX_FIRST && csi[0] <= CSI_PREFIX_LAST) {
+		prefix_char = csi[0];
+	}
 	private_mode = std::regex_match(csi, private_regex);
+	intermediate = std::any_of(csi.begin(), csi.end(), [](char c) {
+		return c >= INTERMEDIATE_FIRST && c <= INTERMEDIATE_LAST;
+	});
 
-	std::smatch mode_match;
-	if (std::regex_search(csi, mode_match, mode_regex)) {
-		final_char = mode_match.str(0)[0];
+	if (!csi.empty()) {
+		final_char = csi.back();
 	}
 
 	std::smatch arg_match;
@@ -33,8 +37,16 @@ bool ParsedAnsi::isPrivate() const {
 	return private_mode;
 }
 
-bool ParsedAnsi::isSet() const {
-	return set_mode;
+bool ParsedAnsi::hasPrefix() const {
+	return prefix_char != 0;
+}
+
+char ParsedAnsi::prefix() const {
+	return prefix_char;
+}
+
+bool ParsedAnsi::hasIntermediate() const {
+	return intermediate;
 }
 
 const std::vector<int> &ParsedAnsi::args() const {

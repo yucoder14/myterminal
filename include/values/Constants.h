@@ -13,12 +13,41 @@ constexpr std::string_view APP_ARROW_DOWN = "\033OB";
 constexpr std::string_view APP_ARROW_RIGHT = "\033OC";
 constexpr std::string_view APP_ARROW_LEFT = "\033OD";
 
+constexpr std::string_view CSI = "\033[";
+constexpr char REPLY_SEPARATOR = ';';
+constexpr char CURSOR_REPORT_FINAL = 'R';
+constexpr char DEVICE_STATUS_REQUEST = 'n';
+constexpr char DEVICE_ATTRIBUTES_REQUEST = 'c';
+constexpr char SECONDARY_ATTRIBUTES_PREFIX = '>';
+constexpr std::string_view STATUS_OK_REPLY = "\033[0n";
+constexpr std::string_view PRIMARY_ATTRIBUTES_REPLY = "\033[?1;2c";
+constexpr std::string_view SECONDARY_ATTRIBUTES_REPLY = "\033[>0;10;0c";
+
+constexpr std::string_view FOCUS_IN = "\033[I";
+constexpr std::string_view FOCUS_OUT = "\033[O";
+
+constexpr std::string_view MOUSE_SGR_PREFIX = "\033[<";
+constexpr std::string_view MOUSE_LEGACY_PREFIX = "\033[M";
+constexpr char MOUSE_SGR_PRESS = 'M';
+constexpr char MOUSE_SGR_RELEASE = 'm';
+constexpr int MOUSE_SHIFT = 4;
+constexpr int MOUSE_ALT = 8;
+constexpr int MOUSE_CONTROL = 16;
+constexpr int MOUSE_MOTION_FLAG = 32;
+constexpr int MOUSE_LEGACY_OFFSET = 32;
+constexpr int MOUSE_LEGACY_LAST = 223;
+
 constexpr std::string_view TERM_TYPE = "xterm-256color";
 
 constexpr int CONTROL_MASK = 0x1F;
 
-constexpr char ESC_INTERMEDIATE_FIRST = 0x20;
-constexpr char ESC_INTERMEDIATE_LAST = 0x2F;
+constexpr char INTERMEDIATE_FIRST = 0x20;
+constexpr char INTERMEDIATE_LAST = 0x2F;
+
+constexpr char CSI_PREFIX_FIRST = 0x3C;
+constexpr char CSI_PREFIX_LAST = 0x3F;
+constexpr char CSI_FINAL_FIRST = 0x40;
+constexpr char CSI_FINAL_LAST = 0x7E;
 
 constexpr int FOREGROUND_FIRST = 30;
 constexpr int BACKGROUND_FIRST = 40;

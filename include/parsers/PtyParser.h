@@ -13,7 +13,10 @@ public:
 	std::vector<PtyData> parse(const std::vector<char> &bytes);
 
 private:
+	static bool startsString(char b);
+
 	bool esc = false;
+	bool in_string = false;
 	bool csi = false;
 	std::string pending_ansi;
 	std::string pending_escape;

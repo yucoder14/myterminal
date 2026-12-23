@@ -22,10 +22,18 @@ public:
 	void eraseInLine(EraseMode mode) override;
 	void eraseInDisplay(EraseMode mode) override;
 	void deleteChars(std::size_t count) override;
+	void insertChars(std::size_t count) override;
+	void eraseChars(std::size_t count) override;
+	void setScrollRegion(int top, int bottom) override;
+	void insertRows(std::size_t count) override;
+	void deleteRows(std::size_t count) override;
+	void scrollRegionUp(std::size_t count) override;
+	void scrollRegionDown(std::size_t count) override;
 
 	const Cell *cellAt(int row, int col) const override;
 	void cursor(int &row, int &col) const override;
 	void resize(int rows, int cols) override;
+	int rowCount() const override;
 
 	void viewCursor(int &row, int &col) const;
 	void scrollView(int rows);

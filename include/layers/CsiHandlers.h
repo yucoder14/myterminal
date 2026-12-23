@@ -20,6 +20,13 @@ inline const std::unordered_map<char, CsiHandler> CSI_HANDLERS = {
 	{'J', &Screen::eraseDisplay},
 	{'K', &Screen::eraseLine},
 	{'P', &Screen::deleteCharacters},
+	{'@', &Screen::insertCharacters},
+	{'X', &Screen::eraseCharacters},
+	{'r', &Screen::setMargins},
+	{'L', &Screen::insertLines},
+	{'M', &Screen::deleteLines},
+	{'S', &Screen::scrollContentUp},
+	{'T', &Screen::scrollContentDown},
 };
 
 #endif

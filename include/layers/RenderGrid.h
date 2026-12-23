@@ -3,12 +3,14 @@
 
 #include <cstddef>
 #include <deque>
+#include <string>
 
 #include "layers/Grid.h"
 #include "layers/LineBuffer.h"
 #include "layers/Screen.h"
 #include "parsers/ParsedAnsi.h"
 #include "values/Color.h"
+#include "values/MouseTracking.h"
 #include "values/PrivateMode.h"
 #include "values/PtyData.h"
 #include "values/Style.h"
@@ -25,6 +27,11 @@ public:
 	void viewCursor(int &row, int &col) const;
 	bool altScreenActive() const;
 	bool appCursorKeys() const;
+	bool cursorVisible() const;
+	MouseTracking mouseTracking() const;
+	bool mouseSgr() const;
+	bool focusEvents() const;
+	std::string takeReplies();
 
 	void formatRawData(std::deque<PtyData> &queue);
 	void resize(int rows, int cols);
@@ -34,6 +41,9 @@ public:
 private:
 	void applyToken(const PtyData &data);
 	void applyAnsi(const PtyData &ansi);
+	bool answerRequest(const ParsedAnsi &csi);
+	void reportStatus(const ParsedAnsi &csi);
+	void reportAttributes(const ParsedAnsi &csi);
 	void setPrivateMode(PrivateMode mode);
 	void unsetPrivateMode(PrivateMode mode);
 	void enterAltScreen();
@@ -50,6 +60,11 @@ private:
 	int height;
 	int width;
 	bool app_cursor_keys = false;
+	bool cursor_visible = true;
+	MouseTracking mouse_tracking = MouseTracking::OFF;
+	bool mouse_sgr = false;
+	bool focus_events = false;
+	std::string replies;
 	Style pen;
 	Style saved_main_pen;
 	Style saved_alt_pen;

@@ -22,10 +22,18 @@ public:
 	virtual void eraseInLine(EraseMode mode) = 0;
 	virtual void eraseInDisplay(EraseMode mode) = 0;
 	virtual void deleteChars(std::size_t count) = 0;
+	virtual void insertChars(std::size_t count) = 0;
+	virtual void eraseChars(std::size_t count) = 0;
+	virtual void setScrollRegion(int top, int bottom) = 0;
+	virtual void insertRows(std::size_t count) = 0;
+	virtual void deleteRows(std::size_t count) = 0;
+	virtual void scrollRegionUp(std::size_t count) = 0;
+	virtual void scrollRegionDown(std::size_t count) = 0;
 
 	virtual const Cell *cellAt(int row, int col) const = 0;
 	virtual void cursor(int &row, int &col) const = 0;
 	virtual void resize(int rows, int cols) = 0;
+	virtual int rowCount() const = 0;
 
 	void setPen(const Style &style);
 
@@ -46,6 +54,13 @@ public:
 	void eraseDisplay(const ParsedAnsi &csi);
 	void eraseLine(const ParsedAnsi &csi);
 	void deleteCharacters(const ParsedAnsi &csi);
+	void insertCharacters(const ParsedAnsi &csi);
+	void eraseCharacters(const ParsedAnsi &csi);
+	void setMargins(const ParsedAnsi &csi);
+	void insertLines(const ParsedAnsi &csi);
+	void deleteLines(const ParsedAnsi &csi);
+	void scrollContentUp(const ParsedAnsi &csi);
+	void scrollContentDown(const ParsedAnsi &csi);
 
 protected:
 	const Style &getPen() const;
