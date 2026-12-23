@@ -27,6 +27,4 @@ struct PtyData {
 	std::vector<char> ansicode;
 };
 
-void getPtyData(PtyData &data, char b, std::vector<char> &tmp, bool &esc, bool &csi);
-
 #endif

@@ -31,9 +31,8 @@ flowchart LR
     SH[bash, on the pty slave] -->|bytes| PM[pty_master fd]
     PM -->|fd becomes readable| EL[wx event loop / CFRunLoop + kqueue]
     EL --> RW[Terminal::OnReadWaiting]
-    RW -->|"read() until EAGAIN"| TB[Terminal::tokenizeBytes]
-    TB -->|each byte| TOK[getPtyData tokenizer]
-    TOK -->|complete PtyData| Q[(deque&lt;PtyData&gt; raw_data)]
+    RW -->|"read() until EAGAIN"| TOK[AnsiParser::parse]
+    TOK -->|"vector&lt;PtyData&gt;, appended"| Q[(deque&lt;PtyData&gt; raw_data)]
     Q --> FMT[RenderGrid::formatRawData]
     FMT --> DISP[RenderGrid::applyToken]
     DISP -->|PRINTABLE / BS / TAB / CR / LF| G[active Screen: LineBuffer or Grid]
@@ -46,7 +45,7 @@ flowchart LR
 
 1. **Wake** (`Terminal::OnReadWaiting`). `pty_master` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read**. The fd is non-blocking, so `OnReadWaiting` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes the `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and shrinks it to the number of bytes actually read. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
-3. **Tokenize** (`Terminal::tokenizeBytes` → `getPtyData`). Each byte is turned into a `PtyData` token, and complete tokens are pushed onto `raw_data`. The tokenizer state is kept in `Terminal` members, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
+3. **Tokenize** (`parser.parse(read_buffer)`). `AnsiParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `AnsiParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
 4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
    - `PRINTABLE` → `onPrintable` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
    - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.

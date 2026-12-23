@@ -7,7 +7,7 @@
 | Kind | Style | Examples |
 |---|---|---|
 | Classes, structs, enums | `PascalCase` | `RenderGrid`, `ParsedAnsi`, `PtyDataType` |
-| Functions and methods | `camelCase` | `getPtyData`, `lineFeed`, `onResize` |
+| Functions and methods | `camelCase` | `parseAnsiString`, `lineFeed`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
 | Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `pty_master` |
 | Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
@@ -46,7 +46,7 @@
 
 ## Pointers and references
 
-- **Prefer references.** Use `const T &` for inputs that are only read (`applyAnsi(const PtyData &ansi)`). Use `T &` for inputs that are changed and for output parameters (`cursor(int &row, int &col)`, `getPtyData(PtyData &data, …)`). Return `T &` for things that always exist (`const Screen &getActiveScreen()`).
+- **Prefer references.** Use `const T &` for inputs that are only read (`applyAnsi(const PtyData &ansi)`). Use `T &` for inputs that are changed and for output parameters (`cursor(int &row, int &col)`, `formatRawData(std::deque<PtyData> &queue)`). Return `T &` for things that always exist (`const Screen &getActiveScreen()`).
 - **Use a pointer only when a reference cannot work:**
   - the value can be null (`wxEventLoopSource *pty_source`, or `const Cell *cellAt(...)`, which returns null for an empty cell);
   - it is reseated (`Screen *active`, which switches between the main and alternate screens);

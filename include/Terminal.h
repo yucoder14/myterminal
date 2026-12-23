@@ -10,6 +10,7 @@
 #include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
+#include "AnsiParser.h"
 #include "RenderGrid.h"
 #include "PtyData.h"
 
@@ -24,7 +25,6 @@ public:
 
 	static constexpr std::size_t MIN_READ_SIZE = 4096;
 
-	void tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> &queue);
 	int spawnShell(int &master_fd, int &child_pid, const std::string &shell_path, const std::vector<std::string> &args);
 
 	void render(wxPaintEvent &event);
@@ -55,9 +55,7 @@ private:
 	bool alt_screen = false;
 
 	std::deque<PtyData> raw_data;
-	std::vector<char> pending_ansi;
-	bool esc = false;
-	bool csi = false;
+	AnsiParser parser;
 
 	std::vector<char> read_buffer;
 };

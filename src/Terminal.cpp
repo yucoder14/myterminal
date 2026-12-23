@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <iterator>
 #include <csignal>
 #include <string>
 #include <vector>
@@ -107,7 +108,8 @@ void Terminal::OnReadWaiting() {
 		ssize_t bytes_read = read(pty_master, read_buffer.data(), read_buffer.size());
 		if (bytes_read > 0) {
 			read_buffer.resize(bytes_read);
-			tokenizeBytes(read_buffer, raw_data);
+			std::vector<PtyData> tokens = parser.parse(read_buffer);
+			raw_data.insert(raw_data.end(), std::make_move_iterator(tokens.begin()), std::make_move_iterator(tokens.end()));
 			got_data = true;
 			continue;
 		}
@@ -144,16 +146,6 @@ void Terminal::onShellExit() {
 	pty_master = -1;
 
 	GetParent()->Close();
-}
-
-void Terminal::tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> &queue) {
-	for (char b : bytes) {
-		PtyData data;
-		getPtyData(data, b, pending_ansi, esc, csi);
-		if (!esc && !csi) {
-			queue.push_back(data);
-		}
-	}
 }
 
 void Terminal::render(wxPaintEvent &WXUNUSED(event)) {
