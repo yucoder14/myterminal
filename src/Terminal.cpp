@@ -40,7 +40,7 @@ Terminal::Terminal(
 	grid_width = window_width / font_width;
 	grid.resizeRenderGrid(grid_height, grid_width);	
 
-	int fork_status = spawnShell(&pty_master, &shell_pid, "/bin/bash", {"bash"});
+	int fork_status = spawnShell(pty_master, shell_pid, "/bin/bash", {"bash"});
 
 	if (fork_status == -1) {
 		Close(true);
@@ -69,15 +69,15 @@ Terminal::~Terminal() {
 }
 
 int Terminal::spawnShell(
-	int *master_fd, int *child_pid, const std::string &shell_path,
+	int &master_fd, int &child_pid, const std::string &shell_path,
 	const std::vector<std::string> &args) {
-	*child_pid = forkpty(master_fd, nullptr, nullptr, nullptr);
+	child_pid = forkpty(&master_fd, nullptr, nullptr, nullptr);
 
-	if (*child_pid == -1) {
+	if (child_pid == -1) {
 		return -1;
 	}
 
-	if (*child_pid == 0) {
+	if (child_pid == 0) {
 		std::vector<std::string> arg_copies(args);
 		std::vector<char *> argv;
 		for (std::string &arg : arg_copies) {
@@ -106,7 +106,7 @@ void Terminal::OnReadWaiting() {
 		ssize_t bytes_read = read(pty_master, read_buffer.data(), read_buffer.size());
 		if (bytes_read > 0) {
 			read_buffer.resize(bytes_read);
-			tokenizeBytes(read_buffer, &raw_data);
+			tokenizeBytes(read_buffer, raw_data);
 			got_data = true;
 			continue;
 		}
@@ -122,7 +122,7 @@ void Terminal::OnReadWaiting() {
 	}
 
 	if (got_data) {
-		grid.formatRawData(&raw_data);
+		grid.formatRawData(raw_data);
 		Refresh();
 	}
 }
@@ -145,12 +145,12 @@ void Terminal::onShellExit() {
 	GetParent()->Close();
 }
 
-void Terminal::tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> *queue) {
+void Terminal::tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> &queue) {
 	for (char b : bytes) {
 		PtyData data;
-		getPtyData(&data, b, &pending_ansi, &esc, &csi);
+		getPtyData(data, b, pending_ansi, esc, csi);
 		if (!esc && !csi) {
-			queue->push_back(data);
+			queue.push_back(data);
 		}
 	}
 }
@@ -168,26 +168,22 @@ void Terminal::render(wxPaintEvent &WXUNUSED(event)) {
 				
 				x = j * font_width;
 				y = i * font_height;
-				Cell *cell = grid.getRenderGridElement(i, j);
+				const Cell &cell = grid.getRenderGridElement(i, j);
 
-				if (cell != nullptr) {
-					int keycode = cell->keycode;
-					wxUniChar b((int) keycode);
-					
-					if (cell->line_break) {
-						dc.SetTextForeground(*wxRED);
-					} else {	
-						dc.SetTextForeground(*wxWHITE);
-					}	
-					dc.DrawText(b, x, y);
-				} else {	
-					break;
-				}	
+				int keycode = cell.keycode;
+				wxUniChar b((int) keycode);
+
+				if (cell.line_break) {
+					dc.SetTextForeground(*wxRED);
+				} else {
+					dc.SetTextForeground(*wxWHITE);
+				}
+				dc.DrawText(b, x, y);
 			}
 		}
 
 		int row, col, x, y;
-		grid.getRenderGridCaret(&row, &col);	
+		grid.getRenderGridCaret(row, col);	
 		x = col * font_width;
 		y = row * font_height;
 		dc.DrawRectangle(x, y, font_width, font_height);

@@ -1,7 +1,7 @@
 #include "Grid.h"
 
-Cell *Grid::getGridElement(int row, int col) {
-	return &grid.at(row).at(col);
+Cell &Grid::getGridElement(int row, int col) {
+	return grid.at(row).at(col);
 }	
 
 int Grid::getCaretX() {
@@ -24,8 +24,8 @@ int Grid::getNumCols() {
 	return grid.at(0).size();
 }	
 
-std::vector<Cell> *Grid::getRowAtCaret() {
-	return &grid.at(caret_y);
+std::vector<Cell> &Grid::getRowAtCaret() {
+	return grid.at(caret_y);
 }	
 
 bool Grid::isNull(int row, int col) {

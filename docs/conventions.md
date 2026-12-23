@@ -43,11 +43,20 @@
 - Source files also write `std::` in full instead of using `using namespace`.
 - Methods are defined outside the class body with the class name (`void RenderGrid::setAnsi(...)`). Only constructors are defined inline in the header.
 
+## Pointers and references
+
+- **Prefer references.** Use `const T &` for inputs that are only read (`setAnsi(const PtyData &ansi)`). Use `T &` for inputs that are changed and for output parameters (`getRenderGridCaret(int &row, int &col)`, `getPtyData(PtyData &data, …)`). Return `T &` for elements that always exist (`Cell &getGridElement(...)`).
+- **Use a pointer only when a reference cannot work:**
+  - the value can be null (`wxEventLoopSource *pty_source`);
+  - it is reseated (`Grid *render_grid`, which switches between the main and alternate screens);
+  - wxWidgets owns its lifetime (windows and sizers created with `new` and given to a parent);
+  - a C API requires one (`forkpty(&master_fd, …)`, `execvp(…, argv.data())`).
+
 ## Formatting
 
 - Indent with tabs.
 - **No fixed-size buffers.** Do not use C arrays (`char buf[N]`, `const char X[] = "…"`, `const char *argv[] = {…}`) or C string and memory functions (`strncpy`, `memcpy`, `memset`). Use `std::vector` for byte buffers that grow at run time, `std::string` for text that is built up, and `constexpr std::string_view` for constant strings. When a POSIX call needs raw memory, pass `vec.data()` and `vec.size()`.
-- Write pointers and references next to the name: `PtyData *data`, `wxKeyEvent &event`.
+- Write pointers and references next to the name: `const PtyData &data`, `wxEventLoopSource *pty_source`.
 
 ## Comments
 

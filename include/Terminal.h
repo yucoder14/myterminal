@@ -24,8 +24,8 @@ public:
 
 	static constexpr std::size_t MIN_READ_SIZE = 4096;
 
-	void tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> *queue);
-	int spawnShell(int *master_fd, int *child_pid, const std::string &shell_path, const std::vector<std::string> &args);
+	void tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> &queue);
+	int spawnShell(int &master_fd, int &child_pid, const std::string &shell_path, const std::vector<std::string> &args);
 
 	void render(wxPaintEvent &event);
 	void processKeyPress(wxKeyEvent &event);

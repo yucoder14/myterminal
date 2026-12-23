@@ -14,20 +14,20 @@ int RenderGrid::getRenderGridWidth() {
 	return render_grid_width;
 }	
 
-Cell *RenderGrid::getRenderGridElement(int row, int col) {
+Cell &RenderGrid::getRenderGridElement(int row, int col) {
 	int new_row = row + render_grid->getRowTop();
 
 	return render_grid->getGridElement(new_row, col);	
 }	
 
-void RenderGrid::getRenderGridDimensions(int *height, int *width) {
-	*height = render_grid->getNumRows();	
-	*width = render_grid->getNumCols();
+void RenderGrid::getRenderGridDimensions(int &height, int &width) {
+	height = render_grid->getNumRows();	
+	width = render_grid->getNumCols();
 }	
 
-void RenderGrid::getRenderGridCaret(int *row, int *col) {
-	*row = render_caret_y; 
-	*col = render_caret_x;
+void RenderGrid::getRenderGridCaret(int &row, int &col) {
+	row = render_caret_y;
+	col = render_caret_x;
 }	
 
 void RenderGrid::moveRenderCaret(int row, int col) {
@@ -37,8 +37,8 @@ void RenderGrid::moveRenderCaret(int row, int col) {
 	render_grid->moveCaret(row, col);	
 }	
 
-void RenderGrid::setRenderGridElement(PtyData *data) {
-	switch (data->type) {
+void RenderGrid::setRenderGridElement(const PtyData &data) {
+	switch (data.type) {
 		case PtyDataType::PRINTABLE:
 			setPrintable(data);
 			break;
@@ -64,8 +64,8 @@ void RenderGrid::setRenderGridElement(PtyData *data) {
 	}
 }	
 
-void RenderGrid::setPrintable(PtyData *data) {
-	render_grid->setGridElement(data->keycode);
+void RenderGrid::setPrintable(const PtyData &data) {
+	render_grid->setGridElement(data.keycode);
 	render_grid->incCaretX(1);
 	render_caret_x = (render_caret_x + 1) % render_grid_width;
 
@@ -99,11 +99,10 @@ void RenderGrid::setNewline() {
 	}
 }	
 
-void RenderGrid::formatRawData(std::deque<PtyData> *queue) {
-	while (!queue->empty()) {
-		PtyData data = queue->at(0);
-		setRenderGridElement(&data);
-		queue->pop_front();
+void RenderGrid::formatRawData(std::deque<PtyData> &queue) {
+	while (!queue.empty()) {
+		setRenderGridElement(queue.front());
+		queue.pop_front();
 	}
 }	
 
@@ -115,8 +114,8 @@ void RenderGrid::resizeRenderGrid(int rows, int cols) {
 	alt_grid.resizeGrid(rows, cols); 
 }	
 
-void RenderGrid::setAnsi(PtyData *ansi) {
-	std::string str(ansi->ansicode.begin(), ansi->ansicode.end());
+void RenderGrid::setAnsi(const PtyData &ansi) {
+	std::string str(ansi.ansicode.begin(), ansi.ansicode.end());
 	ParsedAnsi parsed_ansi = parseAnsiString(str); 
 	int arg, row, col;
 

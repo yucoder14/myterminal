@@ -21,7 +21,7 @@ stateDiagram-v2
     Csi --> Normal: letter or '@' → ANSI token (ansicode = pending_ansi)
 ```
 
-- The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are `Terminal` members, passed to `getPtyData` by pointer. Because they last across calls, an escape sequence split across two `read()` calls is still recognized.
+- The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are `Terminal` members, passed to `getPtyData` by reference. Because they last across calls, an escape sequence split across two `read()` calls is still recognized.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - `Terminal::tokenizeBytes` pushes a token onto the queue only when neither flag is set, so only complete tokens are queued.
 - The byte constants (`BELL_CHAR`, `ESCAPE_CHAR`, and so on) and `enum class PtyDataType` are in `include/PtyData.h`. Its values are always written qualified, for example `PtyDataType::ANSI`.

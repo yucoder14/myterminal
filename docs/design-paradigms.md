@@ -14,4 +14,4 @@
 | **Immediate-mode rendering** | `render` redraws every visible cell on each paint event | Simple, and always matches the model, so there is no dirty-region tracking to get wrong. Fast enough at terminal grid sizes. |
 | **Dynamic event binding** | `Bind(wxEVT_…, &Terminal::…, this)` | The modern wx style, used instead of static event tables. Handlers are ordinary member functions. |
 | **Echo-driven input** | `processKeyPress` only writes to the pty | The terminal's line discipline and the shell decide what appears on screen, as in a real terminal. |
-| **C-style interfaces** | output parameters through pointers (`getPtyData`, `getRenderGridCaret`), plain structs, POSIX calls | Close to the POSIX APIs the program wraps. This is a style choice, not a requirement. |
+| **C-style interfaces** | plain structs and free functions (`getPtyData`, `parseAnsiString`), output parameters passed by reference (`getRenderGridCaret`), POSIX calls | Close to the POSIX APIs the program wraps. Pointers are used only where a reference cannot be (see [conventions.md](conventions.md)). |

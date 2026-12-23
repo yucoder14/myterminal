@@ -16,13 +16,13 @@ public:
 		row_top = 0;
 	}
 
-	Cell *getGridElement(int row, int col);
+	Cell &getGridElement(int row, int col);
 	int getCaretX();
 	int getCaretY();
 	int getRowTop();
 	int getNumRows();
 	int getNumCols();
-	std::vector<Cell> *getRowAtCaret();
+	std::vector<Cell> &getRowAtCaret();
 
 	bool isNull(int row, int col);
 

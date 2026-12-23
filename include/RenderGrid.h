@@ -19,13 +19,13 @@ public:
 
 	int getRenderGridHeight();
 	int getRenderGridWidth();
-	Cell *getRenderGridElement(int row, int col);
-	void getRenderGridDimensions(int *height, int *width);
-	void getRenderGridCaret(int *row, int *col);
+	Cell &getRenderGridElement(int row, int col);
+	void getRenderGridDimensions(int &height, int &width);
+	void getRenderGridCaret(int &row, int &col);
 
 	void moveRenderCaret(int row, int col);
-	void setRenderGridElement(PtyData *data);
-	void setPrintable(PtyData *data);
+	void setRenderGridElement(const PtyData &data);
+	void setPrintable(const PtyData &data);
 	void setBackspace();
 	void setTab();
 	void setCarriage();
@@ -37,9 +37,9 @@ public:
 	void setPrivateMode(int arg);
 	void unsetPrivateMode(int arg);
 	void deleteCharacters(int arg);
-	void setAnsi(PtyData *ansi);
+	void setAnsi(const PtyData &ansi);
 
-	void formatRawData(std::deque<PtyData> *queue);
+	void formatRawData(std::deque<PtyData> &queue);
 	void resizeRenderGrid(int rows, int cols);
 
 private:
