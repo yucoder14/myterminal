@@ -1,0 +1,110 @@
+commit,date,files,lines,code_lines,text_bytes,binary_bytes,subject
+f36d7a9,2024-08-25,0,0,0,,,initial commit
+6b68e82,2024-08-25,0,0,0,,,added gitignore
+179ec5b,2024-08-25,0,0,0,,,changed goals
+fada8d6,2024-08-26,0,0,0,,,installed and tested wxWidgets
+bbba8ef,2024-09-09,0,0,0,,,update .gitignore
+3d3066e,2024-09-09,0,0,0,,,update .gitignore
+1bddac5,2024-09-09,4,60,45,,,I am learning stuff
+a465492,2024-09-20,4,60,45,,,edit gitignore
+094b1aa,2024-09-20,4,60,45,,,reedit .gitignore because I'm dumb
+89aa0a0,2024-09-20,4,136,107,,,a starting point
+1f7578a,2024-09-20,4,136,107,,,strikethrough
+8b1859d,2024-09-20,4,136,107,,,minor updates
+8eb559d,2024-09-20,4,136,107,,,fix
+b61c3b3,2024-09-20,4,136,107,,,stop making useless commits
+dcc9a02,2024-09-20,4,136,107,,,stop making useless commits
+42f0966,2024-09-20,4,136,107,,,gitignore
+ab85f57,2024-09-20,4,136,107,,,gitignore
+89c2338,2024-09-20,4,141,111,,,added timer to render text
+dc46879,2024-09-20,4,141,111,,,update and add new goals
+ab73085,2024-09-20,8,282,222,,,create src directory
+1fc763a,2024-09-20,4,141,111,,,move files to src directory
+0b74bc9,2024-09-21,4,138,107,,,minor refactoring and clean up
+200b772,2024-09-24,4,143,111,,,added makefile
+5b8ea23,2024-09-24,4,143,111,,,added temporary compilation instruction
+a85d3b0,2024-09-30,4,221,176,,,minor refactoring
+9080a96,2024-10-05,4,267,219,,,Major Refactoring
+88f8d0f,2024-10-05,4,267,219,,,updates
+64703e1,2024-10-05,4,267,219,,,update goals and notes
+b4d4fe4,2024-10-05,5,267,219,,,create constants.h
+f3ea0a2,2024-10-05,5,267,219,,,update .gitignore
+91ae0e5,2024-10-05,5,267,220,,,refactor timer
+edc34f4,2024-10-05,5,288,237,,,added guards
+b05f858,2024-10-06,5,288,235,,,Added Deque
+977943a,2024-10-19,7,313,252,,,separate terminal logic from frame
+e8db030,2024-10-23,8,396,316,,,Rethink how to handle incoming data
+8908754,2024-10-23,8,396,316,,,updates
+ef2e364,2024-10-24,7,453,368,,,Fixed resizing and implemented ^[K
+e1f9540,2024-11-11,7,460,373,,,update
+35dcff7,2024-11-13,7,471,385,,,implemented primitive scrolling and tabspace
+408b331,2024-11-15,7,476,392,,,can now handle non-ascii characters cannot print them yet tho
+63339a7,2024-11-15,7,476,392,,,update notes
+6714230,2024-11-15,7,509,419,,,reverse the rendering of characters
+b0a7dab,2024-11-15,7,507,415,,,Temporary solution to printing alternate screens
+75778f9,2024-11-15,7,507,415,,,update notes
+ecfe503,2024-11-15,7,510,419,,,implemented crude clear
+0ea2600,2024-11-15,7,510,419,,,update notes
+41587bc,2025-06-09,7,480,393,,,simplicity is always the best solution
+54c8cec,2025-06-10,7,499,410,,,update
+1d92992,2025-06-10,9,503,414,,,de-clutter
+48908cb,2025-06-10,9,513,422,,,refactoring and organizing
+26899b4,2025-06-10,10,535,441,,,more refactoring
+950fc32,2025-06-10,10,551,456,,,infinite scrolling working for main grid
+862a8a4,2025-06-11,10,581,483,,,some designing ideas
+fa37b4b,2025-06-11,10,605,503,,,continuing to brainstorm the design
+9b92fec,2025-06-11,10,612,510,,,more brainstorming
+f60c74b,2025-06-12,10,634,532,,,refactoring
+69f19be,2025-06-12,10,675,569,,,refactoring
+d87748f,2025-06-13,11,844,711,,,still brainstorming
+dc542f9,2025-06-15,11,798,658,,,still refactoring but something works
+6d5bad4,2025-06-15,11,781,642,,,infinite scrolling works
+73bfa94,2025-06-15,11,768,632,,,infinite scrolling works
+804e24a,2025-06-15,11,785,647,,,implemented clear behavior
+f682c13,2025-06-15,11,786,647,,,update
+990198f,2025-06-17,12,826,683,,,better clearing
+f2322ef,2025-06-17,12,824,681,,,Merge branch 'working'
+947d6fe,2025-06-17,15,934,772,,,Merge branch 'working'
+94c2f45,2025-06-17,15,934,772,,,update
+3ff1a1b,2025-06-18,15,960,787,,,update
+ce5ea8a,2025-06-18,15,968,794,,,fixed EraseLine function
+42a2654,2025-06-18,15,989,814,,,render caret
+769b98f,2025-09-05,15,1003,825,,,update
+c8ebba1,2025-09-05,15,1003,825,,,Merge branch 'master' of https://github.com/yucoder14/myterminal
+872a24a,2026-12-22,15,1003,825,67360,201896,build: move headers to include/ and build with CMake
+34adca3,2026-12-22,15,910,747,67360,201896,style: remove comments from source and header files
+518ee99,2026-12-22,15,910,747,67360,201896,docs: add architecture overview and detailed design docs
+a3dc261,2026-12-22,15,918,748,67360,201608,refactor: enforce naming conventions and header guards
+69280b7,2026-12-22,15,961,787,67932,202264,perf: replace 1 ms polling timer with event-driven pty reads
+a8da79f,2026-12-22,15,971,792,70984,203576,refactor: replace fixed-size buffers with standard containers
+39a9975,2026-12-22,16,982,800,71016,203560,refactor: one type per file PascalCase file names enum class
+7a79f03,2026-12-22,16,977,795,70808,203528,refactor: prefer references over pointers
+31c6feb,2026-12-22,19,1253,1045,80436,219496,fix: store logical lines and reflow on draw to stop resize crash
+ce3f007,2026-12-22,22,1352,1113,84384,240136,refactor: dispatch tokens and CSI commands through member-function tables
+a4e7939,2026-12-22,23,1378,1133,90724,241080,refactor: move byte tokenizer into AnsiParser class
+c6aa87a,2026-12-22,25,1429,1174,91344,241736,refactor: move shell and pty handling out of Terminal into Shell
+6d0cbdd,2026-12-22,25,1429,1174,91344,241944,refactor: rename Terminal to wxTerminal
+5f5607f,2026-12-22,25,1424,1170,91388,241944,refactor: drop grid_height and grid_width from wxTerminal
+2e9f4c3,2026-12-23,26,1465,1204,91892,243064,refactor: move background and font setup into Setting-driven setters
+8b410e8,2026-12-23,26,1476,1214,91360,243432,refactor: store ansicode as std::string and parse CSI in ParsedAnsi ctor
+fba792e,2026-12-23,26,1476,1214,91360,243432,refactor: rename AnsiParser to PtyParser
+dd5b7a0,2026-12-23,26,1478,1216,91360,243432,refactor: replace control-byte constants with enum class ControlChar
+080e269,2026-12-23,26,1488,1225,90028,243560,refactor: use std::size_t for LineBuffer sizes and indices
+72c878a,2026-12-23,26,1479,1215,90012,243560,fix: pass control characters such as Ctrl-C through to the shell
+4ee8149,2026-12-23,26,1479,1215,90012,243560,docs: add MAP.md code map and CLAUDE.md session guide
+697962d,2026-12-23,26,1479,1215,90012,243560,docs: expand CLAUDE.md with layer rule known issues and build notes
+b9b9ef6,2026-12-23,26,1479,1215,90012,243560,chore: ignore in-source CMake build artifacts
+7ab704c,2026-12-23,27,1493,1226,89992,243640,refactor: type erase modes as EraseMode and delete count as std::size_t
+0a6dde9,2026-12-23,27,1493,1226,89992,243640,docs: prefer enum class over magic numbers in switch statements
+0eaa98f,2026-12-23,28,1504,1235,89992,243720,refactor: name the alternate-screen private modes with enum class PrivateMode
+eb5db44,2026-12-23,28,1504,1235,89992,243720,refactor: group include/ and src/ into values layers parsers core and gui
+4a93009,2026-12-23,28,1504,1235,89992,243720,docs: update README progress
+7fda665,2026-12-23,28,1504,1235,89992,243720,docs: note misc/ and verification/ are outside the build in CLAUDE.md
+ed1848b,2026-12-23,28,1504,1235,89992,243720,test: verify Grid with a Lean model proofs and a C++ cross-check
+c1afe49,2026-12-23,28,1654,1366,92680,245624,feat: scroll back through the main screen's history with the mouse wheel
+78f0b15,2026-12-23,28,1654,1366,92680,245624,docs: trace mouse-wheel scrolling end to end in docs/feats/scroll.md
+78f1e46,2026-12-23,29,1795,1490,95204,263208,feat: scroll full-screen programs and handle ESC commands
+a2e5d1e,2026-12-23,35,2248,1898,102128,265640,feat: render colors and highlights (SGR)
+5cc8eb2,2026-12-23,39,2826,2410,106712,271032,feat: support the escape sequences vim uses
+44212de,2026-12-23,31,2819,2404,107948,288344,refactor: move the pen into a Pen class and group values by topic
+15a06f1,2026-12-23,33,2928,2492,109524,289496,refactor: move scrolling into a Viewport layer between wxTerminal and RenderGrid

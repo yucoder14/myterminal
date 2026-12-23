@@ -63,6 +63,7 @@ flowchart LR
 | [docs/data-flow.md](docs/data-flow.md) | Step-by-step traces of startup, output, input and resize |
 | [docs/ansi-handling.md](docs/ansi-handling.md) | Byte tokenizer state machine and supported CSI sequences |
 | [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap, screen vs. view), `Grid` (alternate screen) |
+| [docs/metrics.md](docs/metrics.md) | Tracking code and binary size per commit with `tools/metrics.sh` |
 | [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to `Viewport` |
 | [docs/feats/colors.md](docs/feats/colors.md) | Colors and highlights: SGR, the pen, background color erase and drawing |
 | [docs/feats/vim.md](docs/feats/vim.md) | Running vim: scroll regions and line editing, replies to requests, mouse and focus reporting, control strings |

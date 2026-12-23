@@ -40,6 +40,7 @@ cmake --build build
 - `build/compile_commands.json` is exported for clangd.
 - There is no unit test suite and no linter. To verify a change, build it and run the app.
 - `verification/` holds a Lean model of `Grid` with proofs (see `docs/verification.md`). After changing `src/layers/Grid.cpp`, update the model in `verification/Verification/Grid.lean`, then run `cd verification && lake build` (checks the proofs) and `python3 verification/cross/check.py` (compares the model with the C++).
+- `tools/metrics.sh` records the code size and Release binary size of every new commit in `docs/metrics.csv` (see `docs/metrics.md`). Run it after committing, and commit the updated CSV with the next change.
 - `misc/` is git-ignored scratch code (early experiments). `verification/` is a tracked Lean 4 project with its own Lake build. Neither is part of the CMake build; don't treat them as app sources.
 
 ## Working agreements

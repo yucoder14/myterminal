@@ -10,6 +10,7 @@ ARCHITECTURE.md       high-level architecture
 README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
+  metrics.csv         code and binary size at every commit, written by tools/metrics.sh
   feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md)
 include/              all headers, grouped by role; classes one per file, values grouped by topic
   values/             enums, constants and plain structs; header only, depends on no other directory
@@ -55,6 +56,8 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     MyApp.cpp         IMPLEMENT_APP, MyApp::OnInit
     MyFrame.cpp       MyFrame constructor
     wxTerminal.cpp    wxTerminal: fd event source, key input, render, resize, shell exit
+tools/                developer scripts
+  metrics.sh          records code and Release binary size per commit in docs/metrics.csv (see metrics.md)
 verification/         Lean 4 project: a model of Grid and proofs about it (see verification.md)
   Verification/Grid.lean        the model, one function per Grid method
   Verification/GridProofs.lean  the theorems
