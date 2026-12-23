@@ -20,6 +20,7 @@ def build():
         ["c++", "-std=c++17", "-Wall", "-Wextra", f"-I{REPO / 'include'}",
          str(VERIFICATION / "cross" / "grid_driver.cpp"), str(REPO / "src" / "layers" / "Grid.cpp"),
          str(REPO / "src" / "layers" / "Screen.cpp"), str(REPO / "src" / "parsers" / "ParsedAnsi.cpp"),
+         str(REPO / "src" / "parsers" / "Utf8Codec.cpp"),
          "-o", str(DRIVER)],
         check=True,
     )
@@ -36,12 +37,16 @@ def random_color(rng):
 
 def random_op(rng):
     kind = rng.choices(
-        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize", "pen",
+        ["put", "wide", "comb", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize", "pen",
          "ich", "ech", "region", "il", "dl", "su", "sd"],
-        weights=[30, 12, 10, 6, 6, 12, 8, 6, 8, 2, 8, 6, 6, 10, 6, 6, 4, 4],
+        weights=[30, 12, 6, 12, 10, 6, 6, 12, 8, 6, 8, 2, 8, 6, 6, 10, 6, 6, 4, 4],
     )[0]
     if kind == "put":
-        return f"put {rng.randint(32, 126)}"
+        return f"put {rng.randint(32, 126)} 1"
+    if kind == "wide":
+        return f"put {rng.randint(0xAC00, 0xD7A3)} 2"
+    if kind == "comb":
+        return f"comb {rng.randint(0x300, 0x36F)}"
     if kind == "move":
         return f"move {rng.randint(-3, 8)} {rng.randint(-3, 8)}"
     if kind in ("el", "ed"):

@@ -31,11 +31,26 @@ structure Style where
   strikethrough : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
+/-- `include/values/Cell.h`: a cell holds one character, or the right half of a wide one. -/
+inductive CellWidth where
+  | narrow
+  | wide
+  | spacer
+  deriving DecidableEq, Repr, Inhabited
+
 /-- `include/values/Cell.h`: one character cell; keycode `0` means empty. -/
 structure Cell where
   keycode : Char := '\x00'
   style : Style := {}
+  width : CellWidth := .narrow
+  combining : List Char := []
   deriving DecidableEq, Repr, Inhabited
+
+/-- `MAX_COMBINING_MARKS` in `include/values/Unicode.h`. -/
+def maxCombiningMarks : Nat := 8
+
+/-- `WIDE_COLUMNS` in `include/values/Unicode.h`. -/
+def wideColumns : Nat := 2
 
 def Cell.blank : Cell := {}
 
@@ -100,6 +115,35 @@ def insertAt {α : Type} (l : List α) (at_ : Nat) (xs : List α) : List α :=
 def resizeList {α : Type} (l : List α) (n : Nat) (d : α) : List α :=
   l.take n ++ List.replicate (n - l.length) d
 
+/-- The width of the cell at `i`, if there is one. -/
+def widthAt (row : List Cell) (i : Nat) : Option CellWidth := row[i]?.map (·.width)
+
+/-- `Grid::breakWide` on one row: if the cell at `col` is either half of a wide character,
+both halves become `blank`. -/
+def breakWideRow (row : List Cell) (col : Nat) (blank : Cell) : List Cell :=
+  match widthAt row col with
+  | some .spacer =>
+    let row' := row.set col blank
+    if 0 < col ∧ widthAt row (col - 1) = some .wide then row'.set (col - 1) blank else row'
+  | some .wide =>
+    let row' := row.set col blank
+    if widthAt row (col + 1) = some .spacer then row'.set (col + 1) blank else row'
+  | _ => row
+
+/-- `combineChar` on one cell: the mark is appended unless the cell already holds the most marks. -/
+def addMark (x : Cell) (m : Char) : Cell :=
+  if x.combining.length < maxCombiningMarks then { x with combining := x.combining ++ [m] } else x
+
+/-- `row[i] = f(row[i])`, or nothing past the end. -/
+def updateAt (row : List Cell) (i : Nat) (f : Cell → Cell) : List Cell :=
+  match row[i]? with
+  | some x => row.set i (f x)
+  | none => row
+
+/-- The loop in `Grid::resize`: a wide character cut in half at the new right edge is cleared. -/
+def dropCutWide (row : List Cell) (cols : Nat) : List Cell :=
+  if widthAt row (cols - 1) = some .wide then row.set (cols - 1) Cell.blank else row
+
 namespace Grid
 
 /-- The constructor `Grid(int rows, int cols)`. -/
@@ -115,8 +159,18 @@ def blankCell (g : Grid) : Cell := Cell.blankWith g.pen
 /-- `Screen::setPen`. -/
 def setPen (g : Grid) (s : Style) : Grid := { g with pen := s }
 
-def clearRow (g : Grid) (row b e : Nat) : Grid :=
+/-- `Grid::breakWide`. -/
+def breakWide (g : Grid) (row col : Nat) : Grid :=
+  { g with cells := mapRowsWhere g.cells (· == row) (breakWideRow · col g.blankCell) }
+
+/-- The loop of `Grid::clearRow`, after the wide characters at its edges are broken. -/
+def clearRowPlain (g : Grid) (row b e : Nat) : Grid :=
   { g with cells := mapRowsWhere g.cells (· == row) (clearRange · b (min e g.cols) g.blankCell) }
+
+/-- `Grid::clearRow`: a non-empty range first breaks the wide characters at both edges. -/
+def clearRow (g : Grid) (row b e : Nat) : Grid :=
+  let last := min e g.cols
+  (if b < last then (g.breakWide row b).breakWide row (last - 1) else g).clearRowPlain row b e
 
 /-- `Grid::regionCount`: how many rows a shift from `top` moves, `std::min(count, bottom_margin - top + 1)`. -/
 def regionCount (g : Grid) (top n : Nat) : Nat := min n (g.bottomMargin + 1 - top)
@@ -156,17 +210,53 @@ def reverseIndex (g : Grid) : Grid :=
 def takeWrap (g : Grid) : Grid :=
   if g.pendingWrap then ({ g with pendingWrap := false, cursorCol := 0 }).lineFeed else g
 
-/-- The second step of `putChar`: `cells[cursor_row][cursor_col] = Cell{c, getPen()}`. -/
-def writeAtCursor (g : Grid) (c : Char) : Grid :=
-  { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (·.set g.cursorCol { keycode := c, style := g.pen }) }
+/-- The second step of `putChar`: a character that does not fit before the right edge wraps first. -/
+def wrapFor (g : Grid) (span : Nat) : Grid :=
+  if g.cols < g.cursorCol + span then ({ g with cursorCol := 0 }).lineFeed else g
 
-/-- The last step of `putChar`: set the pending wrap in the last column, otherwise move right. -/
-def advance (g : Grid) : Grid :=
-  if g.cursorCol == g.cols - 1 then { g with pendingWrap := true }
-  else { g with cursorCol := g.cursorCol + 1 }
+/-- `cells[cursor_row][col] = cell`. -/
+def writeCell (g : Grid) (col : Nat) (cell : Cell) : Grid :=
+  { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (·.set col cell) }
 
-def putChar (g : Grid) (c : Char) : Grid :=
-  (g.takeWrap.writeAtCursor c).advance
+/-- The last step of `putChar`: reaching the right edge sets the pending wrap in the last column,
+otherwise the cursor moves right by the character's width. -/
+def advanceBy (g : Grid) (span : Nat) : Grid :=
+  if g.cursorCol + span == g.cols then { g with cursorCol := g.cols - 1, pendingWrap := true }
+  else { g with cursorCol := g.cursorCol + span }
+
+/-- Whether `putChar` stores a character of width `w` as wide: only on a grid of at least two columns. -/
+def isWide (g : Grid) (w : Nat) : Bool := w == wideColumns && wideColumns ≤ g.cols
+
+def spanOf (g : Grid) (w : Nat) : Nat := if g.isWide w then wideColumns else 1
+
+/-- The writes of `putChar` once the cursor is placed: break what the character covers, then write
+the spacer (for a wide character) and the character. -/
+def writeChar (g : Grid) (c : Char) (wide : Bool) : Grid :=
+  let g := g.breakWide g.cursorRow g.cursorCol
+  let g := if wide then
+      (g.breakWide g.cursorRow (g.cursorCol + 1)).writeCell (g.cursorCol + 1) { style := g.pen, width := .spacer }
+    else g
+  g.writeCell g.cursorCol { keycode := c, style := g.pen, width := if wide then .wide else .narrow }
+
+def putChar (g : Grid) (c : Char) (w : Nat) : Grid :=
+  let g := g.takeWrap
+  let wide := g.isWide w
+  let span := g.spanOf w
+  let g := g.wrapFor span
+  (g.writeChar c wide).advanceBy span
+
+/-- The cell `combineChar` adds a mark to: the one before the cursor, or the cursor's cell while
+a wrap is pending; the left half when that is a spacer. -/
+def markColumn (g : Grid) : Option Nat :=
+  let col := if g.pendingWrap then some g.cursorCol
+    else if g.cursorCol = 0 then none else some (g.cursorCol - 1)
+  col.map fun c =>
+    if 0 < c ∧ (g.cells[g.cursorRow]?.bind (widthAt · c)) = some .spacer then c - 1 else c
+
+def combineChar (g : Grid) (m : Char) : Grid :=
+  match g.markColumn with
+  | some col => { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (updateAt · col (addMark · m)) }
+  | none => g
 
 def carriageReturn (g : Grid) : Grid :=
   { g with pendingWrap := false, cursorCol := 0 }
@@ -199,15 +289,30 @@ def deleteCount (g : Grid) (n : Nat) : Nat := min n (g.cols - g.cursorCol)
 def deleteRow (row : List Cell) (at_ count : Nat) (blank : Cell) : List Cell :=
   row.take at_ ++ row.drop (at_ + count) ++ blankRow count blank
 
-def deleteChars (g : Grid) (n : Nat) : Grid :=
+def deleteCharsPlain (g : Grid) (n : Nat) : Grid :=
   { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (deleteRow · g.cursorCol (g.deleteCount n) g.blankCell) }
+
+/-- `DCH n`: the wide characters at both edges of the deleted cells are broken first. -/
+def deleteChars (g : Grid) (n : Nat) : Grid :=
+  let k := g.deleteCount n
+  (if k = 0 then g
+   else (g.breakWide g.cursorRow g.cursorCol).breakWide g.cursorRow (g.cursorCol + k - 1)).deleteCharsPlain n
 
 /-- `ICH n`: `n` blanks are inserted at the cursor and the row is cut back to `cols` cells. -/
 def insertRow (row : List Cell) (at_ count cols : Nat) (blank : Cell) : List Cell :=
   resizeList (insertAt row at_ (blankRow count blank)) cols Cell.blank
 
-def insertChars (g : Grid) (n : Nat) : Grid :=
+def insertCharsPlain (g : Grid) (n : Nat) : Grid :=
   { g with cells := mapRowsWhere g.cells (· == g.cursorRow) (insertRow · g.cursorCol (g.deleteCount n) g.cols g.blankCell) }
+
+/-- `ICH n`: the wide character at the cursor, and the one whose right half would be pushed off
+the row, are broken first. -/
+def insertChars (g : Grid) (n : Nat) : Grid :=
+  let k := g.deleteCount n
+  (if k = 0 then g
+   else
+     let g' := g.breakWide g.cursorRow g.cursorCol
+     if g.cursorCol + k + 1 ≤ g.cols then g'.breakWide g.cursorRow (g.cols - 1 - k) else g').insertCharsPlain n
 
 /-- `ECH n`: `std::min(n, num_cols - cursor_col)` cells from the cursor are blanked, without shifting. -/
 def eraseChars (g : Grid) (n : Nat) : Grid :=
@@ -242,7 +347,7 @@ def resize (g : Grid) (rows cols : Int) : Grid :=
   let r := atLeastOne rows
   let c := atLeastOne cols
   { rows := r, cols := c,
-    cells := (resizeList g.cells r []).map (resizeList · c Cell.blank),
+    cells := (resizeList g.cells r []).map (fun row => dropCutWide (resizeList row c Cell.blank) c),
     cursorRow := min g.cursorRow (r - 1), cursorCol := min g.cursorCol (c - 1),
     pendingWrap := false, pen := g.pen, topMargin := 0, bottomMargin := r - 1 }
 
@@ -250,7 +355,8 @@ end Grid
 
 /-- One call to a public method of `Grid`. -/
 inductive Op where
-  | put (c : Char)
+  | put (c : Char) (width : Nat)
+  | comb (mark : Char)
   | lf
   | ri
   | cr
@@ -271,7 +377,8 @@ inductive Op where
   deriving Repr
 
 def Grid.step (g : Grid) : Op → Grid
-  | .put c => g.putChar c
+  | .put c w => g.putChar c w
+  | .comb m => g.combineChar m
   | .lf => g.lineFeed
   | .ri => g.reverseIndex
   | .cr => g.carriageReturn

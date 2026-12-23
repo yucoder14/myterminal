@@ -13,22 +13,23 @@ Lean cannot read C++, so there are two separate pieces of evidence:
 
 | C++ | Lean |
 |---|---|
-| `Cell` | `Cell`, with keycode `'\x00'` for empty and a `style : Style` |
+| `Cell`, `CellWidth` | `Cell`, with keycode `'\x00'` for empty, a `style : Style`, a `width : CellWidth` (`narrow`, `wide`, `spacer`) and `combining : List Char` |
 | `Color`, `Style` | `inductive Color` (`default`, `indexed n`, `rgb r g b`) and `structure Style` with the same fields |
 | `Screen::setPen`, `Screen::blankCell` | `Grid.pen`, `Grid.setPen`, `Grid.blankCell` (`Cell.blankWith pen`: keycode 0, the pen's background only) |
 | `EraseMode` | `EraseMode`, plus `other` for any parameter without a name (`EraseMode.ofInt` is the `static_cast`) |
 | `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap`, `pen` (in C++ inherited from `Screen`), `topMargin`, `bottomMargin` |
-| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `insertChars`, `eraseChars`, `setScrollRegion`, `insertRows`, `deleteRows`, `scrollRegionUp`, `scrollRegionDown`, `resize`, …) |
+| each method | one function `Grid → Grid` (`putChar c w`, `combineChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `insertChars`, `eraseChars`, `setScrollRegion`, `insertRows`, `deleteRows`, `scrollRegionUp`, `scrollRegionDown`, `resize`, …) |
+| `Grid::breakWide` | `breakWide`, with `breakWideRow` on one row; `clearRow`, `deleteChars` and `insertChars` are `breakWide` at the edges followed by `clearRowPlain`, `deleteCharsPlain` or `insertCharsPlain`, the cell work alone |
 | `Grid::shiftUp`, `Grid::shiftDown`, `Grid::regionCount` | `shiftUp`, `shiftDown`, `regionCount`, written with `eraseRange` and `insertAt`, which are `std::vector::erase` and `insert` on a list |
 | a call to a public method | `Op`, applied by `Grid.step`; `Grid.run` applies a list of them |
 
-Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int` and clamp it the same way: `clampTo` is `std::clamp(x, 0, n - 1)`, and `atLeastOne` is `std::max(1, n)`. `putChar` is split into its three steps (`takeWrap`, `writeAtCursor`, `advance`) so each can be reasoned about on its own.
+Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int` and clamp it the same way: `clampTo` is `std::clamp(x, 0, n - 1)`, and `atLeastOne` is `std::max(1, n)`. `putChar` is split into its steps (`takeWrap`, `wrapFor`, `writeChar`, `advanceBy`) so each can be reasoned about on its own.
 
 ## What is proved
 
 **Well-formedness.** `Grid.WF g` says the grid has `rows ≥ 1` rows of `cols ≥ 1` cells, the cursor is on it, and `topMargin ≤ bottomMargin < rows`. Every operation keeps it (`step_wf`, built from one `*_wf` lemma per operation), so `init_run_wf` holds: any sequence of operations, starting from the constructor with any sizes, leaves a well-formed grid. For the C++ code, this means no `Grid` operation can index outside `cells`.
 
-**What each operation does.** `Grid.cell g r c` is the cell at row `r`, column `c`, or `none` off the grid.
+**What each operation does.** `Grid.cell g r c` is the cell at row `r`, column `c`, or `none` off the grid. The theorems about the range operations (`clearRow`, the erases, `deleteChars`, `insertChars`) assume `Grid.Narrow g`, a grid with no wide characters: there `breakWide` changes nothing (`breakWide_of_narrow`), and the operation equals its `Plain` form (`clearRow_of_narrow`, `deleteChars_of_narrow`, `insertChars_of_narrow`). With wide characters, only well-formedness is proved; the cross-check covers the rest.
 
 | Theorem | Statement |
 |---|---|
@@ -42,7 +43,7 @@ Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int`
 | `deleteChars_prefix` | `DCH n` leaves the cells left of the cursor unchanged |
 | `deleteChars_row_length` | after `DCH n`, every row is still `cols` long |
 | `moveCursor_spec` | `moveCursor` sets the cursor to the clamped target and leaves the cells alone; `clampTo_of_lt`, `clampTo_of_neg` and `clampTo_of_ge` give the three cases |
-| `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor, with the pen as its style |
+| `putChar_writes` | without a pending wrap, `putChar` of a narrow character writes it under the cursor, with the pen as its style |
 | `blankCell_spec` | an erased cell has keycode 0 and only the pen's background (background color erase); the erase, `deleteChars` and scroll theorems are stated with `g.blankCell` |
 | `setPen_spec` | `setPen` changes only the pen |
 | `shiftUp_cells` | `shiftUp top n`, row by row: rows outside `[top, bottomMargin]` are unchanged; inside, row `r` holds old row `r + k` while that is in the region, and the last `k` rows are blank (`k = regionCount top n`) |
@@ -74,6 +75,6 @@ cd verification && lake build             # checks every proof and builds gridsi
 python3 verification/cross/check.py       # from the repository root; --runs N, --seed S
 ```
 
-`check.py` builds `gridsim` (the model) and `build/verification/grid_driver` (the C++ `Grid`), runs both on each sequence, and prints the first mismatch, if any. Both read the same text format: a first line `init <rows> <cols>`, then one operation per line (`put <byte>`, `lf`, `ri`, `cr`, `bs`, `move <r> <c>`, `el <n>`, `ed <n>`, `dch <n>`, `ich <n>`, `ech <n>`, `region <top> <bottom>`, `il <n>`, `dl <n>`, `su <n>`, `sd <n>`, `resize <r> <c>`, `pen …`). Both print `rows cols cursorRow cursorCol`, then one line of keycodes per row.
+`check.py` builds `gridsim` (the model) and `build/verification/grid_driver` (the C++ `Grid`), runs both on each sequence, and prints the first mismatch, if any. Both read the same text format: a first line `init <rows> <cols>`, then one operation per line (`put <codepoint> <width>`, `comb <codepoint>`, `lf`, `ri`, `cr`, `bs`, `move <r> <c>`, `el <n>`, `ed <n>`, `dch <n>`, `ich <n>`, `ech <n>`, `region <top> <bottom>`, `il <n>`, `dl <n>`, `su <n>`, `sd <n>`, `resize <r> <c>`, `pen …`). Both print `rows cols cursorRow cursorCol`, then one line per row with each cell's keycode, colours, attributes, width and combining marks. The generator sends ASCII (`put c 1`), Hangul syllables as wide characters (`put c 2`) and marks from U+0300–U+036F (`comb`).
 
 When `Grid.cpp` changes, change the model to match, rerun `lake build` to see which proofs break, and rerun `check.py`.

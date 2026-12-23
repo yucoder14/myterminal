@@ -4,7 +4,7 @@
 
 | File | Type | Role |
 |---|---|---|
-| `include/values/Cell.h` | `struct Cell`, `struct Style` | A cell is one character, `char keycode` (`0` means no character), and the `Style style` it is drawn with: foreground and background `Color` and seven attribute flags. Header only. |
+| `include/values/Cell.h` | `struct Cell`, `struct Style`, `enum class CellWidth` | A cell is one character, `char32_t keycode` (`0` means no character), the `Style style` it is drawn with (foreground and background `Color` and seven attribute flags), its `CellWidth width` (`NARROW`, the `WIDE` left half of a two-column character, or the `SPACER` right half) and the combining marks attached to it (`std::u32string combining`). Header only. |
 | `include/values/Color.h` | `struct Color`, `enum class ColorKind` | Default, palette index or RGB colour. Header only. |
 | `include/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
 | `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
@@ -19,7 +19,7 @@
 
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
-- **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
+- **Writing and moving:** `putChar(c, columns)` (1 or 2 columns), `combineChar(mark)` (attaches a combining mark to the previous character), `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read the screen the shell addresses, because the CSI handlers build their moves on `cursor`. `wxTerminal` does not draw from them directly: it draws through `Terminal::cellAt` and `Terminal::cursor`, which go to `Viewport::cellAt` and `Viewport::cursor`, which read the active screen when the view follows the bottom and the scrolled rows of the main screen otherwise, with row `-1` when the cursor is not in the view (see [feats/scroll.md](feats/scroll.md)).
 - **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
@@ -27,7 +27,7 @@
 
 **Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
 
-- **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`, `onEscape`
+- **Token handlers**, `void (const PtyData &)`: `onPrintable` (asks `Utf8Codec::width` and calls `combineChar` for width 0, `putChar` otherwise), `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`, `onEscape`
 - **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`, `insertCharacters`, `eraseCharacters`, `setMargins`, `insertLines`, `deleteLines`, `scrollContentUp`, `scrollContentDown`
 
 The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count()`, `csi.position(0)`, `csi.arg(0, 0)`), so `Screen` holds screen logic only. See [ansi-handling.md](ansi-handling.md).
@@ -35,7 +35,7 @@ The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count
 `Screen` holds two pieces of state of its own, both private:
 
 - the position saved by `ESC 7` (`saved_row`, `saved_col`), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm. The pen saved with it lives in `RenderGrid`'s `Pen` (one slot per screen), because restoring it must change the terminal-wide pen.
-- a copy of the **pen**, the style new characters are written with. `RenderGrid` owns the pen (a `Pen` object) and sets its style on both screens with the public `setPen`. Subclasses read it through the protected `getPen()`, and `blankCell()` gives the cell an erase writes: keycode 0 with only the pen's background (background color erase). `putChar` writes `Cell{c, getPen()}`. See [feats/colors.md](feats/colors.md).
+- a copy of the **pen**, the style new characters are written with. `RenderGrid` owns the pen (a `Pen` object) and sets its style on both screens with the public `setPen`. Subclasses read it through the protected `getPen()`, and `blankCell()` gives the cell an erase writes: keycode 0 with only the pen's background (background color erase). `putChar` writes the character with the pen's style. See [feats/colors.md](feats/colors.md).
 
 The primitives stay the only thing a screen class implements.
 
@@ -43,7 +43,9 @@ The handlers are deliberately named differently from the primitives (`eraseDispl
 
 `RenderGrid` and `Viewport` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
 
-`cellAt` returns null for a cell that is keycode 0 with the default style, so a coloured blank is still drawn.
+`cellAt` returns null for a cell that is keycode 0 with the default style, `NARROW` and without marks, so a coloured blank or a spacer is still returned.
+
+**Wide characters** take two cells, a `WIDE` lead and a `SPACER`. Both screens keep a pair whole: whatever writes or edits either half (`putChar`, the erase ranges, `deleteChars`, `insertChars`) first blanks both halves (`breakWide`). The end-to-end trace is in [feats/unicode.md](feats/unicode.md).
 
 Out-of-range reads cannot happen. `cellAt` checks its bounds and returns null, both screens clamp `moveCursor`, and `Grid` clamps its cursor on resize.
 
@@ -51,8 +53,9 @@ Out-of-range reads cannot happen. `cellAt` checks its bounds and returns null, b
 
 The stored data does not depend on the window width.
 
-- `std::vector<std::vector<Cell>> lines` holds **logical lines** of any length. A logical line ends only at a real newline. Text that runs past the right edge does not wrap in storage; the line simply gets longer.
-- Wrapping is worked out when the screen is laid out. At width `w`, visual row `k` of a line is cells `[k*w, (k+1)*w)`, and a line takes `max(1, ceil(length / w))` visual rows.
+- `std::vector<Line> lines` holds **logical lines** of any length. A `Line` is its `std::vector<Cell> cells` plus `wide_cells`, the number of `WIDE` cells in it. A logical line ends only at a real newline. Text that runs past the right edge does not wrap in storage; the line simply gets longer.
+- Wrapping is worked out when the screen is laid out. At width `w`, visual row `k` of a line with no wide characters is cells `[k*w, (k+1)*w)`, and the line takes `max(1, ceil(length / w))` visual rows.
+- **Wide characters never straddle two rows.** If the last cell of a row would be the lead of a wide character, the row ends one cell early (`segmentEnd`) and leaves its last column blank. `segmentBegin(line, segment)` and `segmentOf(line, offset)` walk the rows this way; a line with `wide_cells == 0` uses the plain arithmetic above.
 - `resize(rows, cols)` only stores the new size. The next layout re-wraps every line to the new width, so **resizing reflows the text** and never loses content.
 
 ### Screen layout
@@ -76,15 +79,16 @@ The result is a `std::vector<std::optional<Row>>`, one entry per visual row, whe
 
 ### Cursor
 
-The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visual row and column come from the layout: the segment is `offset / w` and the column is `offset % w`.
+The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visual row and column come from the layout: the segment is `segmentOf(line, offset)` (`offset / w` without wide characters) and the column is the offset minus `segmentBegin` of that segment.
 
-**Pending wrap.** After a character is written in the last column, `cursor_offset` is a multiple of `w`. Because `pending_wrap` is set, the cursor is still shown on the last column of the row it just filled, as xterm's autowrap does. The next character goes on the next visual row, and a carriage return goes back to the start of the row that was just filled. Without this, every full-width line would be followed by a blank row.
+**Pending wrap.** After a character is written in the last column, `cursor_offset` is the start of the next segment. Because `pending_wrap` is set, the cursor is still shown on the last column of the row it just filled, as xterm's autowrap does. The next character goes on the next visual row, and a carriage return goes back to the start of the row that was just filled. Without this, every full-width line would be followed by a blank row.
 
 ### Operations
 
 | Operation | Behavior |
 |---|---|
-| `putChar` | Writes at `cursor_offset`, padding the line with empty cells if it is shorter, then advances the offset |
+| `putChar` | Writes at `cursor_offset`, padding the line with empty cells if it is shorter, then advances the offset by the character's width. A wide character writes the lead and a spacer. |
+| `combineChar` | Appends the mark to the cell before `cursor_offset` (the lead, if that cell is a spacer), up to `MAX_COMBINING_MARKS` |
 | `carriageReturn` | Moves to the start of the cursor's **visual** row, not the start of the logical line |
 | `lineFeed` | Moves down one visual row: to the next segment of the same wrapped line if there is one, otherwise to the next logical line, appending one at the end |
 | `backspace` | Moves one column left within the visual row |
@@ -105,10 +109,10 @@ Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?
 - **Scroll region.** `top_margin` and `bottom_margin` bound the rows that scroll; they start as the whole grid. `setScrollRegion(top, bottom)` (`CSI t;b r`) clamps both to the grid; if `top < bottom` it sets them and homes the cursor, otherwise it changes nothing.
 - **Shifting rows.** Two private helpers move rows within the region and nothing else. `shiftUp(top, n)` erases rows `[top, top + k)` and inserts `k` blank rows ending at `bottom_margin`; `shiftDown(top, n)` erases the last `k` rows of the region and inserts `k` blank rows at `top`. `k` is `regionCount(top, n)`, `n` capped at the rows from `top` to `bottom_margin`. Rows outside the margins never move.
 - Erases, the blanks `deleteChars` and `insertChars` insert, and the rows the shifts bring in are `blankCell()`, so they take the pen's background. `resize` pads with default cells.
-- `putChar` uses the same pending-wrap rule. A line feed on the bottom margin scrolls the region up (`shiftUp(top_margin, 1)`); elsewhere it moves down one row, stopping at the last row. A reverse index (`ESC M`) on the top margin scrolls the region down (`shiftDown(top_margin, 1)`); elsewhere it moves up one row, stopping at row 0. Both clear the pending wrap.
+- `putChar` uses the same pending-wrap rule. A wide character that does not fit in the last column wraps first; on a 1-column grid it is stored as narrow. `combineChar` adds the mark to the cell before the cursor, or to the cursor's cell while a wrap is pending. A line feed on the bottom margin scrolls the region up (`shiftUp(top_margin, 1)`); elsewhere it moves down one row, stopping at the last row. A reverse index (`ESC M`) on the top margin scrolls the region down (`shiftDown(top_margin, 1)`); elsewhere it moves up one row, stopping at row 0. Both clear the pending wrap.
 - `insertRows(n)` (`CSI L`) is `shiftDown(cursor_row, n)` and `deleteRows(n)` (`CSI M`) is `shiftUp(cursor_row, n)`; both do nothing when the cursor is outside the margins, and move the cursor to column 0. `scrollRegionUp`/`Down` (`CSI S`/`T`) shift from `top_margin` and leave the cursor alone. vim draws `Ctrl-E`, `dd`, `O` and split windows with these.
 - `insertChars(n)` (`CSI @`) inserts blanks at the cursor and cuts the row back to `cols`; `eraseChars(n)` (`CSI X`) blanks cells from the cursor without shifting.
-- `resize` pads or truncates every row to the new width and the grid to the new height, resets the margins to the whole grid, then clamps the cursor.
+- `resize` pads or truncates every row to the new width and the grid to the new height, clears a wide lead cut off at the new right edge, resets the margins to the whole grid, then clamps the cursor.
 - Entering the alternate screen resets the margins, clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.
 
 ## Design choices

@@ -11,7 +11,8 @@ class Grid : public Screen {
 public:
 	Grid(int rows, int cols);
 
-	void putChar(char c) override;
+	void putChar(char32_t c, int columns) override;
+	void combineChar(char32_t mark) override;
 	void lineFeed() override;
 	void reverseIndex() override;
 	void carriageReturn() override;
@@ -38,6 +39,7 @@ private:
 	void shiftUp(int top, std::size_t count);
 	void shiftDown(int top, std::size_t count);
 	void clearRow(int row, int begin, int end);
+	void breakWide(int row, int col);
 
 	std::vector<std::vector<Cell>> cells;
 	int num_rows;

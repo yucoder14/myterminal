@@ -22,7 +22,8 @@ def parseStyle (fk fa fb fc bk ba bb bc attrs : String) : Except String Style :=
 
 def parseOp (line : String) : Except String Op := do
   match line.splitOn " " |>.filter (· ≠ "") with
-  | ["put", b] => return .put (Char.ofNat (← parseInt b).toNat)
+  | ["put", b, w] => return .put (Char.ofNat (← parseInt b).toNat) (← parseInt w).toNat
+  | ["comb", b] => return .comb (Char.ofNat (← parseInt b).toNat)
   | ["lf"] => return .lf
   | ["ri"] => return .ri
   | ["cr"] => return .cr
@@ -51,8 +52,14 @@ def renderAttrs (s : Style) : Nat :=
   [s.bold, s.dim, s.italic, s.underline, s.inverse, s.hidden, s.strikethrough].foldr
     (fun b acc => 2 * acc + (if b then 1 else 0)) 0
 
+def renderWidth : CellWidth → Nat
+  | .narrow => 0
+  | .wide => 1
+  | .spacer => 2
+
 def renderCell (c : Cell) : String :=
-  s!"{c.keycode.toNat}/{renderColor c.style.foreground}/{renderColor c.style.background}/{renderAttrs c.style}"
+  let marks := "+".intercalate (c.combining.map (fun m => toString m.toNat))
+  s!"{c.keycode.toNat}/{renderColor c.style.foreground}/{renderColor c.style.background}/{renderAttrs c.style}/{renderWidth c.width}/{marks}"
 
 def render (g : Grid) : String :=
   let header := s!"{g.rows} {g.cols} {g.cursorRow} {g.cursorCol}"

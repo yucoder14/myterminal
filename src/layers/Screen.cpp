@@ -1,5 +1,6 @@
 #include "layers/Screen.h"
 
+#include "parsers/Utf8Codec.h"
 #include "values/Commands.h"
 
 void Screen::setPen(const Style &style) {
@@ -17,7 +18,12 @@ Cell Screen::blankCell() const {
 }
 
 void Screen::onPrintable(const PtyData &token) {
-	putChar(token.keycode);
+	int columns = Utf8Codec::width(token.keycode);
+	if (columns == 0) {
+		combineChar(token.keycode);
+	} else {
+		putChar(token.keycode, columns);
+	}
 }
 
 void Screen::onBackspace(const PtyData &) {

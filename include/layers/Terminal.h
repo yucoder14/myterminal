@@ -27,7 +27,7 @@ public:
 	const Cell *cellAt(int row, int col) const;
 	bool cursor(int &row, int &col) const;
 
-	std::string typeChar(char c);
+	std::string typeText(char32_t c);
 	std::string typeArrow(Arrow arrow);
 	std::string wheel(int rows, const MousePointer &pointer);
 	bool mouseReporting() const;

@@ -1,6 +1,10 @@
 #include "parsers/PtyParser.h"
 
+#include <optional>
+#include <utility>
+
 #include "values/Tokens.h"
+#include "values/Unicode.h"
 
 bool PtyParser::startsString(char b) {
 	switch (static_cast<StringIntroducer>(b)) {
@@ -15,18 +19,39 @@ bool PtyParser::startsString(char b) {
 	}
 }
 
-std::optional<PtyData> PtyParser::parse(char b) {
+void PtyParser::emitPrintable(char32_t code_point, std::vector<PtyData> &tokens) {
+	PtyData data;
+	data.type = PtyDataType::PRINTABLE;
+	data.keycode = code_point;
+	tokens.push_back(std::move(data));
+}
+
+void PtyParser::parseByte(char b, std::vector<PtyData> &tokens) {
 	PtyData data;
 
 	if (in_string) {
 		if (b == static_cast<char>(ControlChar::BELL)) {
 			in_string = false;
-			return std::nullopt;
+			return;
 		}
 		if (b != static_cast<char>(ControlChar::ESCAPE)) {
-			return std::nullopt;
+			return;
 		}
 		in_string = false;
+	}
+
+	if (!esc && !csi) {
+		if (static_cast<unsigned char>(b) > UTF8_ASCII_LAST) {
+			std::optional<char32_t> code_point = utf8.decode(b);
+			if (code_point) {
+				emitPrintable(*code_point, tokens);
+			}
+			return;
+		}
+		std::optional<char32_t> broken = utf8.abort();
+		if (broken) {
+			emitPrintable(*broken, tokens);
+		}
 	}
 
 	switch (static_cast<ControlChar>(b)) {
@@ -76,24 +101,21 @@ std::optional<PtyData> PtyParser::parse(char b) {
 				}
 			} else {
 				data.type = PtyDataType::PRINTABLE;
-				data.keycode = b;
+				data.keycode = static_cast<unsigned char>(b);
 			}
 			break;
 	}
 
 	if (esc || csi || in_string) {
-		return std::nullopt;
+		return;
 	}
-	return data;
+	tokens.push_back(std::move(data));
 }
 
 std::vector<PtyData> PtyParser::parse(const std::vector<char> &bytes) {
 	std::vector<PtyData> tokens;
 	for (char b : bytes) {
-		std::optional<PtyData> token = parse(b);
-		if (token) {
-			tokens.push_back(std::move(*token));
-		}
+		parseByte(b, tokens);
 	}
 	return tokens;
 }

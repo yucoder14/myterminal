@@ -22,7 +22,7 @@ sequenceDiagram
     RG->>S: setPen(pen) on both screens
     SH->>P: text
     P->>RG: PRINTABLE tokens
-    RG->>S: onPrintable -> putChar writes Cell{c, getPen()}
+    RG->>S: onPrintable -> putChar writes the character with getPen()
     SH->>P: ESC [ K
     RG->>S: eraseInLine fills with blankCell() (pen background only)
     T->>S: render: cellAt(row, col)
@@ -44,7 +44,7 @@ sequenceDiagram
    - `ESC 7` stores it in the active screen's slot (`pen.save(activeSlot())`, where `PenSlot` (`include/layers/Pen.h`) is `MAIN` or `ALT`), and `ESC 8` puts it back (`pen.restore(activeSlot())`, then `applyPen()`). `RenderGrid::applyToken` does this in `saveOrRestorePen` before the token reaches `Screen::onEscape`, which saves and restores the position.
    - `CSI ?1049 h` saves the pen into the `MAIN` slot before switching, and `CSI ?1049 l` restores it after switching back. So when vim exits, the main screen returns to the pen it had before vim started.
    - `?47` and `?1047` switch screens without saving, so the pen carries over.
-3. **Writing** (`putChar` in `src/layers/Grid.cpp` and `src/layers/LineBuffer.cpp`). A character is stored as `Cell{c, getPen()}`.
+3. **Writing** (`putChar` in `src/layers/Grid.cpp` and `src/layers/LineBuffer.cpp`). A character is stored with the pen as its style (both cells of a wide character).
 4. **Erasing** (background color erase). `Screen::blankCell()` is a cell with keycode 0 whose style keeps only the pen's background.
    - **`Grid`:** `clearRow` (and so `eraseChars`), the blanks `deleteChars` and `insertChars` insert, and the rows `shiftUp`/`shiftDown` bring in (scrolling, insert and delete lines) all use it.
    - **`LineBuffer`, default background:** erases truncate the line as before.
@@ -53,7 +53,7 @@ sequenceDiagram
      - `eraseInLine` fills instead of truncating;
      - `eraseInDisplay` `TO_END` fills to the end of the cursor's row and appends coloured rows down to the bottom of the screen;
      - `ALL` appends `height` coloured rows.
-5. **Reading.** `cellAt` returns null only for a cell that is keycode 0 *and* has the default style, so coloured blanks are drawn.
+5. **Reading.** `cellAt` returns null only for a cell that is keycode 0 *and* has the default style (and is `NARROW` with no combining marks), so coloured blanks are drawn.
 6. **Drawing** (`wxTerminal::render`, `src/gui/wxTerminal.cpp`), for each non-null cell:
    - **Colours:** resolve the foreground and background with `colour()`; `DEFAULT` gives `default_foreground` / `default_background` from `Setting`.
    - **Inverse** swaps the two colours.

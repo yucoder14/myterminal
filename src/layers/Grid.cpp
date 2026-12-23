@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "values/Unicode.h"
+
 Grid::Grid(int rows, int cols)
 : num_rows(std::max(1, rows)), num_cols(std::max(1, cols)), bottom_margin(num_rows - 1) {
 	cells.assign(num_rows, std::vector<Cell>(num_cols));
@@ -24,24 +26,80 @@ void Grid::shiftDown(int top, std::size_t count) {
 }
 
 void Grid::clearRow(int row, int begin, int end) {
+	int first = std::max(0, begin);
 	int last = std::min(end, num_cols);
-	for (int col = std::max(0, begin); col < last; col++) {
+	if (first >= last) {
+		return;
+	}
+	breakWide(row, first);
+	breakWide(row, last - 1);
+	for (int col = first; col < last; col++) {
 		cells[row][col] = blankCell();
 	}
 }
 
-void Grid::putChar(char c) {
+void Grid::breakWide(int row, int col) {
+	if (col < 0 || col >= num_cols) {
+		return;
+	}
+	std::vector<Cell> &line = cells[row];
+	CellWidth width = line[col].width;
+	if (width == CellWidth::SPACER) {
+		line[col] = blankCell();
+		if (col > 0 && line[col - 1].width == CellWidth::WIDE) {
+			line[col - 1] = blankCell();
+		}
+	} else if (width == CellWidth::WIDE) {
+		line[col] = blankCell();
+		if (col + 1 < num_cols && line[col + 1].width == CellWidth::SPACER) {
+			line[col + 1] = blankCell();
+		}
+	}
+}
+
+void Grid::putChar(char32_t c, int columns) {
 	if (pending_wrap) {
 		pending_wrap = false;
 		cursor_col = 0;
 		lineFeed();
 	}
 
-	cells[cursor_row][cursor_col] = Cell{c, getPen()};
-	if (cursor_col == num_cols - 1) {
+	bool wide = columns == WIDE_COLUMNS && num_cols >= WIDE_COLUMNS;
+	int span = wide ? WIDE_COLUMNS : 1;
+	if (cursor_col + span > num_cols) {
+		cursor_col = 0;
+		lineFeed();
+	}
+
+	for (int col = cursor_col; col < cursor_col + span; col++) {
+		breakWide(cursor_row, col);
+	}
+	Cell cell{c, getPen(), wide ? CellWidth::WIDE : CellWidth::NARROW, {}};
+	if (wide) {
+		Cell spacer{0, getPen(), CellWidth::SPACER, {}};
+		cells[cursor_row][cursor_col + 1] = spacer;
+	}
+	cells[cursor_row][cursor_col] = cell;
+
+	if (cursor_col + span == num_cols) {
+		cursor_col = num_cols - 1;
 		pending_wrap = true;
 	} else {
-		cursor_col++;
+		cursor_col += span;
+	}
+}
+
+void Grid::combineChar(char32_t mark) {
+	int col = pending_wrap ? cursor_col : cursor_col - 1;
+	if (col < 0) {
+		return;
+	}
+	if (cells[cursor_row][col].width == CellWidth::SPACER && col > 0) {
+		col--;
+	}
+	Cell &cell = cells[cursor_row][col];
+	if (cell.combining.size() < MAX_COMBINING_MARKS) {
+		cell.combining.push_back(mark);
 	}
 }
 
@@ -122,6 +180,11 @@ void Grid::eraseInDisplay(EraseMode mode) {
 
 void Grid::deleteChars(std::size_t count) {
 	count = std::min(count, static_cast<std::size_t>(num_cols - cursor_col));
+	if (count == 0) {
+		return;
+	}
+	breakWide(cursor_row, cursor_col);
+	breakWide(cursor_row, cursor_col + static_cast<int>(count) - 1);
 	std::vector<Cell> &row = cells[cursor_row];
 	row.erase(row.begin() + cursor_col, row.begin() + cursor_col + count);
 	row.insert(row.end(), count, blankCell());
@@ -129,6 +192,13 @@ void Grid::deleteChars(std::size_t count) {
 
 void Grid::insertChars(std::size_t count) {
 	count = std::min(count, static_cast<std::size_t>(num_cols - cursor_col));
+	if (count == 0) {
+		return;
+	}
+	breakWide(cursor_row, cursor_col);
+	if (num_cols - 1 - static_cast<int>(count) >= cursor_col) {
+		breakWide(cursor_row, num_cols - 1 - static_cast<int>(count));
+	}
 	std::vector<Cell> &row = cells[cursor_row];
 	row.insert(row.begin() + cursor_col, count, blankCell());
 	row.resize(num_cols);
@@ -181,7 +251,8 @@ const Cell *Grid::cellAt(int row, int col) const {
 		return nullptr;
 	}
 	const Cell &cell = cells[row][col];
-	return cell.keycode == 0 && cell.style == Style{} ? nullptr : &cell;
+	bool empty = cell.keycode == 0 && cell.style == Style{} && cell.width == CellWidth::NARROW && cell.combining.empty();
+	return empty ? nullptr : &cell;
 }
 
 void Grid::cursor(int &row, int &col) const {
@@ -196,6 +267,9 @@ void Grid::resize(int rows, int cols) {
 	cells.resize(num_rows);
 	for (std::vector<Cell> &row : cells) {
 		row.resize(num_cols);
+		if (row.back().width == CellWidth::WIDE) {
+			row.back() = Cell{};
+		}
 	}
 
 	top_margin = 0;

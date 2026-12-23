@@ -12,7 +12,8 @@ class Screen {
 public:
 	virtual ~Screen() = default;
 
-	virtual void putChar(char c) = 0;
+	virtual void putChar(char32_t c, int columns) = 0;
+	virtual void combineChar(char32_t mark) = 0;
 	virtual void lineFeed() = 0;
 	virtual void reverseIndex() = 0;
 	virtual void carriageReturn() = 0;

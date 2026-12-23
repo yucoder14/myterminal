@@ -13,7 +13,8 @@ class LineBuffer : public Screen {
 public:
 	LineBuffer(int rows, int cols);
 
-	void putChar(char c) override;
+	void putChar(char32_t c, int columns) override;
+	void combineChar(char32_t mark) override;
 	void lineFeed() override;
 	void reverseIndex() override;
 	void carriageReturn() override;
@@ -48,18 +49,29 @@ public:
 	std::size_t historyEpoch() const;
 
 private:
+	struct Line {
+		std::vector<Cell> cells;
+		std::size_t wide_cells = 0;
+	};
 
 	bool pendingWrapActive() const;
 	std::size_t cursorSegment() const;
 	std::size_t cursorColumn() const;
+	std::size_t segmentEnd(std::size_t line, std::size_t begin) const;
+	std::size_t segmentBegin(std::size_t line, std::size_t segment) const;
+	std::size_t segmentOf(std::size_t line, std::size_t offset) const;
 	std::size_t contentRows(std::size_t line) const;
 	std::size_t lineRows(std::size_t line) const;
 	const std::vector<std::optional<Row>> &layout() const;
 	void markDirty();
+	void setCell(std::size_t line, std::size_t offset, const Cell &cell);
+	void recountWide(std::size_t line);
+	void breakWide(std::size_t line, std::size_t offset);
+	void truncateLine(std::size_t line, std::size_t length);
 	void blankRange(std::size_t line, std::size_t begin, std::size_t end);
 	void appendEmptyLines(std::size_t count);
 
-	std::vector<std::vector<Cell>> lines;
+	std::vector<Line> lines;
 	std::size_t width;
 	std::size_t height;
 

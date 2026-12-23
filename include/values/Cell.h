@@ -1,6 +1,8 @@
 #ifndef MYTERMINAL_CELL_H
 #define MYTERMINAL_CELL_H
 
+#include <string>
+
 #include "values/Color.h"
 
 struct Style {
@@ -25,9 +27,17 @@ inline bool operator!=(const Style &a, const Style &b) {
 	return !(a == b);
 }
 
+enum class CellWidth {
+	NARROW,
+	WIDE,
+	SPACER
+};
+
 struct Cell {
-	char keycode = 0;
+	char32_t keycode = 0;
 	Style style;
+	CellWidth width = CellWidth::NARROW;
+	std::u32string combining;
 };
 
 enum class SgrCode {

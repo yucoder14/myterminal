@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iterator>
 
+#include "parsers/Utf8Codec.h"
 #include "values/Reports.h"
 
 Terminal::Terminal(int rows, int cols)
@@ -43,9 +44,9 @@ bool Terminal::cursor(int &row, int &col) const {
 	return grid.cursorVisible() && row >= 0 && row < grid.getHeight();
 }
 
-std::string Terminal::typeChar(char c) {
+std::string Terminal::typeText(char32_t c) {
 	viewport.scrollToBottom();
-	return std::string(1, c);
+	return Utf8Codec::encode(c);
 }
 
 std::string Terminal::typeArrow(Arrow arrow) {

@@ -8,7 +8,9 @@ import Verification.Grid
   Every operation keeps it (`step_wf`), so any sequence of operations from the
   constructor does too (`init_run_wf`).
 * What each operation does to the cells: `deleteChars`, `eraseInLine`,
-  `eraseInDisplay .all`, `putChar`, `moveCursor`.
+  `eraseInDisplay .all`, `putChar`, `moveCursor`. The range operations are stated for grids with
+  no wide characters (`Grid.Narrow`): there breaking wide characters at the edges changes nothing
+  (`breakWide_of_narrow`).
 -/
 
 namespace Verification
@@ -128,6 +130,45 @@ theorem getElem?_insertAt {α : Type} (l : List α) {at_ : Nat} (xs : List α) (
       congr 1
       omega
 
+theorem mapRowsWhere_of_id {cells : List (List Cell)} (p : Nat → Bool) {f : List Cell → List Cell}
+    (hf : ∀ row ∈ cells, f row = row) : mapRowsWhere cells p f = cells := by
+  apply List.ext_getElem?
+  intro i
+  rw [getElem?_mapRowsWhere]
+  cases hrow : cells[i]? with
+  | none => rfl
+  | some row =>
+    have := hf row (List.mem_of_getElem? hrow)
+    simp only [Option.map_some]
+    split <;> simp_all
+
+theorem length_breakWideRow (row : List Cell) (col : Nat) (blank : Cell) :
+    (breakWideRow row col blank).length = row.length := by
+  unfold breakWideRow
+  split
+  · split <;> simp
+  · split <;> simp
+  · rfl
+
+/-- A row with no wide characters has nothing to break. -/
+theorem breakWideRow_of_narrow {row : List Cell} (hn : ∀ x ∈ row, x.width = .narrow) (col : Nat) (blank : Cell) :
+    breakWideRow row col blank = row := by
+  unfold breakWideRow
+  have hw : widthAt row col = none ∨ widthAt row col = some .narrow := by
+    unfold widthAt
+    cases hx : row[col]? with
+    | none => simp
+    | some x => simp [hn x (List.mem_of_getElem? hx)]
+  rcases hw with hw | hw <;> rw [hw]
+
+theorem length_updateAt (row : List Cell) (i : Nat) (f : Cell → Cell) : (updateAt row i f).length = row.length := by
+  unfold updateAt
+  split <;> simp
+
+theorem length_dropCutWide (row : List Cell) (cols : Nat) : (dropCutWide row cols).length = row.length := by
+  unfold dropCutWide
+  split <;> simp
+
 theorem length_deleteRow (row : List Cell) (at_ count : Nat) (blank : Cell) (h : at_ + count ≤ row.length) :
     (Grid.deleteRow row at_ count blank).length = row.length := by
   simp [Grid.deleteRow, blankRow]
@@ -148,6 +189,33 @@ structure Grid.WF (g : Grid) : Prop where
 
 namespace Grid
 
+/-- No cell of the grid is either half of a wide character. -/
+def Narrow (g : Grid) : Prop := ∀ row ∈ g.cells, ∀ x ∈ row, x.width = .narrow
+
+theorem breakWide_of_narrow {g : Grid} (hn : g.Narrow) (row col : Nat) : g.breakWide row col = g := by
+  unfold breakWide
+  rw [mapRowsWhere_of_id _ (fun r hr => breakWideRow_of_narrow (hn r hr) col _)]
+
+theorem clearRow_of_narrow {g : Grid} (hn : g.Narrow) (row b e : Nat) :
+    g.clearRow row b e = g.clearRowPlain row b e := by
+  dsimp only [clearRow]
+  split
+  · rw [breakWide_of_narrow hn, breakWide_of_narrow hn]
+  · rfl
+
+theorem deleteChars_of_narrow {g : Grid} (hn : g.Narrow) (n : Nat) : g.deleteChars n = g.deleteCharsPlain n := by
+  dsimp only [deleteChars]
+  split
+  · rfl
+  · rw [breakWide_of_narrow hn, breakWide_of_narrow hn]
+
+theorem insertChars_of_narrow {g : Grid} (hn : g.Narrow) (n : Nat) : g.insertChars n = g.insertCharsPlain n := by
+  dsimp only [insertChars]
+  split
+  · rfl
+  · simp only [breakWide_of_narrow hn]
+    split <;> rfl
+
 theorem init_wf (rows cols : Int) : (init rows cols).WF where
   rows_pos := atLeastOne_pos rows
   cols_pos := atLeastOne_pos cols
@@ -162,15 +230,26 @@ theorem init_wf (rows cols : Int) : (init rows cols).WF where
   margin_le := Nat.zero_le _
   bottom_lt := by have := atLeastOne_pos rows; simp [init]; omega
 
-theorem clearRow_wf {g : Grid} (h : g.WF) (row b e : Nat) : (g.clearRow row b e).WF where
+theorem breakWide_wf {g : Grid} (h : g.WF) (row col : Nat) : (g.breakWide row col).WF :=
+  { h with
+    length := by simp [breakWide, length_mapRowsWhere, h.length]
+    row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by rw [length_breakWideRow, hr]) }
+
+theorem clearRowPlain_wf {g : Grid} (h : g.WF) (row b e : Nat) : (g.clearRowPlain row b e).WF where
   rows_pos := h.rows_pos
   cols_pos := h.cols_pos
-  length := by simp [clearRow, length_mapRowsWhere, h.length]
+  length := by simp [clearRowPlain, length_mapRowsWhere, h.length]
   row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by rw [length_clearRange, hr])
   row_lt := h.row_lt
   col_lt := h.col_lt
   margin_le := h.margin_le
   bottom_lt := h.bottom_lt
+
+theorem clearRow_wf {g : Grid} (h : g.WF) (row b e : Nat) : (g.clearRow row b e).WF := by
+  dsimp only [clearRow]
+  split
+  · exact clearRowPlain_wf (breakWide_wf (breakWide_wf h _ _) _ _) _ _ _
+  · exact clearRowPlain_wf h _ _ _
 
 theorem clearRowsWhere_wf {g : Grid} (h : g.WF) (p : Nat → Bool) : (g.clearRowsWhere p).WF where
   rows_pos := h.rows_pos
@@ -237,21 +316,77 @@ theorem takeWrap_wf {g : Grid} (h : g.WF) : g.takeWrap.WF := by
   · exact lineFeed_wf { h with col_lt := h.cols_pos }
   · exact h
 
-theorem writeAtCursor_wf {g : Grid} (h : g.WF) (c : Char) : (g.writeAtCursor c).WF :=
+theorem writeCell_wf {g : Grid} (h : g.WF) (col : Nat) (x : Cell) : (g.writeCell col x).WF :=
   { h with
-    length := by simp [writeAtCursor, length_mapRowsWhere, h.length]
+    length := by simp [writeCell, length_mapRowsWhere, h.length]
     row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by simp [hr]) }
 
-theorem advance_wf {g : Grid} (h : g.WF) : g.advance.WF := by
-  unfold advance
+theorem lineFeed_cursorCol (g : Grid) : g.lineFeed.cursorCol = g.cursorCol ∧ g.lineFeed.cols = g.cols := by
+  dsimp only [lineFeed]
   split
-  · exact { h with }
+  · exact ⟨rfl, rfl⟩
+  · split <;> exact ⟨rfl, rfl⟩
+
+theorem wrapFor_wf {g : Grid} (h : g.WF) (span : Nat) : (g.wrapFor span).WF := by
+  unfold wrapFor
+  split
+  · exact lineFeed_wf { h with col_lt := h.cols_pos }
+  · exact h
+
+/-- After `wrapFor`, a character that fits on a row at all fits from the cursor. -/
+theorem wrapFor_fits {g : Grid} {span : Nat} (hs : span ≤ g.cols) :
+    (g.wrapFor span).cursorCol + span ≤ (g.wrapFor span).cols := by
+  unfold wrapFor
+  split
+  · obtain ⟨hc, hl⟩ := lineFeed_cursorCol { g with cursorCol := 0 }
+    rw [hc, hl]
+    simpa using hs
+  · omega
+
+theorem writeChar_wf {g : Grid} (h : g.WF) (c : Char) (wide : Bool) : (g.writeChar c wide).WF := by
+  unfold writeChar
+  split
+  · exact writeCell_wf (writeCell_wf (breakWide_wf (breakWide_wf h _ _) _ _) _ _) _ _
+  · exact writeCell_wf (breakWide_wf h _ _) _ _
+
+theorem writeChar_cursor (g : Grid) (c : Char) (wide : Bool) :
+    (g.writeChar c wide).cursorCol = g.cursorCol ∧ (g.writeChar c wide).cols = g.cols := by
+  unfold writeChar
+  split <;> exact ⟨rfl, rfl⟩
+
+theorem advanceBy_wf {g : Grid} (h : g.WF) {span : Nat} (hfit : g.cursorCol + span ≤ g.cols) :
+    (g.advanceBy span).WF := by
+  unfold advanceBy
+  split
+  · have := h.cols_pos
+    exact { h with col_lt := by simp; omega }
   · rename_i hne
-    have := h.col_lt
     exact { h with col_lt := by simp at hne ⊢; omega }
 
-theorem putChar_wf {g : Grid} (h : g.WF) (c : Char) : (g.putChar c).WF :=
-  advance_wf (writeAtCursor_wf (takeWrap_wf h) c)
+theorem spanOf_le {g : Grid} (h : g.WF) (w : Nat) : g.spanOf w ≤ g.cols := by
+  have := h.cols_pos
+  unfold spanOf isWide
+  split
+  · rename_i hw
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hw
+    exact hw.2
+  · omega
+
+theorem putChar_wf {g : Grid} (h : g.WF) (c : Char) (w : Nat) : (g.putChar c w).WF := by
+  unfold putChar
+  have h1 := takeWrap_wf h
+  have h2 := wrapFor_wf h1 (g.takeWrap.spanOf w)
+  have hfit := wrapFor_fits (spanOf_le h1 w)
+  obtain ⟨hc, hl⟩ := writeChar_cursor (g.takeWrap.wrapFor (g.takeWrap.spanOf w)) c (g.takeWrap.isWide w)
+  exact advanceBy_wf (writeChar_wf h2 _ _) (by rw [hc, hl]; exact hfit)
+
+theorem combineChar_wf {g : Grid} (h : g.WF) (m : Char) : (g.combineChar m).WF := by
+  unfold combineChar
+  split
+  · exact { h with
+      length := by simp [length_mapRowsWhere, h.length]
+      row_length := rows_mapRowsWhere _ _ h.row_length (fun _ hr => by rw [length_updateAt, hr]) }
+  · exact h
 
 theorem carriageReturn_wf {g : Grid} (h : g.WF) : g.carriageReturn.WF :=
   { h with col_lt := h.cols_pos }
@@ -280,20 +415,34 @@ theorem deleteCount_le {g : Grid} (h : g.WF) (n : Nat) : g.cursorCol + g.deleteC
   simp [deleteCount]
   omega
 
-theorem deleteChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteChars n).WF :=
+theorem deleteCharsPlain_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteCharsPlain n).WF :=
   { h with
-    length := by simp [deleteChars, length_mapRowsWhere, h.length]
+    length := by simp [deleteCharsPlain, length_mapRowsWhere, h.length]
     row_length := rows_mapRowsWhere _ _ h.row_length (fun row hr => by
       rw [length_deleteRow _ _ _ _ (by rw [hr]; exact deleteCount_le h n), hr]) }
+
+theorem deleteChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteChars n).WF := by
+  dsimp only [deleteChars]
+  split
+  · exact deleteCharsPlain_wf h n
+  · exact deleteCharsPlain_wf (breakWide_wf (breakWide_wf h _ _) _ _) n
 
 theorem insertRow_length (row : List Cell) (at_ count cols : Nat) (blank : Cell) :
     (insertRow row at_ count cols blank).length = cols :=
   length_resizeList _ _ _
 
-theorem insertChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.insertChars n).WF :=
+theorem insertCharsPlain_wf {g : Grid} (h : g.WF) (n : Nat) : (g.insertCharsPlain n).WF :=
   { h with
-    length := by simp [insertChars, length_mapRowsWhere, h.length]
+    length := by simp [insertCharsPlain, length_mapRowsWhere, h.length]
     row_length := rows_mapRowsWhere _ _ h.row_length (fun _ _ => insertRow_length _ _ _ _ _) }
+
+theorem insertChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.insertChars n).WF := by
+  dsimp only [insertChars]
+  split
+  · exact insertCharsPlain_wf h n
+  · split
+    · exact insertCharsPlain_wf (breakWide_wf (breakWide_wf h _ _) _ _) n
+    · exact insertCharsPlain_wf (breakWide_wf h _ _) n
 
 theorem eraseChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.eraseChars n).WF :=
   clearRow_wf h _ _ _
@@ -333,6 +482,7 @@ theorem resize_wf (g : Grid) (rows cols : Int) : (g.resize rows cols).WF where
     intro row hrow
     simp only [resize, List.mem_map] at hrow
     obtain ⟨r, _, rfl⟩ := hrow
+    rw [length_dropCutWide]
     exact length_resizeList _ _ _
   row_lt := by have := atLeastOne_pos rows; simp [resize]; omega
   col_lt := by have := atLeastOne_pos cols; simp [resize]; omega
@@ -343,7 +493,8 @@ theorem setPen_wf {g : Grid} (h : g.WF) (s : Style) : (g.setPen s).WF := { h wit
 
 theorem step_wf {g : Grid} (h : g.WF) (op : Op) : (g.step op).WF := by
   cases op with
-  | put c => exact putChar_wf h c
+  | put c w => exact putChar_wf h c w
+  | comb m => exact combineChar_wf h m
   | lf => exact lineFeed_wf h
   | ri => exact reverseIndex_wf h
   | cr => exact carriageReturn_wf h
@@ -385,10 +536,11 @@ theorem cell_of_ge {g : Grid} (h : g.WF) (r : Nat) {c : Nat} (hc : g.cols ≤ c)
     simp
     omega
 
-theorem clearRow_cell (g : Grid) (row b e r c : Nat) :
+theorem clearRow_cell {g : Grid} (hn : g.Narrow) (row b e r c : Nat) :
     (g.clearRow row b e).cell r c =
       if r = row ∧ b ≤ c ∧ c < min e g.cols then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
-  unfold cell clearRow
+  rw [clearRow_of_narrow hn]
+  unfold cell clearRowPlain
   simp only [getElem?_mapRowsWhere]
   cases g.cells[r]? with
   | none => simp
@@ -415,26 +567,26 @@ theorem map_blank_of_wf {g : Grid} (h : g.WF) (r c : Nat) (P : Prop) [Decidable 
     simp
 
 /-- `EL 0`: blanks the cursor's row from the cursor to the end, and nothing else. -/
-theorem eraseInLine_toEnd {g : Grid} (h : g.WF) (r c : Nat) :
+theorem eraseInLine_toEnd {g : Grid} (h : g.WF) (hn : g.Narrow) (r c : Nat) :
     (g.eraseInLine .toEnd).cell r c =
       if r = g.cursorRow ∧ g.cursorCol ≤ c then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
-  simp only [eraseInLine, clearRow_cell, Nat.min_self]
+  simp only [eraseInLine, clearRow_cell hn, Nat.min_self]
   rw [← map_blank_of_wf h r c (r = g.cursorRow ∧ g.cursorCol ≤ c)]
   simp [and_assoc]
 
 /-- `EL 1`: blanks the cursor's row from the start up to and including the cursor, and nothing else. -/
-theorem eraseInLine_toStart {g : Grid} (h : g.WF) (r c : Nat) :
+theorem eraseInLine_toStart {g : Grid} (h : g.WF) (hn : g.Narrow) (r c : Nat) :
     (g.eraseInLine .toStart).cell r c =
       if r = g.cursorRow ∧ c ≤ g.cursorCol then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
-  simp only [eraseInLine, clearRow_cell]
+  simp only [eraseInLine, clearRow_cell hn]
   rw [Nat.min_eq_left h.col_lt]
   by_cases hr : r = g.cursorRow <;> simp [hr, Nat.lt_succ_iff]
 
 /-- `EL 2`: blanks the cursor's whole row, and nothing else. -/
-theorem eraseInLine_all {g : Grid} (h : g.WF) (r c : Nat) :
+theorem eraseInLine_all {g : Grid} (h : g.WF) (hn : g.Narrow) (r c : Nat) :
     (g.eraseInLine .all).cell r c =
       if r = g.cursorRow then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
-  simp only [eraseInLine, clearRow_cell, Nat.min_self]
+  simp only [eraseInLine, clearRow_cell hn, Nat.min_self]
   rw [← map_blank_of_wf h r c (r = g.cursorRow)]
   simp
 
@@ -449,30 +601,36 @@ theorem eraseInDisplay_all {g : Grid} (h : g.WF) (r c : Nat) :
   simp
 
 /-- `DCH n`: rows other than the cursor's are unchanged. -/
-theorem deleteChars_other_row (g : Grid) (n : Nat) {r : Nat} (hr : r ≠ g.cursorRow) :
+theorem deleteChars_other_row {g : Grid} (hn : g.Narrow) (n : Nat) {r : Nat} (hr : r ≠ g.cursorRow) :
     (g.deleteChars n).cells[r]? = g.cells[r]? := by
-  simp [deleteChars, getElem?_mapRowsWhere, hr]
+  rw [deleteChars_of_narrow hn]
+  simp [deleteCharsPlain, getElem?_mapRowsWhere, hr]
 
 /-- `DCH n`: the cursor's row loses `deleteCount n` cells at the cursor and gains as many blanks at the end. -/
-theorem deleteChars_cursor_row (g : Grid) (n : Nat) :
+theorem deleteChars_cursor_row {g : Grid} (hn : g.Narrow) (n : Nat) :
     (g.deleteChars n).cells[g.cursorRow]? =
       g.cells[g.cursorRow]?.map (fun row =>
         row.take g.cursorCol ++ row.drop (g.cursorCol + g.deleteCount n) ++ blankRow (g.deleteCount n) g.blankCell) := by
-  simp [deleteChars, getElem?_mapRowsWhere, deleteRow]
+  rw [deleteChars_of_narrow hn]
+  simp [deleteCharsPlain, getElem?_mapRowsWhere, deleteRow]
 
 /-- `DCH n` removes `std::min(n, num_cols - cursor_col)` cells. -/
 theorem deleteCount_eq (g : Grid) (n : Nat) : g.deleteCount n = min n (g.cols - g.cursorCol) := rfl
 
 /-- `DCH n`: the cursor's row keeps its length. -/
 theorem deleteChars_row_length {g : Grid} (h : g.WF) (n : Nat) :
-    ∀ row ∈ (g.deleteChars n).cells, row.length = g.cols :=
-  (deleteChars_wf h n).row_length
+    ∀ row ∈ (g.deleteChars n).cells, row.length = g.cols := by
+  have hc : (g.deleteChars n).cols = g.cols := by
+    dsimp only [deleteChars]
+    split <;> rfl
+  rw [← hc]
+  exact (deleteChars_wf h n).row_length
 
 /-- `DCH n`: cells left of the cursor are unchanged. -/
-theorem deleteChars_prefix {g : Grid} (h : g.WF) (n : Nat) {c : Nat} (hc : c < g.cursorCol) :
+theorem deleteChars_prefix {g : Grid} (h : g.WF) (hn : g.Narrow) (n : Nat) {c : Nat} (hc : c < g.cursorCol) :
     (g.deleteChars n).cell g.cursorRow c = g.cell g.cursorRow c := by
   unfold cell
-  rw [deleteChars_cursor_row]
+  rw [deleteChars_cursor_row hn]
   cases hrow : g.cells[g.cursorRow]? with
   | none => rfl
   | some row =>
@@ -489,23 +647,41 @@ theorem moveCursor_spec (g : Grid) (row col : Int) :
       (g.moveCursor row col).cells = g.cells :=
   ⟨rfl, rfl, rfl⟩
 
-theorem advance_cells (g : Grid) : g.advance.cells = g.cells := by
-  unfold advance
+theorem advanceBy_cells (g : Grid) (span : Nat) : (g.advanceBy span).cells = g.cells := by
+  unfold advanceBy
   split <;> rfl
 
 theorem takeWrap_of_not_pending {g : Grid} (hw : g.pendingWrap = false) : g.takeWrap = g := by
   simp [takeWrap, hw]
 
-/-- `putChar` without a pending wrap writes the character under the cursor. -/
-theorem putChar_writes {g : Grid} (h : g.WF) (hw : g.pendingWrap = false) (ch : Char) :
-    (g.putChar ch).cell g.cursorRow g.cursorCol = some { keycode := ch, style := g.pen } := by
+theorem writeCell_cell {g : Grid} (h : g.WF) {col : Nat} (hc : col < g.cols) (x : Cell) :
+    (g.writeCell col x).cell g.cursorRow col = some x := by
   have hrow_lt : g.cursorRow < g.cells.length := by rw [h.length]; exact h.row_lt
   have hl := h.row_length _ (List.getElem_mem hrow_lt)
   unfold cell
-  rw [putChar, advance_cells, takeWrap_of_not_pending hw]
-  simp only [writeAtCursor, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
+  simp only [writeCell, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
     beq_self_eq_true, ite_true, Option.bind_some]
-  exact List.getElem?_set_self (by rw [hl]; exact h.col_lt)
+  exact List.getElem?_set_self (by rw [hl]; exact hc)
+
+/-- `putChar` of a narrow character without a pending wrap writes it under the cursor. -/
+theorem putChar_writes {g : Grid} (h : g.WF) (hw : g.pendingWrap = false) (ch : Char) :
+    (g.putChar ch 1).cell g.cursorRow g.cursorCol = some { keycode := ch, style := g.pen } := by
+  have hb := breakWide_wf h g.cursorRow g.cursorCol
+  have hnw : g.isWide 1 = false := by simp [isWide, wideColumns]
+  have hs : g.spanOf 1 = 1 := by simp [spanOf, hnw]
+  have hf : g.wrapFor 1 = g := by
+    have := h.col_lt
+    simp only [wrapFor]
+    split <;> first | rfl | omega
+  unfold putChar
+  rw [takeWrap_of_not_pending hw]
+  simp only [hs, hnw, hf]
+  unfold cell
+  rw [advanceBy_cells]
+  have := writeCell_cell hb (col := g.cursorCol) h.col_lt { keycode := ch, style := g.pen }
+  unfold cell at this
+  simp only [writeChar, Bool.false_eq_true, ↓reduceIte]
+  exact this
 
 /-- Background color erase: an erased cell is empty, keeps the pen's background, and nothing else. -/
 theorem blankCell_spec (g : Grid) :
@@ -675,13 +851,13 @@ theorem scrollRegion_outside {g : Grid} (h : g.WF) (n : Nat) {r : Nat}
 /-! ## Inserting and erasing characters -/
 
 /-- `ECH n`: blanks the `deleteCount n` cells from the cursor, and nothing else. -/
-theorem eraseChars_cell {g : Grid} (h : g.WF) (n r c : Nat) :
+theorem eraseChars_cell {g : Grid} (h : g.WF) (hn : g.Narrow) (n r c : Nat) :
     (g.eraseChars n).cell r c =
       if r = g.cursorRow ∧ g.cursorCol ≤ c ∧ c < g.cursorCol + g.deleteCount n then
         (g.cell r c).map (fun _ => g.blankCell)
       else g.cell r c := by
   unfold eraseChars
-  rw [clearRow_cell, Nat.min_eq_left (deleteCount_le h n)]
+  rw [clearRow_cell hn, Nat.min_eq_left (deleteCount_le h n)]
 
 theorem resizeList_of_le {α : Type} {l : List α} {n : Nat} (d : α) (h : n ≤ l.length) :
     resizeList l n d = l.take n := by
@@ -689,7 +865,7 @@ theorem resizeList_of_le {α : Type} {l : List α} {n : Nat} (d : α) (h : n ≤
 
 /-- `ICH n` on the cursor's row: cells left of the cursor stay, `k = deleteCount n` blanks follow,
 then the old cells from the cursor on, cut off at the right edge. -/
-theorem insertChars_cursor_row {g : Grid} (h : g.WF) (n c : Nat) :
+theorem insertChars_cursor_row {g : Grid} (h : g.WF) (hn : g.Narrow) (n c : Nat) :
     (g.insertChars n).cell g.cursorRow c =
       if c < g.cursorCol then g.cell g.cursorRow c
       else if c < g.cursorCol + g.deleteCount n then some g.blankCell
@@ -698,8 +874,9 @@ theorem insertChars_cursor_row {g : Grid} (h : g.WF) (n c : Nat) :
   have hrow_lt : g.cursorRow < g.cells.length := by rw [h.length]; exact h.row_lt
   have hl := h.row_length _ (List.getElem_mem hrow_lt)
   have hk := deleteCount_le h n
+  rw [insertChars_of_narrow hn]
   unfold cell
-  simp only [insertChars, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
+  simp only [insertCharsPlain, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
     beq_self_eq_true, ↓reduceIte, Option.bind_some, insertRow]
   rw [resizeList_of_le _ (by rw [length_insertAt]; simp [blankRow]; omega), List.getElem?_take,
     getElem?_insertAt _ _ (by omega)]

@@ -13,7 +13,7 @@
 - [ ] Resizing text size
 - [x] Scroll back through history with the mouse wheel / trackpad
 - [x] Cursor
-- [ ] Handle Unicode Characters; cells hold single bytes, so UTF-8 is drawn byte by byte
+- [x] Handle Unicode Characters: UTF-8 decoding, two-column wide characters, combining marks, UTF-8 input
 - [x] Colors (16, 256 and RGB) and highlights (bold, dim, italic, underline, inverse, hidden, strikethrough)
 - [x] Run vim properly; scroll regions, insert/delete lines and characters, cursor position and terminal replies, mouse (SGR and legacy) and focus reporting
 

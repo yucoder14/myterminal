@@ -13,7 +13,8 @@ Bytes from the pty go through two stages:
 stateDiagram-v2
     [*] --> Normal
     Normal --> Normal: control byte → BELL/BACKSPACE/TAB/NEWLINE/CARRIAGE token
-    Normal --> Normal: other byte → PRINTABLE token
+    Normal --> Normal: other ASCII byte → PRINTABLE token
+    Normal --> Normal: byte ≥ 0x80 → Utf8Codec::decode, PRINTABLE token when a code point is complete
     Normal --> Esc: 0x1B
     Esc --> Csi: '[' (no intermediate byte yet)
     Esc --> String: 'P', ']', 'X', '^' or '_' (no intermediate byte yet)
@@ -30,7 +31,8 @@ stateDiagram-v2
 - An escape sequence without `[` may have intermediate bytes (0x20–0x2F, `INTERMEDIATE_FIRST` to `INTERMEDIATE_LAST` in `include/values/Tokens.h`) before its final byte, as in `ESC ( B` (select the ASCII character set, part of `sgr0`). They are collected in `pending_escape`, so the whole sequence becomes one `ESCAPE` token (`ansicode` = `"(B"`) and no byte of it is drawn. An `ESC` clears `pending_escape`.
 - A CSI sequence ends at its final byte, any byte from 0x40 to 0x7E (`CSI_FINAL_FIRST` to `CSI_FINAL_LAST`), so letters, `@`, `` ` ``, `{`, `|` and `~` all end it.
 - **Control strings are dropped.** `ESC P` (DCS), `ESC ]` (OSC, such as a window title), `ESC X` (SOS), `ESC ^` (PM) and `ESC _` (APC) open a string. The five introducers are `enum class StringIntroducer : char` (`include/values/Tokens.h`), tested by the private `PtyParser::startsString`. Inside a string (`in_string`) every byte is dropped until BEL or `ESC`; an `ESC` ends the string and starts an escape sequence, so the terminator `ESC \` becomes an `ESCAPE` token with `ansicode` `"\"` (one backslash), which `onEscape` ignores. No token is made from the string, so its payload is never drawn: vim's `ESC P zz ESC \` used to print `zz`.
-- `parse(char b)` returns the completed token by value, or `std::nullopt` while a sequence is still in progress. `parse(const std::vector<char> &bytes)` runs every byte through it and returns the completed tokens as a `std::vector<PtyData>`.
+- `parse(const std::vector<char> &bytes)` is the only public method. It runs every byte through the private `parseByte(char, tokens)`, which appends any completed token, and returns them as a `std::vector<PtyData>`.
+- **UTF-8.** Outside an escape sequence, a byte above 0x7F goes to the private `Utf8Codec utf8` member, and a completed code point becomes a `PRINTABLE` token whose `keycode` (`char32_t`) is the code point. Invalid input gives U+FFFD, and an ASCII byte that cuts a sequence short first emits U+FFFD. The decoder keeps its state across reads, like the escape state. See [feats/unicode.md](feats/unicode.md).
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - A token is returned only when no flag is set after the byte, so only complete tokens reach the queue. A control byte arriving inside a sequence is dropped and does not end it.
 - The control bytes (`enum class ControlChar : char`, for example `ControlChar::ESCAPE` = 27) and `enum class PtyDataType` are in `include/values/Tokens.h`. Their values are always written qualified, for example `PtyDataType::ANSI`. `PtyParser::parse` switches on `static_cast<ControlChar>(b)`; any byte that is not a listed control byte falls to `default`.

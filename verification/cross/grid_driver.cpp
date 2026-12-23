@@ -36,6 +36,14 @@ static std::string colorText(const Color &color) {
 	}
 }
 
+static std::string marksText(const std::u32string &marks) {
+	std::string text;
+	for (std::size_t i = 0; i < marks.size(); i++) {
+		text += (i > 0 ? "+" : "") + std::to_string(static_cast<unsigned long>(marks[i]));
+	}
+	return text;
+}
+
 static int attrBits(const Style &style) {
 	int bits = 0;
 	int bit = 1;
@@ -73,9 +81,14 @@ int main() {
 				grid->resize(r, c);
 			}
 		} else if (op == "put") {
-			int byte = 0;
-			words >> byte;
-			grid->putChar(static_cast<char>(byte));
+			long code = 0;
+			int width = 1;
+			words >> code >> width;
+			grid->putChar(static_cast<char32_t>(code), width);
+		} else if (op == "comb") {
+			long code = 0;
+			words >> code;
+			grid->combineChar(static_cast<char32_t>(code));
 		} else if (op == "lf") {
 			grid->lineFeed();
 		} else if (op == "ri") {
@@ -153,9 +166,9 @@ int main() {
 		for (int col = 0; col < cols; col++) {
 			const Cell *cell = grid->cellAt(row, col);
 			Cell shown = cell ? *cell : Cell{};
-			std::cout << (col > 0 ? " " : "") << static_cast<int>(static_cast<unsigned char>(shown.keycode)) << "/"
+			std::cout << (col > 0 ? " " : "") << static_cast<unsigned long>(shown.keycode) << "/"
 				<< colorText(shown.style.foreground) << "/" << colorText(shown.style.background) << "/"
-				<< attrBits(shown.style);
+				<< attrBits(shown.style) << "/" << static_cast<int>(shown.width) << "/" << marksText(shown.combining);
 		}
 		std::cout << "\n";
 	}

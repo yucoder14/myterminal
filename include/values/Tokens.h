@@ -25,7 +25,7 @@ enum class PtyDataType {
 
 struct PtyData {
 	PtyDataType type;
-	char keycode;
+	char32_t keycode = 0;
 	std::string ansicode;
 };
 

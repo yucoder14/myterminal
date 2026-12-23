@@ -7,6 +7,7 @@
 
 #include "core/Shell.h"
 #include "layers/Terminal.h"
+#include "values/Cell.h"
 #include "values/Color.h"
 #include "values/Mouse.h"
 #include "values/Setting.h"
@@ -35,6 +36,7 @@ private:
 	void onShellExit();
 	void fitGridToWindow();
 	MousePointer pointerAt(const wxMouseEvent &event) const;
+	wxString glyph(const Cell &cell) const;
 	wxColour colour(const Color &color, const Rgb &fallback) const;
 	const wxFont &fontFor(bool bold, bool italic) const;
 

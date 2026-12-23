@@ -15,7 +15,7 @@ The program has seven layers. Each layer depends only on the layers below it.
 | **Facade** | `Terminal` | `layers/` | parsing, view, model | The wx-free entry point to the terminal core: feed it shell output, ask it what to draw, and turn user input into the bytes to send (arrow keys, wheel, mouse and focus reports) |
 | **View** | `Viewport` | `layers/` | model, standard library | Keep the scroll position and give the cells and cursor to draw, reading the `RenderGrid` through a `const` reference |
 | **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
-| **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
+| **Parsing** | `PtyParser`, `ParsedAnsi`, `Utf8Codec` | `parsers/` | standard library, POSIX locale (`wcwidth_l`) | Turn raw bytes into typed tokens (decoding UTF-8), and CSI strings into commands |
 | **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Apply escape codes to the two screens; hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 Each directory has its headers under `include/` and its sources under `src/`. `values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
@@ -71,6 +71,7 @@ flowchart LR
 | [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to `Viewport` |
 | [docs/feats/colors.md](docs/feats/colors.md) | Colors and highlights: SGR, the pen, background color erase and drawing |
 | [docs/feats/vim.md](docs/feats/vim.md) | Running vim: scroll regions and line editing, replies to requests, mouse and focus reporting, control strings |
+| [docs/feats/unicode.md](docs/feats/unicode.md) | Unicode: UTF-8 decoding, wide characters, combining marks and UTF-8 input |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |

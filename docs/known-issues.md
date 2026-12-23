@@ -14,7 +14,9 @@ Things that are part of the current wiring and that anyone changing the code sho
 - **The history is never trimmed.** `LineBuffer` keeps every line for the life of the window. Scrolling back works with the mouse wheel or trackpad only; there is no scrollbar or key binding.
 - **The alternate screen is resized by truncating.** Rows and columns that no longer fit are dropped. Full-screen programs redraw on `SIGWINCH`, so this is usually invisible.
 - **A cursor row can briefly disappear.** If an erase shortens a line so that the cursor sits on a now-empty wrapped row, moving the cursor away removes that row, and the rows below shift up by one.
-- **Characters are single bytes** (`char keycode`), so UTF-8 multi-byte characters are drawn one byte at a time.
+- **Character widths come from macOS `wcwidth_l`.** Emoji sequences joined with U+200D (ZWJ), flags, skin-tone modifiers and some newer emoji are measured one code point at a time, so they take more columns than the single glyph drawn, or the program and the terminal disagree on the width.
+- **A wide character on a 1-column window is stored narrow**, so it is drawn over its neighbour's space.
+- **Only 8 combining marks are kept per cell** (`MAX_COMBINING_MARKS`); further marks are dropped. A mark written right after an erase attaches to the blank cell and is not drawn.
 
 ## Escape sequences
 

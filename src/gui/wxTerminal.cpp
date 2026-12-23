@@ -12,6 +12,7 @@
 #include "values/Color.h"
 #include "values/Keys.h"
 #include "values/Mouse.h"
+#include "values/Unicode.h"
 
 wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,
@@ -91,7 +92,7 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 		for (int row = 0; row < terminal.rows(); row++) {
 			for (int col = 0; col < terminal.cols(); col++) {
 				const Cell *cell = terminal.cellAt(row, col);
-				if (cell == nullptr) {
+				if (cell == nullptr || cell->width == CellWidth::SPACER) {
 					continue;
 				}
 
@@ -112,25 +113,26 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 
 				int x = col * font_width;
 				int y = row * font_height;
+				int cell_width = cell->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
 				if (fill) {
 					dc.SetPen(*wxTRANSPARENT_PEN);
 					dc.SetBrush(wxBrush(background));
-					dc.DrawRectangle(x, y, font_width, font_height);
+					dc.DrawRectangle(x, y, cell_width, font_height);
 				}
 				if (cell->keycode != 0 && !style.hidden) {
 					dc.SetFont(fontFor(style.bold, style.italic));
 					dc.SetTextForeground(foreground);
-					dc.DrawText(wxUniChar(static_cast<int>(cell->keycode)), x, y);
+					dc.DrawText(glyph(*cell), x, y);
 				}
 				if (style.underline || style.strikethrough) {
 					dc.SetPen(wxPen(foreground));
 					if (style.underline) {
 						int line_y = y + font_height * 9 / 10;
-						dc.DrawLine(x, line_y, x + font_width, line_y);
+						dc.DrawLine(x, line_y, x + cell_width, line_y);
 					}
 					if (style.strikethrough) {
 						int line_y = y + font_height / 2;
-						dc.DrawLine(x, line_y, x + font_width, line_y);
+						dc.DrawLine(x, line_y, x + cell_width, line_y);
 					}
 				}
 			}
@@ -138,9 +140,11 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 
 		int cursor_row, cursor_col;
 		if (terminal.cursor(cursor_row, cursor_col)) {
+			const Cell *under = terminal.cellAt(cursor_row, cursor_col);
+			int cursor_width = under != nullptr && under->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
 			dc.SetPen(*wxTRANSPARENT_PEN);
 			dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
-			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
+			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, cursor_width, font_height);
 		}
 
 		delete gc;
@@ -153,9 +157,9 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 	wxChar unicode = event.GetUnicodeKey();
 	if (unicode != WXK_NONE) {
 		if (event.GetModifiers() == wxMOD_RAW_CONTROL && unicode >= '@' && unicode <= '~') {
-			out = terminal.typeChar(static_cast<char>(unicode & CONTROL_MASK));
+			out = terminal.typeText(static_cast<char32_t>(unicode & CONTROL_MASK));
 		} else {
-			out = terminal.typeChar(static_cast<char>(unicode));
+			out = terminal.typeText(static_cast<char32_t>(unicode));
 		}
 	} else {
 		switch (event.GetKeyCode()) {
@@ -309,6 +313,14 @@ void wxTerminal::fitGridToWindow() {
 		shell.setWindowSize(terminal.rows(), terminal.cols());
 		Refresh();
 	}
+}
+
+wxString wxTerminal::glyph(const Cell &cell) const {
+	wxString text(wxUniChar(static_cast<wxUint32>(cell.keycode)));
+	for (char32_t mark : cell.combining) {
+		text += wxUniChar(static_cast<wxUint32>(mark));
+	}
+	return text;
 }
 
 wxColour wxTerminal::colour(const Color &color, const Rgb &fallback) const {

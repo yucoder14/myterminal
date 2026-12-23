@@ -11,10 +11,10 @@ README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
   metrics.csv         code and binary size at every commit, written by tools/metrics.sh
-  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md)
+  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md)
 include/              all headers, grouped by role; classes one per file, values grouped by topic
   values/             enums, constants and plain structs; header only, depends on no other directory
-    Cell.h            Style (a cell's colours and attributes), Cell (keycode and Style), enum class SgrCode
+    Cell.h            Style (a cell's colours and attributes), Cell (keycode, Style, width, combining marks), enum classes CellWidth and SgrCode
     Color.h           Color, ColorKind, Rgb, ColorFormat, ANSI_PALETTE, SGR colour ranges, 256-colour cube and greys
     Commands.h        enum classes EraseMode, EscapeCommand, PrivateMode: what Screen and RenderGrid act on, valued as on the wire
     Keys.h            enum class Arrow, bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
@@ -22,9 +22,11 @@ include/              all headers, grouped by role; classes one per file, values
     Reports.h         enum class DeviceReport, replies to requests, focus reports
     Setting.h         Setting (colours, fonts), TERM_TYPE
     Tokens.h          PtyData, PtyDataType, ControlChar, StringIntroducer, the parser's byte ranges
+    Unicode.h         UTF-8 masks and ranges, REPLACEMENT_CHARACTER, WIDE_COLUMNS, MAX_COMBINING_MARKS, UTF8_LOCALE
   parsers/            turning pty bytes into tokens and commands
     PtyParser.h       PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
     ParsedAnsi.h      ParsedAnsi: one CSI sequence, parsed in its constructor
+    Utf8Codec.h       Utf8Codec: incremental UTF-8 decoder, encoder for typed input, character width
   layers/             the wx-free screen model
     Screen.h          Screen: screen interface (virtual primitives, shared token and CSI handlers)
     LineBuffer.h      LineBuffer: main screen, logical lines, reflow, scrollback
