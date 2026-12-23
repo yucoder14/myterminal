@@ -5,15 +5,16 @@
 - [x] have a basic framework before I go crazy
 - [x] Correctly send typed keys, and signals (right now it crashes when I do Ctrl-C)
 - [x] Scrolling 
-- [ ] Resizing Window
+- [x] Resizing Window; the main screen reflows its lines to the new width
 - [ ] Render Man page correctly
-- [ ] handle arrow keys correctly
-- [ ] figure out how to parse
+- [x] handle arrow keys correctly
+- [x] figure out how to parse; a state-machine tokenizer plus a table of CSI handlers
 - [x] Set up CMake just for kicks
 - [ ] Resizing text size
-- [ ] Cursor
-- [ ] Handle Unicode Characters
-- [ ] Run vim properly
+- [ ] Scroll back through history (it is kept but can't be viewed yet)
+- [x] Cursor
+- [ ] Handle Unicode Characters; cells hold single bytes, so UTF-8 is drawn byte by byte
+- [ ] Run vim properly; the alternate screen works, but colors, scroll regions and insert/delete lines are still missing
 
 # Useful Readings
 https://tldp.org/HOWTO/Text-Terminal-HOWTO-7.html#ss7.2
