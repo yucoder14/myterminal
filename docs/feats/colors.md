@@ -18,7 +18,7 @@ sequenceDiagram
     participant T as wxTerminal
     SH->>P: ESC [ 1 ; 3 1 m
     P->>RG: ANSI token "1;31m"
-    RG->>RG: applyAnsi: mode 'm' -> selectGraphicRendition(pen)
+    RG->>RG: applyAnsi: mode 'm' -> pen.selectGraphicRendition (Pen)
     RG->>S: setPen(pen) on both screens
     SH->>P: text
     P->>RG: PRINTABLE tokens
@@ -32,17 +32,17 @@ sequenceDiagram
 ## Step by step
 
 1. **Tokenizing.** `PtyParser` turns `ESC [ … m` into one `ANSI` token, like every CSI sequence (see [ansi-handling.md](../ansi-handling.md)).
-2. **Updating the pen** (`RenderGrid::selectGraphicRendition`, `src/layers/RenderGrid.cpp`). `RenderGrid::applyAnsi` sends final byte `m` here instead of to `CSI_HANDLERS`, unless the sequence has a parameter prefix (`ParsedAnsi::hasPrefix`): vim sends `CSI > 4 ; 2 m` and `CSI > 4 ; m` (xterm's modifyOtherKeys), which are not SGR and are ignored. Sending final byte `m` here, because the pen is terminal-wide state, like the private modes. It walks `csi.args()`:
+2. **Updating the pen** (`Pen::selectGraphicRendition`, `src/layers/Pen.cpp`). `RenderGrid` has a `Pen` member, `pen`, which owns the current style and the saved ones. `RenderGrid::applyAnsi` sends final byte `m` to it instead of to `CSI_HANDLERS`, unless the sequence has a parameter prefix (`ParsedAnsi::hasPrefix`): vim sends `CSI > 4 ; 2 m` and `CSI > 4 ; m` (xterm's modifyOtherKeys), which are not SGR and are ignored. Sending final byte `m` here, because the pen is terminal-wide state, like the private modes. It walks `csi.args()`:
    - **No arguments** is a reset.
-   - **30–37 / 40–47** set the foreground / background to palette index 0–7. **90–97 / 100–107** set index 8–15. The bounds are named constants in `include/values/Constants.h`.
-   - **38 / 48** read a `ColorFormat` (`include/values/ColorFormat.h`) through `readExtendedColor`: `5;n` gives palette index `n`, `2;r;g;b` gives RGB. The arguments it uses are skipped.
-   - **Every other code** goes through a `switch` on `SgrCode` (`include/values/SgrCode.h`, valued as the SGR number). Unknown codes fall into `default:`.
+   - **30–37 / 40–47** set the foreground / background to palette index 0–7. **90–97 / 100–107** set index 8–15. The bounds are named constants in `include/values/Color.h`.
+   - **38 / 48** read a `ColorFormat` (`include/values/Color.h`) through `readExtendedColor`: `5;n` gives palette index `n`, `2;r;g;b` gives RGB. The arguments it uses are skipped.
+   - **Every other code** goes through a `switch` on `SgrCode` (`include/values/Cell.h`, valued as the SGR number). Unknown codes fall into `default:`.
 
-   It then calls `applyPen()`, which runs `setPen(pen)` on both `main_screen` and `alt_screen`, so the two screens never disagree.
+   `RenderGrid::applyAnsi` then calls `applyPen()`, which runs `setPen(pen.style())` on both `main_screen` and `alt_screen`, so the two screens never disagree.
 
    **Saving and restoring.** The pen is part of the saved cursor, as in xterm:
-   - `ESC 7` stores it in the active screen's slot (`saved_main_pen` or `saved_alt_pen`, picked by `savedPen()`), and `ESC 8` puts it back. `RenderGrid::applyToken` does this in `saveOrRestorePen` before the token reaches `Screen::onEscape`, which saves and restores the position.
-   - `CSI ?1049 h` saves the pen into `saved_main_pen` before switching, and `CSI ?1049 l` restores it after switching back. So when vim exits, the main screen returns to the pen it had before vim started.
+   - `ESC 7` stores it in the active screen's slot (`pen.save(activeSlot())`, where `PenSlot` (`include/layers/Pen.h`) is `MAIN` or `ALT`), and `ESC 8` puts it back (`pen.restore(activeSlot())`, then `applyPen()`). `RenderGrid::applyToken` does this in `saveOrRestorePen` before the token reaches `Screen::onEscape`, which saves and restores the position.
+   - `CSI ?1049 h` saves the pen into the `MAIN` slot before switching, and `CSI ?1049 l` restores it after switching back. So when vim exits, the main screen returns to the pen it had before vim started.
    - `?47` and `?1047` switch screens without saving, so the pen carries over.
 3. **Writing** (`putChar` in `src/layers/Grid.cpp` and `src/layers/LineBuffer.cpp`). A character is stored as `Cell{c, getPen()}`.
 4. **Erasing** (background color erase). `Screen::blankCell()` is a cell with keycode 0 whose style keeps only the pen's background.
@@ -67,7 +67,7 @@ sequenceDiagram
 | `Color` | Drawn as |
 |---|---|
 | `DEFAULT` | `Setting::foreground` (white) or `Setting::background` (black) |
-| `INDEXED` 0–15 | `ANSI_PALETTE` (`include/values/Palette.h`), the xterm colours |
+| `INDEXED` 0–15 | `ANSI_PALETTE` (`include/values/Color.h`), the xterm colours |
 | `INDEXED` 16–231 | the 6×6×6 cube: index − 16 = 36·r + 6·g + b, each level 0, 95, 135, 175, 215 or 255 |
 | `INDEXED` 232–255 | greys, 8 + 10·(index − 232) |
 | `RGB` | as given |
@@ -76,10 +76,10 @@ sequenceDiagram
 
 | Member | Owner | Meaning |
 |---|---|---|
-| `pen` | `RenderGrid` | The style SGR has built up; the source of truth |
+| `pen` | `RenderGrid` | A `Pen` (`include/layers/Pen.h`); its `current` style, read through `style()`, is what SGR has built up and the source of truth |
 | `pen` | `Screen` (private) | A copy set by `setPen`, read through `getPen()` and `blankCell()` |
-| `saved_main_pen`, `saved_alt_pen` | `RenderGrid` | The pen saved by `ESC 7` on each screen (`savedPen()` picks the active one); `CSI ?1049 h` saves into `saved_main_pen` and `CSI ?1049 l` restores from it |
-| `style` | `Cell` | How this cell is drawn: `Color foreground`, `Color background` and seven attribute flags (`include/values/Style.h`) |
+| `saved_main`, `saved_alt` | `Pen` (private) | The style saved by `ESC 7` on each screen, chosen by `PenSlot` (`RenderGrid::activeSlot()` picks the active one); `CSI ?1049 h` saves into `MAIN` and `CSI ?1049 l` restores from it |
+| `style` | `Cell` | How this cell is drawn: `Color foreground`, `Color background` and seven attribute flags (`include/values/Cell.h`) |
 | `default_foreground`, `default_background` | `wxTerminal` | The `Setting` colours used for `DEFAULT`, set in `setColors` |
 | `regular_font`, `bold_font`, `italic_font`, `bold_italic_font` | `wxTerminal` | Built in `setFont`, chosen by `fontFor` |
 

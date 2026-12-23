@@ -1,19 +1,17 @@
 #ifndef MYTERMINAL_RENDERGRID_H
 #define MYTERMINAL_RENDERGRID_H
 
-#include <cstddef>
 #include <deque>
 #include <string>
 
 #include "layers/Grid.h"
 #include "layers/LineBuffer.h"
+#include "layers/Pen.h"
 #include "layers/Screen.h"
 #include "parsers/ParsedAnsi.h"
-#include "values/Color.h"
-#include "values/MouseTracking.h"
-#include "values/PrivateMode.h"
-#include "values/PtyData.h"
-#include "values/Style.h"
+#include "values/Commands.h"
+#include "values/Mouse.h"
+#include "values/Tokens.h"
 
 class RenderGrid {
 public:
@@ -48,10 +46,8 @@ private:
 	void unsetPrivateMode(PrivateMode mode);
 	void enterAltScreen();
 	void saveOrRestorePen(const PtyData &escape);
-	Style &savedPen();
+	PenSlot activeSlot() const;
 	void applyPen();
-	void selectGraphicRendition(const ParsedAnsi &csi);
-	std::size_t readExtendedColor(const std::vector<int> &args, std::size_t at, Color &color) const;
 
 	LineBuffer main_screen;
 	Grid alt_screen;
@@ -65,9 +61,7 @@ private:
 	bool mouse_sgr = false;
 	bool focus_events = false;
 	std::string replies;
-	Style pen;
-	Style saved_main_pen;
-	Style saved_alt_pen;
+	Pen pen;
 };
 
 #endif

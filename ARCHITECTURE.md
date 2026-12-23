@@ -14,7 +14,7 @@ The program has five layers. Each layer depends only on the layers below it.
 | **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, scroll the main screen (or send arrow keys on the alternate screen) on the mouse wheel, handle resize, paint cells |
 | **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
 | **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
-| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
+| **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 Each directory has its headers under `include/` and its sources under `src/`. `values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
 

@@ -2,8 +2,9 @@
 #define MYTERMINAL_SETTING_H
 
 #include <string>
+#include <string_view>
 
-#include "values/Rgb.h"
+#include "values/Color.h"
 
 struct Setting {
 	struct Fonts {
@@ -15,5 +16,7 @@ struct Setting {
 	Rgb foreground{255, 255, 255};
 	Fonts fonts;
 };
+
+constexpr std::string_view TERM_TYPE = "xterm-256color";
 
 #endif

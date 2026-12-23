@@ -8,7 +8,7 @@ myterminal is a C++17 terminal emulator for macOS, built on wxWidgets 3.3 and a 
 
 At the start of every session, read these three files before you change any code:
 
-1. `docs/conventions.md`: naming, one type per file, header rules, references before pointers, no fixed-size buffers, no anonymous namespaces, no comments.
+1. `docs/conventions.md`: naming, file grouping (classes one per file, values by topic), header rules, references before pointers, no fixed-size buffers, no anonymous namespaces, no comments.
 2. `ARCHITECTURE.md`: the layers (GUI, controller and view, shell, parsing, model), how they connect, and the key design decisions. It links to the detailed documents in `docs/`.
 3. `MAP.md`: every class, function, enum and constant, with the file and line where it is declared and defined. Use it to jump straight to the code.
 

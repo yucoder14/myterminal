@@ -11,25 +11,16 @@ README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
   feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md)
-include/              all headers, one type per file, named after the type, grouped by role
+include/              all headers, grouped by role; classes one per file, values grouped by topic
   values/             enums, constants and plain structs; header only, depends on no other directory
-    Cell.h            Cell: one character cell (keycode and Style)
-    Color.h           Color, enum class ColorKind: default, palette index or RGB
-    ColorFormat.h     enum class ColorFormat: the 5 (palette) or 2 (RGB) after SGR 38/48
-    Constants.h       escape sequences sent for the arrow keys (normal and application mode), replies to requests, mouse and focus reports, TERM_TYPE, byte ranges for the parser, SGR colour ranges, 256-colour cube and greys
-    DeviceReport.h    enum class DeviceReport: CSI n requests answered, valued as their number
-    EraseMode.h       enum class EraseMode: what an erase covers, valued as the CSI J/K parameter
-    EscapeCommand.h   enum class EscapeCommand: ESC sequences Screen acts on, valued as the byte after ESC
-    MouseButton.h     enum class MouseButton: button codes of a mouse report, valued as the code
-    MouseTracking.h   enum class MouseTracking: which mouse events are reported (off, press, drag, motion)
-    Palette.h         ANSI_PALETTE: the 16 basic and bright colours
-    PrivateMode.h     enum class PrivateMode: DEC private modes RenderGrid acts on, valued as their CSI ? number
-    PtyData.h         PtyData, enum class PtyDataType, enum class ControlChar
-    Rgb.h             Rgb: one 24-bit colour
-    Setting.h         Setting: appearance settings, settings.background, settings.foreground and settings.fonts
-    SgrCode.h         enum class SgrCode: SGR attribute and colour codes, valued as their number
-    StringIntroducer.h enum class StringIntroducer: bytes after ESC that open a control string (DCS, OSC, …)
-    Style.h           Style: a cell's colours and attributes
+    Cell.h            Style (a cell's colours and attributes), Cell (keycode and Style), enum class SgrCode
+    Color.h           Color, ColorKind, Rgb, ColorFormat, ANSI_PALETTE, SGR colour ranges, 256-colour cube and greys
+    Commands.h        enum classes EraseMode, EscapeCommand, PrivateMode: what Screen and RenderGrid act on, valued as on the wire
+    Keys.h            bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
+    Mouse.h           enum classes MouseButton, MouseTracking, and the MOUSE_* report constants
+    Reports.h         enum class DeviceReport, replies to requests, focus reports
+    Setting.h         Setting (colours, fonts), TERM_TYPE
+    Tokens.h          PtyData, PtyDataType, ControlChar, StringIntroducer, the parser's byte ranges
   parsers/            turning pty bytes into tokens and commands
     PtyParser.h       PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
     ParsedAnsi.h      ParsedAnsi: one CSI sequence, parsed in its constructor
@@ -37,9 +28,9 @@ include/              all headers, one type per file, named after the type, grou
     Screen.h          Screen: screen interface (virtual primitives, shared token and CSI handlers)
     LineBuffer.h      LineBuffer: main screen, logical lines, reflow, scrollback
     Grid.h            Grid: alternate screen, fixed rows × cols
-    RenderGrid.h      RenderGrid: owns both screens, the SGR pen and the modes, dispatches tokens and CSI commands, queues replies
-    TokenHandlers.h   TOKEN_HANDLERS: token type → Screen handler table (header only)
-    CsiHandlers.h     CSI_HANDLERS: CSI final byte → Screen handler table (header only)
+    Pen.h             Pen: the current SGR style, SGR parsing, and the styles saved per screen (enum class PenSlot)
+    RenderGrid.h      RenderGrid: owns both screens, the Pen and the modes, dispatches tokens and CSI commands, queues replies
+    Handlers.h        TOKEN_HANDLERS and CSI_HANDLERS: token type / CSI final byte → Screen handler tables (header only)
   core/               the shell process, POSIX only
     Shell.h           Shell: the shell process on a pty (spawn, read, write, window size, close)
   gui/                everything that uses wxWidgets
@@ -54,7 +45,8 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     Screen.cpp        Screen: token and CSI handlers built on the primitives
     LineBuffer.cpp    LineBuffer
     Grid.cpp          Grid
-    RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching
+    Pen.cpp           Pen: SGR parsing, saving and restoring
+    RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching, replies
   core/
     Shell.cpp         Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
   gui/
@@ -74,9 +66,9 @@ build/                ignored by git: CMake build tree
 ## Organizing rules
 
 - Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its role (`values/`, `parsers/`, `layers/`, `core/`, `gui/`); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
-- **One type per file.** A header declares at most one struct or class, and the file is named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). An enum may sit next to the struct it describes (`PtyDataType` in `PtyData.h`).
+- **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
 - A class has exactly one `.cpp` file.
-- Plain data structs (`Cell`, `PtyData`, `Setting`), the value enums (`EraseMode`, `PrivateMode`, `MouseTracking`, …), and constant-only headers (`Constants.h`, `TokenHandlers.h`, `CsiHandlers.h`) have no `.cpp`. Each constant table gets its own header, named after it.
+- The topic headers in `values/` and `layers/Handlers.h` have no `.cpp`.
 - Headers are included by their path from `include/` (`#include "layers/RenderGrid.h"`). CMake puts only `include/` on the include path.
 
 ## Build

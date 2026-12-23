@@ -12,10 +12,9 @@
 #include "layers/RenderGrid.h"
 #include "parsers/PtyParser.h"
 #include "values/Color.h"
-#include "values/MouseButton.h"
-#include "values/PtyData.h"
-#include "values/Rgb.h"
+#include "values/Mouse.h"
 #include "values/Setting.h"
+#include "values/Tokens.h"
 
 class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
 public:

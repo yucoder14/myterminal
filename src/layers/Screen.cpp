@@ -1,6 +1,6 @@
 #include "layers/Screen.h"
 
-#include "values/EscapeCommand.h"
+#include "values/Commands.h"
 
 void Screen::setPen(const Style &style) {
 	pen = style;

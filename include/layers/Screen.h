@@ -5,9 +5,8 @@
 
 #include "parsers/ParsedAnsi.h"
 #include "values/Cell.h"
-#include "values/EraseMode.h"
-#include "values/PtyData.h"
-#include "values/Style.h"
+#include "values/Commands.h"
+#include "values/Tokens.h"
 
 class Screen {
 public:

@@ -4,8 +4,8 @@
 
 | File | Type | Role |
 |---|---|---|
-| `include/values/Cell.h` | `struct Cell` | One character: `char keycode` (`0` means no character) and the `Style style` it is drawn with. Header only. |
-| `include/values/Style.h`, `include/values/Color.h` | `struct Style`, `struct Color`, `enum class ColorKind` | Foreground and background `Color` (default, palette index or RGB) and seven attribute flags. Header only. |
+| `include/values/Cell.h` | `struct Cell`, `struct Style` | A cell is one character, `char keycode` (`0` means no character), and the `Style style` it is drawn with: foreground and background `Color` and seven attribute flags. Header only. |
+| `include/values/Color.h` | `struct Color`, `enum class ColorKind` | Default, palette index or RGB colour. Header only. |
 | `include/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
 | `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
 | `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
@@ -18,7 +18,7 @@
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
-- **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
+- **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. `cellAt` reads what is drawn: on the main screen that is the scrolled view. `cursor` is always the position on the screen the shell addresses, because the CSI handlers build their moves on it. To draw the cursor, `wxTerminal` uses `RenderGrid::viewCursor`, which on the main screen gives the position in the view, or row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
 - **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
 - **Sizing:** `resize(rows, cols)`, `rowCount()` (the number of rows, which `setMargins` uses for a missing bottom margin)
@@ -32,8 +32,8 @@ The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count
 
 `Screen` holds two pieces of state of its own, both private:
 
-- the position saved by `ESC 7` (`saved_row`, `saved_col`), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm. The pen saved with it lives in `RenderGrid` (one slot per screen), because restoring it must change `RenderGrid`'s pen.
-- a copy of the **pen**, the style new characters are written with. `RenderGrid` owns the pen and sets it on both screens with the public `setPen`. Subclasses read it through the protected `getPen()`, and `blankCell()` gives the cell an erase writes: keycode 0 with only the pen's background (background color erase). `putChar` writes `Cell{c, getPen()}`. See [feats/colors.md](feats/colors.md).
+- the position saved by `ESC 7` (`saved_row`, `saved_col`), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm. The pen saved with it lives in `RenderGrid`'s `Pen` (one slot per screen), because restoring it must change the terminal-wide pen.
+- a copy of the **pen**, the style new characters are written with. `RenderGrid` owns the pen (a `Pen` object) and sets its style on both screens with the public `setPen`. Subclasses read it through the protected `getPen()`, and `blankCell()` gives the cell an erase writes: keycode 0 with only the pen's background (background color erase). `putChar` writes `Cell{c, getPen()}`. See [feats/colors.md](feats/colors.md).
 
 The primitives stay the only thing a screen class implements.
 

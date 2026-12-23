@@ -11,9 +11,11 @@
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
-#include "values/Constants.h"
-#include "values/Palette.h"
-#include "values/Style.h"
+#include "values/Cell.h"
+#include "values/Color.h"
+#include "values/Keys.h"
+#include "values/Mouse.h"
+#include "values/Reports.h"
 
 wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,

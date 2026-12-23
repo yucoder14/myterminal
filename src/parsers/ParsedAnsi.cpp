@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <regex>
 
-#include "values/Constants.h"
+#include "values/Tokens.h"
 
 ParsedAnsi::ParsedAnsi(const std::string &csi) {
 	static const std::regex private_regex("^\\?.+");

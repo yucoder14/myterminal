@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <util.h>
 
-#include "values/Constants.h"
+#include "values/Setting.h"
 
 Shell::~Shell() {
 	close();

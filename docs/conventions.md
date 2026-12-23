@@ -12,7 +12,7 @@
 | Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `master_fd` |
 | Constants and enum values | `UPPER_SNAKE` | `ARROW_UP`, `ControlChar::ESCAPE`, `PtyDataType::CARRIAGE` |
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
-| Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
+| Files | `PascalCase`, named after the class they declare or the topic they group | `RenderGrid.h`, `RenderGrid.cpp`, `Mouse.h` |
 
 - **`wxTerminal`** is the one type not in PascalCase. Its `wx` prefix marks it as the wxWidgets widget, apart from the wx-free core (`Shell`, `PtyParser`, `RenderGrid`). Its files are named after it (`wxTerminal.h`, `wxTerminal.cpp`).
 - **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `wxTerminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
@@ -21,11 +21,11 @@
 
 ## Files
 
-- At most one struct or class per file. The header and the `.cpp` are named after it in PascalCase.
-- An enum may share a file with the struct it belongs to. A free function may share a file with the struct it produces.
+- **Group by topic.** Plain value types, enums and constants that belong together share one header in `values/`, named after the topic: everything about the mouse is in `Mouse.h` (`MouseButton`, `MouseTracking`, the `MOUSE_*` constants), everything about colour in `Color.h`, and so on. There is no catch-all constants file; a new constant goes in the header for its topic, or a new topic header.
+- **A class with behaviour keeps its own header and `.cpp`**, named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). Its header may also hold small types that only it uses (`PenSlot` in `Pen.h`).
 - Each class has a single `.cpp` file. Do not split a class across several sources.
-- A struct may group related fields into nested structs (`Setting::Background`, `Setting::Fonts`, read as `settings.background` and `settings.fonts`). Nested structs belong to their outer type and do not count against "one type per file".
-- Header-only files are fine for plain structs (`Cell.h`, `Setting.h`) and constants (`Constants.h`). A constant table such as a dispatch map gets its own header, named after it (`TOKEN_HANDLERS` in `TokenHandlers.h`), and is defined there as `inline const`.
+- A struct may group related fields into nested structs (`Setting::Fonts`, read as `settings.fonts`).
+- Constant tables are defined as `inline const` in the header for their topic. A layer's dispatch tables share one header (`TOKEN_HANDLERS` and `CSI_HANDLERS` in `layers/Handlers.h`). Never hide a table in an anonymous namespace.
 
 ## Directories
 
@@ -33,14 +33,14 @@ Headers in `include/` and sources in `src/` are grouped by role, and a `.cpp` go
 
 | Directory | Holds | May include |
 |---|---|---|
-| `values/` | enums, constants and plain structs (`Cell`, `PtyData`, `EraseMode`, `Constants.h`); header only | the standard library only |
+| `values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`); header only | the standard library and other `values/` headers |
 | `parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`) | `values/` |
 | `layers/` | the wx-free screen model (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`) | `values/`, `parsers/` |
 | `core/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
 | `gui/` | everything that uses wxWidgets (`MyApp`, `MyFrame`, `wxTerminal`) | any of the above, and wx |
 
 - wxWidgets headers are included only in `gui/`.
-- A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `layers/`), so `values/` never depends on another directory.
+- A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `layers/Handlers.h`), so `values/` never depends on another directory.
 - Include project headers by their path from `include/`: `#include "layers/Screen.h"`, not `#include "Screen.h"`.
 
 ## Enums
@@ -54,7 +54,7 @@ Headers in `include/` and sources in `src/` are grouped by role, and a `.cpp` go
 - Every header has an `#ifndef MYTERMINAL_<FILE>_H` / `#define` / `#endif` guard. Do not use `#pragma once`.
 - **No `using namespace` in any header.** Write every standard-library name in full: `std::vector`, `std::deque`.
 - Do not use `typedef struct X X;`. It is not needed in C++.
-- **Include what you use.** A header includes only what its declarations need. Includes needed only by the implementation (POSIX headers, `<regex>`, `<iostream>`, `Constants.h`) go in the `.cpp` file.
+- **Include what you use.** A header includes only what its declarations need. Includes needed only by the implementation (POSIX headers, `<regex>`, `<iostream>`, a topic header used only for its constants) go in the `.cpp` file.
 - Include order: the file's own header, then standard-library headers, then system and POSIX headers, then wx headers, then other project headers.
 
 ## Source files

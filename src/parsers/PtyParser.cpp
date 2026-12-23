@@ -1,7 +1,6 @@
 #include "parsers/PtyParser.h"
 
-#include "values/Constants.h"
-#include "values/StringIntroducer.h"
+#include "values/Tokens.h"
 
 bool PtyParser::startsString(char b) {
 	switch (static_cast<StringIntroducer>(b)) {

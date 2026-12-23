@@ -7,8 +7,7 @@
 
 #include "layers/Grid.h"
 #include "values/Cell.h"
-#include "values/EraseMode.h"
-#include "values/Style.h"
+#include "values/Commands.h"
 
 static Color readColor(std::istringstream &words) {
 	int kind = 0;
