@@ -2,7 +2,7 @@
 
 [← Architecture](../ARCHITECTURE.md)
 
-Declared in `include/backend.h`. `Grid` is defined in `src/grid.cpp`, and `RenderGrid` in `src/renderGrid.cpp` and `src/ansiRenderGrid.cpp`.
+`Cell` is declared in `include/Cell.h` (header only). `Grid` is in `include/Grid.h` and `src/Grid.cpp`, and `RenderGrid` in `include/RenderGrid.h` and `src/RenderGrid.cpp`.
 
 ## `Cell`
 

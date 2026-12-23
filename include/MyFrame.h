@@ -1,9 +1,9 @@
-#ifndef MYTERMINAL_FRAME_H
-#define MYTERMINAL_FRAME_H
+#ifndef MYTERMINAL_MYFRAME_H
+#define MYTERMINAL_MYFRAME_H
 
 #include <wx/wx.h>
 
-#include "terminal.h"
+#include "Terminal.h"
 
 class MyFrame : public wxFrame {
 public:

@@ -11,18 +11,31 @@
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
 | Member variables | `snake_case` | `render_caret_x`, `row_top`, `pty_master` |
 | Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
-| Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_BACKEND_H` |
+| Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
+| Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
 
 - **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `Terminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
 - **Event handlers** are named `on<Event>` (`onResize`, `onShellExit`). `render` and `processKeyPress` say what they do instead.
 - **Parameters** should not shadow members. Give them a distinct name (`master_fd`, not `pty_master`).
+
+## Files
+
+- At most one struct or class per file. The header and the `.cpp` are named after it in PascalCase.
+- An enum may share a file with the struct it belongs to. A free function may share a file with the struct it produces.
+- Each class has a single `.cpp` file. Do not split a class across several sources.
+- Header-only files are fine for plain structs (`Cell.h`) and constants (`Constants.h`).
+
+## Enums
+
+- Use `enum class`, not plain `enum`, so the values stay scoped and do not leak into the global namespace.
+- Values are `UPPER_SNAKE` and are always written qualified: `PtyDataType::ANSI`.
 
 ## Headers
 
 - Every header has an `#ifndef MYTERMINAL_<FILE>_H` / `#define` / `#endif` guard. Do not use `#pragma once`.
 - **No `using namespace` in any header.** Write every standard-library name in full: `std::vector`, `std::deque`.
 - Do not use `typedef struct X X;`. It is not needed in C++.
-- **Include what you use.** A header includes only what its declarations need. Includes needed only by the implementation (POSIX headers, `<regex>`, `<iostream>`, `constants.h`) go in the `.cpp` file.
+- **Include what you use.** A header includes only what its declarations need. Includes needed only by the implementation (POSIX headers, `<regex>`, `<iostream>`, `Constants.h`) go in the `.cpp` file.
 - Include order: the file's own header, then standard-library headers, then system and POSIX headers, then wx headers, then other project headers.
 
 ## Source files

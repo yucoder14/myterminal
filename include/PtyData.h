@@ -10,7 +10,7 @@ constexpr char NEWLINE_CHAR = 10;
 constexpr char CARRIAGE_CHAR = 13;
 constexpr char ESCAPE_CHAR = 27;
 
-enum PtyDataType {
+enum class PtyDataType {
 	PRINTABLE,
 	BACKSPACE,
 	TAB,

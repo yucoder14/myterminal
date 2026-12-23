@@ -5,10 +5,10 @@
 ## Startup
 
 ```
-IMPLEMENT_APP(MyApp)                       src/main.cpp
+IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
   └─ MyApp::OnInit()
-       └─ new MyFrame("Test")              src/frame.cpp   (600×400 wxFrame)
-            └─ new Terminal(this, …)       src/terminal.cpp
+       └─ new MyFrame("Test")              src/MyFrame.cpp (600×400 wxFrame)
+            └─ new Terminal(this, …)       src/Terminal.cpp
                  ├─ black background, wxBG_STYLE_PAINT
                  ├─ font: 15 pt teletype → font_width, font_height in pixels
                  ├─ rows = window_height / font_height, cols = window_width / font_width
@@ -67,7 +67,7 @@ flowchart LR
 | Printable Unicode (≥ 32) | the character |
 | Ctrl + key (`wxMOD_RAW_CONTROL`) | `key − 64`, for example Ctrl-C → 0x03 |
 | Tab, Return | 0x09, 0x0D |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/constants.h`) |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/Constants.h`) |
 
 ## Resize path
 

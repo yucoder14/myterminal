@@ -4,8 +4,8 @@
 
 Bytes from the pty go through two stages:
 
-1. **Tokenizing** (`getPtyData`, `src/ptyData.cpp`) splits the byte stream into typed `PtyData` tokens.
-2. **Parsing** (`parseAnsiString`, `src/ansi.cpp`) breaks the contents of one CSI token into a command and its arguments.
+1. **Tokenizing** (`getPtyData`, `src/PtyData.cpp`) splits the byte stream into typed `PtyData` tokens.
+2. **Parsing** (`parseAnsiString`, `src/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
 
 ## Tokenizer state machine
 
@@ -24,11 +24,11 @@ stateDiagram-v2
 - The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are `Terminal` members, passed to `getPtyData` by pointer. Because they last across calls, an escape sequence split across two `read()` calls is still recognized.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - `Terminal::tokenizeBytes` pushes a token onto the queue only when neither flag is set, so only complete tokens are queued.
-- The byte constants (`BELL_CHAR`, `ESCAPE_CHAR`, and so on) and the `PtyDataType` enum are in `include/ptyData.h`.
+- The byte constants (`BELL_CHAR`, `ESCAPE_CHAR`, and so on) and `enum class PtyDataType` are in `include/PtyData.h`. Its values are always written qualified, for example `PtyDataType::ANSI`.
 
 ## CSI parser
 
-`RenderGrid::setAnsi` (`src/ansiRenderGrid.cpp`) turns the token's bytes into a string and passes it to `parseAnsiString`. That function uses regular expressions to fill in a `ParsedAnsi`:
+`RenderGrid::setAnsi` (`src/RenderGrid.cpp`) turns the token's bytes into a string and passes it to `parseAnsiString`. That function uses regular expressions to fill in a `ParsedAnsi`:
 
 | Field | Rule |
 |---|---|
@@ -55,5 +55,5 @@ Any other final letter is tokenized and parsed but then ignored.
 ## Adding a sequence
 
 1. Add a `case` for the final letter (or for the private-mode number) in `setAnsi`, `setPrivateMode` or `unsetPrivateMode`.
-2. Put the behavior in a new `RenderGrid` method, declared in `include/backend.h` and defined in `src/ansiRenderGrid.cpp`.
+2. Put the behavior in a new `RenderGrid` method, declared in `include/RenderGrid.h` and defined with the other CSI handlers at the end of `src/RenderGrid.cpp`.
 3. Update both carets (see [screen-model.md](screen-model.md)).

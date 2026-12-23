@@ -1,5 +1,5 @@
-#ifndef MYTERMINAL_MAIN_H
-#define MYTERMINAL_MAIN_H
+#ifndef MYTERMINAL_MYAPP_H
+#define MYTERMINAL_MYAPP_H
 
 #include <wx/wx.h>
 

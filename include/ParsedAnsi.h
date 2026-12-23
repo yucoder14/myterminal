@@ -1,5 +1,5 @@
-#ifndef MYTERMINAL_ANSI_H
-#define MYTERMINAL_ANSI_H
+#ifndef MYTERMINAL_PARSEDANSI_H
+#define MYTERMINAL_PARSEDANSI_H
 
 #include <string>
 #include <vector>

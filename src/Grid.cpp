@@ -1,4 +1,4 @@
-#include "backend.h"
+#include "Grid.h"
 
 Cell *Grid::getGridElement(int row, int col) {
 	return &grid.at(row).at(col);

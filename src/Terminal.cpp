@@ -1,4 +1,4 @@
-#include "terminal.h"
+#include "Terminal.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -15,7 +15,7 @@
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
-#include "constants.h"
+#include "Constants.h"
 
 Terminal::Terminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size)

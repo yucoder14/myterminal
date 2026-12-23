@@ -10,23 +10,24 @@ ARCHITECTURE.md       high-level architecture
 README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
-include/              all headers
-  main.h              MyApp: the wxApp entry point
-  frame.h             MyFrame: the top-level window
-  terminal.h          Terminal: the widget (pty, input, event-driven reads, painting)
-  backend.h           Cell, Grid, RenderGrid: the screen model
-  ptyData.h           PtyData and PtyDataType: tokens produced from the pty bytes
-  ansi.h              ParsedAnsi and parseAnsiString: the CSI sequence parser
-  constants.h         escape sequences sent for the arrow keys
-src/                  one or more .cpp files per header
-  main.cpp            MyApp::OnInit
-  frame.cpp           MyFrame constructor
-  terminal.cpp        Terminal: shell spawn, fd event source, read, key input, render, resize, shell exit
-  ptyData.cpp         getPtyData: byte-level tokenizer
-  ansi.cpp            parseAnsiString
-  grid.cpp            Grid
-  renderGrid.cpp      RenderGrid: caret, dispatch, newline and scrolling
-  ansiRenderGrid.cpp  RenderGrid: CSI command handlers (erase, cursor, alternate screen)
+include/              all headers, one type per file, named after the type
+  MyApp.h             MyApp: the wxApp entry point
+  MyFrame.h           MyFrame: the top-level window
+  Terminal.h          Terminal: the widget (pty, input, event-driven reads, painting)
+  Cell.h              Cell: one character cell (header only)
+  Grid.h              Grid: cell storage, scrollback and the absolute caret
+  RenderGrid.h        RenderGrid: viewport, main/alternate screens, terminal semantics
+  PtyData.h           PtyData, enum class PtyDataType, byte constants, getPtyData
+  ParsedAnsi.h        ParsedAnsi and parseAnsiString: the CSI sequence parser
+  Constants.h         escape sequences sent for the arrow keys (header only)
+src/                  one .cpp per header that has out-of-line definitions
+  MyApp.cpp           IMPLEMENT_APP, MyApp::OnInit
+  MyFrame.cpp         MyFrame constructor
+  Terminal.cpp        Terminal: shell spawn, fd event source, read, key input, render, resize, shell exit
+  Grid.cpp            Grid
+  RenderGrid.cpp      RenderGrid: caret, dispatch, newline and scrolling, then the CSI handlers
+  PtyData.cpp         getPtyData: byte-level tokenizer
+  ParsedAnsi.cpp      parseAnsiString
 misc/                 ignored by git: experiments and scratch files
 build/                ignored by git: CMake build tree
 ```
@@ -34,10 +35,10 @@ build/                ignored by git: CMake build tree
 ## Organizing rules
 
 - Declarations go in `include/` and definitions in `src/`.
-- Sources include headers by bare name (`#include "backend.h"`). CMake puts `include/` on the include path, so no relative paths are needed.
-- `RenderGrid` is split across two `.cpp` files on purpose:
-  - `renderGrid.cpp` holds the basic writing and caret logic.
-  - `ansiRenderGrid.cpp` holds the handlers that are only reached through ANSI escape sequences, which is the code that grows the fastest.
+- **One type per file.** A header declares at most one struct or class, and the file is named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). An enum may sit next to the struct it describes (`PtyDataType` in `PtyData.h`), and so may the free function that produces the struct (`getPtyData`, `parseAnsiString`).
+- A class has exactly one `.cpp` file. `RenderGrid.cpp` lists the basic writing and caret methods first, then the handlers that are only reached through ANSI escape sequences.
+- Plain data structs with no out-of-line code (`Cell`) and constant-only headers (`Constants.h`) have no `.cpp`.
+- Sources include headers by bare name (`#include "RenderGrid.h"`). CMake puts `include/` on the include path, so no relative paths are needed.
 
 ## Build
 

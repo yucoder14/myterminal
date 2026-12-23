@@ -1,58 +1,11 @@
-#ifndef MYTERMINAL_BACKEND_H
-#define MYTERMINAL_BACKEND_H
+#ifndef MYTERMINAL_RENDERGRID_H
+#define MYTERMINAL_RENDERGRID_H
 
 #include <deque>
-#include <vector>
 
-#include "ptyData.h"
-
-struct Cell {
-	char keycode = 0;
-	bool line_break = false;
-};
-
-class Grid {
-public:
-	Grid(int rows, int cols) {
-		grid.resize(rows, std::vector<Cell>(cols));
-		screen_height = rows;
-		screen_width = cols;
-		caret_x = 0;
-		caret_y = 0;
-		row_top = 0;
-	}
-
-	Cell *getGridElement(int row, int col);
-	int getCaretX();
-	int getCaretY();
-	int getRowTop();
-	int getNumRows();
-	int getNumCols();
-	std::vector<Cell> *getRowAtCaret();
-
-	bool isNull(int row, int col);
-
-	void setGridElement(char data);
-	void clearCell(int row, int col);
-	void setLineBreak();
-
-	void zeroCaretX();
-	void zeroCaretY();
-	void incCaretX(int inc);
-	void incCaretY(int inc);
-	void decCaretX(int dec);
-	void decCaretY(int dec);
-	void moveCaret(int row, int col);
-
-	void incRowTop(int num_rows);
-	void addNewLine(bool add_top);
-	void resizeGrid(int rows, int cols);
-private:
-	std::vector<std::vector<Cell>> grid;
-	int caret_x, caret_y;
-	int screen_height, screen_width;
-	int row_top;
-};
+#include "Cell.h"
+#include "Grid.h"
+#include "PtyData.h"
 
 class RenderGrid {
 public:

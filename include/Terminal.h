@@ -10,8 +10,8 @@
 #include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
-#include "backend.h"
-#include "ptyData.h"
+#include "RenderGrid.h"
+#include "PtyData.h"
 
 class Terminal : public wxWindow, public wxEventLoopSourceHandler {
 public:
