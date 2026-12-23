@@ -5,7 +5,7 @@
 Bytes from the pty go through two stages:
 
 1. **Tokenizing** (`AnsiParser::parse`, `src/AnsiParser.cpp`) splits the byte stream into typed `PtyData` tokens.
-2. **Parsing** (`parseAnsiString`, `src/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
+2. **Parsing** (the `ParsedAnsi` constructor, `src/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
 
 ## Tokenizer state machine
 
@@ -29,20 +29,28 @@ stateDiagram-v2
 
 ## CSI parser
 
-`RenderGrid::applyAnsi` (`src/RenderGrid.cpp`) turns the token's bytes into a string and passes it to `parseAnsiString`. That function uses regular expressions to fill in a `ParsedAnsi`:
+`RenderGrid::applyAnsi` (`src/RenderGrid.cpp`) constructs a `ParsedAnsi` directly from the token's `ansicode`, which is already a `std::string`, so nothing is copied. The `explicit ParsedAnsi(const std::string &csi)` constructor is the only way to get one, so every field is always set. It uses regular expressions, compiled once as `static const` locals, to fill in its private state, which is read through accessors:
 
-| Field | Rule |
+| Accessor | Rule |
 |---|---|
-| `private_mode` | set when the string starts with `?` |
-| `set_mode` | set when the string starts with `=` |
-| `mode` | the final letter |
-| `args` | every run of digits, as integers |
+| `isPrivate()` | true when the string starts with `?` |
+| `isSet()` | true when the string starts with `=` |
+| `mode()` | the final letter (`0` if there is none) |
+| `args()` | every run of digits, as integers |
+
+The argument defaults also live in `ParsedAnsi`:
+
+| Method | Meaning |
+|---|---|
+| `arg(index, fallback)` | the argument at `index`, or `fallback` if it is missing |
+| `count()` | the first argument as a count, where missing or 0 means 1 |
+| `position(index)` | the argument at `index` as a 1-based position, converted to 0-based (missing or 0 means the first row or column) |
 
 ## Supported sequences
 
 `RenderGrid::applyAnsi` sends private modes to `setPrivateMode`/`unsetPrivateMode`. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
-Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults are handled by the shared helpers `argOr`, `count` (a missing or zero count means 1) and `position` (1-based to 0-based). Every move is clamped to the screen by `moveCursor`.
+Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
 
 | Sequence | `Screen` handler | Built on | Effect |
 |---|---|---|---|
@@ -62,7 +70,7 @@ Any other final letter is tokenized and parsed but then ignored.
 
 ## Adding a sequence
 
-1. Add a non-virtual method to `Screen` that takes `const ParsedAnsi &` and is built on the existing primitives (`moveCursor`, `eraseInLine`, …), using `argOr`/`count`/`position` for the arguments.
+1. Add a non-virtual method to `Screen` that takes `const ParsedAnsi &` and is built on the existing primitives (`moveCursor`, `eraseInLine`, …), reading its arguments through `csi.arg`, `csi.count()` and `csi.position()`.
 2. Add one entry mapping the final letter to it in `CSI_HANDLERS`.
 3. Only if the effect needs a new screen operation, add a pure virtual primitive to `Screen` and implement it in both `LineBuffer` (in visual coordinates, mapped through the layout) and `Grid`. See [screen-model.md](screen-model.md).
 

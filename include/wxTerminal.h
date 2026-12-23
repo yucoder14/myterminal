@@ -42,7 +42,6 @@ private:
 
 	wxCaret *caret = nullptr;
 
-	int font_x, font_y;
 	int font_height, font_width;
 
 	std::deque<PtyData> raw_data;

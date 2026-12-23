@@ -1,7 +1,6 @@
 #include "RenderGrid.h"
 
 #include <algorithm>
-#include <string>
 
 #include "CsiHandlers.h"
 #include "ParsedAnsi.h"
@@ -52,21 +51,20 @@ void RenderGrid::applyToken(const PtyData &data) {
 }
 
 void RenderGrid::applyAnsi(const PtyData &ansi) {
-	std::string str(ansi.ansicode.begin(), ansi.ansicode.end());
-	ParsedAnsi parsed_ansi = parseAnsiString(str);
+	ParsedAnsi parsed_ansi(ansi.ansicode);
 
-	if (parsed_ansi.private_mode) {
-		for (int mode_arg : parsed_ansi.args) {
-			if (parsed_ansi.mode == 'h') {
+	if (parsed_ansi.isPrivate()) {
+		for (int mode_arg : parsed_ansi.args()) {
+			if (parsed_ansi.mode() == 'h') {
 				setPrivateMode(mode_arg);
-			} else if (parsed_ansi.mode == 'l') {
+			} else if (parsed_ansi.mode() == 'l') {
 				unsetPrivateMode(mode_arg);
 			}
 		}
 		return;
 	}
 
-	auto handler = CSI_HANDLERS.find(parsed_ansi.mode);
+	auto handler = CSI_HANDLERS.find(parsed_ansi.mode());
 	if (handler != CSI_HANDLERS.end()) {
 		(active->*(handler->second))(parsed_ansi);
 	}

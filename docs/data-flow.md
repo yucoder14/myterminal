@@ -38,7 +38,7 @@ flowchart LR
     Q --> FMT[RenderGrid::formatRawData]
     FMT --> DISP[RenderGrid::applyToken]
     DISP -->|PRINTABLE / BS / TAB / CR / LF| G[active Screen: LineBuffer or Grid]
-    DISP -->|ANSI| ANSI[applyAnsi → parseAnsiString → Screen methods]
+    DISP -->|ANSI| ANSI[applyAnsi → ParsedAnsi → Screen methods]
     ANSI --> G
     FMT --> RF["Refresh()"]
     RF --> PAINT[wxTerminal::render]

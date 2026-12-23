@@ -1,7 +1,7 @@
 #ifndef MYTERMINAL_PTYDATA_H
 #define MYTERMINAL_PTYDATA_H
 
-#include <vector>
+#include <string>
 
 constexpr char BELL_CHAR = 7;
 constexpr char BACKSPACE_CHAR = 8;
@@ -24,7 +24,7 @@ enum class PtyDataType {
 struct PtyData {
 	PtyDataType type;
 	char keycode;
-	std::vector<char> ansicode;
+	std::string ansicode;
 };
 
 #endif

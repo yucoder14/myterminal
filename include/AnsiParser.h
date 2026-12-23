@@ -2,6 +2,7 @@
 #define MYTERMINAL_ANSIPARSER_H
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "PtyData.h"
@@ -14,7 +15,7 @@ public:
 private:
 	bool esc = false;
 	bool csi = false;
-	std::vector<char> pending_ansi;
+	std::string pending_ansi;
 };
 
 #endif

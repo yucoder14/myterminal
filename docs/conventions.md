@@ -7,7 +7,7 @@
 | Kind | Style | Examples |
 |---|---|---|
 | Classes, structs, enums | `PascalCase` | `RenderGrid`, `ParsedAnsi`, `PtyDataType` |
-| Functions and methods | `camelCase` | `parseAnsiString`, `lineFeed`, `onResize` |
+| Functions and methods | `camelCase` | `fitGridToWindow`, `lineFeed`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
 | Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `master_fd` |
 | Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |

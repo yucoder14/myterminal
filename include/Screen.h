@@ -1,8 +1,6 @@
 #ifndef MYTERMINAL_SCREEN_H
 #define MYTERMINAL_SCREEN_H
 
-#include <cstddef>
-
 #include "Cell.h"
 #include "ParsedAnsi.h"
 #include "PtyData.h"
@@ -40,11 +38,6 @@ public:
 	void eraseDisplay(const ParsedAnsi &csi);
 	void eraseLine(const ParsedAnsi &csi);
 	void deleteCharacters(const ParsedAnsi &csi);
-
-protected:
-	static int argOr(const ParsedAnsi &csi, std::size_t index, int fallback);
-	static int count(const ParsedAnsi &csi);
-	static int position(const ParsedAnsi &csi, std::size_t index);
 };
 
 #endif
