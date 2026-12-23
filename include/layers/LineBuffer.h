@@ -26,6 +26,9 @@ public:
 	void cursor(int &row, int &col) const override;
 	void resize(int rows, int cols) override;
 
+	void scrollView(int rows);
+	void scrollViewToBottom();
+
 private:
 	using Row = std::pair<std::size_t, std::size_t>;
 
@@ -35,6 +38,10 @@ private:
 	std::size_t contentRows(std::size_t line) const;
 	std::size_t lineRows(std::size_t line) const;
 	const std::vector<std::optional<Row>> &layout() const;
+	const std::vector<std::optional<Row>> &viewport() const;
+	bool followsBottom() const;
+	void screenCursor(int &row, int &col) const;
+	void markDirty();
 	void blankRange(std::size_t line, std::size_t begin, std::size_t end);
 	void appendEmptyLines(std::size_t count);
 
@@ -48,6 +55,10 @@ private:
 
 	mutable std::vector<std::optional<Row>> visible_rows;
 	mutable bool layout_dirty = true;
+
+	std::optional<Row> view_top;
+	mutable std::vector<std::optional<Row>> view_rows;
+	mutable bool view_dirty = true;
 };
 
 #endif

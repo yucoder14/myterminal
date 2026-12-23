@@ -10,7 +10,7 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Screen model
 
-- **The user cannot scroll back.** `LineBuffer` keeps the whole history, but the viewport is always the bottom of the buffer, and there is no scrollbar or key binding to move it. The history is never trimmed either.
+- **The history is never trimmed.** `LineBuffer` keeps every line for the life of the window. Scrolling back works with the mouse wheel or trackpad only; there is no scrollbar or key binding.
 - **The alternate screen is resized by truncating.** Rows and columns that no longer fit are dropped. Full-screen programs redraw on `SIGWINCH`, so this is usually invisible.
 - **A cursor row can briefly disappear.** If an erase shortens a line so that the cursor sits on a now-empty wrapped row, moving the cursor away removes that row, and the rows below shift up by one.
 - **Characters are single bytes** (`char keycode`), so UTF-8 multi-byte characters are drawn one byte at a time.

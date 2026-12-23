@@ -38,6 +38,18 @@ void RenderGrid::resize(int rows, int cols) {
 	alt_screen.resize(height, width);
 }
 
+void RenderGrid::scrollView(int rows) {
+	if (active == &main_screen) {
+		main_screen.scrollView(rows);
+	}
+}
+
+void RenderGrid::scrollViewToBottom() {
+	if (active == &main_screen) {
+		main_screen.scrollViewToBottom();
+	}
+}
+
 void RenderGrid::applyToken(const PtyData &data) {
 	if (data.type == PtyDataType::ANSI) {
 		applyAnsi(data);
@@ -76,6 +88,7 @@ void RenderGrid::setPrivateMode(PrivateMode mode) {
 		case PrivateMode::ALT_SCREEN_CLEAR:
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			if (active != &alt_screen) {
+				main_screen.scrollViewToBottom();
 				active = &alt_screen;
 				alt_screen.eraseInDisplay(EraseMode::ALL);
 				alt_screen.moveCursor(0, 0);

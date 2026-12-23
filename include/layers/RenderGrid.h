@@ -21,6 +21,8 @@ public:
 
 	void formatRawData(std::deque<PtyData> &queue);
 	void resize(int rows, int cols);
+	void scrollView(int rows);
+	void scrollViewToBottom();
 
 private:
 	void applyToken(const PtyData &data);

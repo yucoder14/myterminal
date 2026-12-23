@@ -55,6 +55,42 @@ const std::vector<std::optional<LineBuffer::Row>> &LineBuffer::layout() const {
 	return visible_rows;
 }
 
+bool LineBuffer::followsBottom() const {
+	if (!view_top) {
+		return true;
+	}
+	const std::optional<Row> &screen_top = layout()[0];
+	return !screen_top || *view_top >= *screen_top;
+}
+
+const std::vector<std::optional<LineBuffer::Row>> &LineBuffer::viewport() const {
+	if (followsBottom()) {
+		return layout();
+	}
+	if (!view_dirty) {
+		return view_rows;
+	}
+
+	view_rows.assign(height, std::nullopt);
+	std::size_t line = view_top->first;
+	std::size_t segment = view_top->second;
+	for (std::size_t row = 0; row < height && line < lines.size();) {
+		if (segment < lineRows(line)) {
+			view_rows[row++] = Row(line, segment++);
+		} else {
+			line++;
+			segment = 0;
+		}
+	}
+	view_dirty = false;
+	return view_rows;
+}
+
+void LineBuffer::markDirty() {
+	layout_dirty = true;
+	view_dirty = true;
+}
+
 void LineBuffer::blankRange(std::size_t line, std::size_t begin, std::size_t end) {
 	std::vector<Cell> &cells = lines[line];
 	std::size_t last = std::min(end, cells.size());
@@ -67,7 +103,7 @@ void LineBuffer::appendEmptyLines(std::size_t count) {
 	for (std::size_t i = 0; i < count; i++) {
 		lines.emplace_back();
 	}
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::putChar(char c) {
@@ -81,7 +117,7 @@ void LineBuffer::putChar(char c) {
 	cursor_offset++;
 
 	pending_wrap = (cursor_offset % width == 0);
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::lineFeed() {
@@ -98,13 +134,13 @@ void LineBuffer::lineFeed() {
 		cursor_line++;
 		cursor_offset = column;
 	}
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::carriageReturn() {
 	cursor_offset = cursorSegment() * width;
 	pending_wrap = false;
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::backspace() {
@@ -113,7 +149,7 @@ void LineBuffer::backspace() {
 	pending_wrap = false;
 
 	cursor_offset = segment * width + (column > 0 ? column - 1 : 0);
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::moveCursor(int row, int col) {
@@ -133,7 +169,7 @@ void LineBuffer::moveCursor(int row, int col) {
 	cursor_line = target.first;
 	cursor_offset = target.second * width + target_col;
 	pending_wrap = false;
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::eraseInLine(EraseMode mode) {
@@ -168,7 +204,7 @@ void LineBuffer::eraseInLine(EraseMode mode) {
 	} else {
 		blankRange(cursor_line, begin, end);
 	}
-	layout_dirty = true;
+	markDirty();
 }
 
 void LineBuffer::eraseInDisplay(EraseMode mode) {
@@ -192,7 +228,7 @@ void LineBuffer::eraseInDisplay(EraseMode mode) {
 		case EraseMode::TO_START: {
 			std::vector<std::optional<Row>> rows = layout();
 			int cursor_row, cursor_col;
-			cursor(cursor_row, cursor_col);
+			screenCursor(cursor_row, cursor_col);
 			for (int row = 0; row < cursor_row; row++) {
 				if (rows[row]) {
 					std::size_t begin = rows[row]->second * width;
@@ -204,7 +240,7 @@ void LineBuffer::eraseInDisplay(EraseMode mode) {
 		}
 		case EraseMode::ALL: {
 			int cursor_row, cursor_col;
-			cursor(cursor_row, cursor_col);
+			screenCursor(cursor_row, cursor_col);
 			appendEmptyLines(height);
 			moveCursor(cursor_row, cursor_col);
 			break;
@@ -215,8 +251,9 @@ void LineBuffer::eraseInDisplay(EraseMode mode) {
 				std::size_t first_visible = top->first;
 				lines.erase(lines.begin(), lines.begin() + first_visible);
 				cursor_line -= first_visible;
-				layout_dirty = true;
+				markDirty();
 			}
+			scrollViewToBottom();
 			break;
 		}
 		default:
@@ -240,7 +277,7 @@ void LineBuffer::deleteChars(std::size_t count) {
 	if ((segment + 1) * width < length) {
 		line.insert(line.begin() + (segment_end - count), count, Cell{});
 	}
-	layout_dirty = true;
+	markDirty();
 }
 
 const Cell *LineBuffer::cellAt(int row, int col) const {
@@ -253,7 +290,7 @@ const Cell *LineBuffer::cellAt(int row, int col) const {
 		return nullptr;
 	}
 
-	const std::optional<Row> &entry = layout()[visual_row];
+	const std::optional<Row> &entry = viewport()[visual_row];
 	if (!entry) {
 		return nullptr;
 	}
@@ -267,6 +304,20 @@ const Cell *LineBuffer::cellAt(int row, int col) const {
 }
 
 void LineBuffer::cursor(int &row, int &col) const {
+	const std::vector<std::optional<Row>> &rows = viewport();
+	Row position(cursor_line, cursorSegment());
+
+	row = -1;
+	for (std::size_t visual_row = 0; visual_row < height; visual_row++) {
+		if (rows[visual_row] == position) {
+			row = visual_row;
+			break;
+		}
+	}
+	col = cursorColumn();
+}
+
+void LineBuffer::screenCursor(int &row, int &col) const {
 	const std::vector<std::optional<Row>> &rows = layout();
 	Row position(cursor_line, cursorSegment());
 
@@ -283,5 +334,52 @@ void LineBuffer::cursor(int &row, int &col) const {
 void LineBuffer::resize(int rows, int cols) {
 	height = std::max(1, rows);
 	width = std::max(1, cols);
-	layout_dirty = true;
+	markDirty();
+
+	if (view_top && view_top->first < lines.size()) {
+		view_top->second = std::min(view_top->second, lineRows(view_top->first) - 1);
+	}
+	if (followsBottom()) {
+		view_top.reset();
+	}
+}
+
+void LineBuffer::scrollView(int rows) {
+	const std::optional<Row> &screen_top = layout()[0];
+	if (!screen_top) {
+		return;
+	}
+
+	Row top = view_top ? *view_top : *screen_top;
+	for (; rows > 0; rows--) {
+		if (top.second > 0) {
+			top.second--;
+		} else if (top.first > 0) {
+			top.first--;
+			top.second = lineRows(top.first) - 1;
+		} else {
+			break;
+		}
+	}
+	for (; rows < 0; rows++) {
+		if (top.second + 1 < lineRows(top.first)) {
+			top.second++;
+		} else if (top.first + 1 < lines.size()) {
+			top.first++;
+			top.second = 0;
+		} else {
+			break;
+		}
+	}
+
+	view_top = top;
+	if (followsBottom()) {
+		view_top.reset();
+	}
+	view_dirty = true;
+}
+
+void LineBuffer::scrollViewToBottom() {
+	view_top.reset();
+	view_dirty = true;
 }

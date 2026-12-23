@@ -25,6 +25,7 @@ public:
 	void render(wxPaintEvent &event);
 	void processKeyPress(wxKeyEvent &event);
 	void onResize(wxSizeEvent &event);
+	void onMouseWheel(wxMouseEvent &event);
 
 	void setBackground(const Setting &settings);
 	void setFont(const Setting &settings);
@@ -43,6 +44,7 @@ private:
 	wxCaret *caret = nullptr;
 
 	int font_height, font_width;
+	int wheel_remainder = 0;
 
 	std::deque<PtyData> raw_data;
 	PtyParser parser;

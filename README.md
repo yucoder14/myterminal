@@ -11,7 +11,7 @@
 - [x] figure out how to parse; a state-machine tokenizer plus a table of CSI handlers
 - [x] Set up CMake just for kicks
 - [ ] Resizing text size
-- [ ] Scroll back through history (it is kept but can't be viewed yet)
+- [x] Scroll back through history with the mouse wheel / trackpad
 - [x] Cursor
 - [ ] Handle Unicode Characters; cells hold single bytes, so UTF-8 is drawn byte by byte
 - [ ] Run vim properly; the alternate screen works, but colors, scroll regions and insert/delete lines are still missing

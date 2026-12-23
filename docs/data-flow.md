@@ -55,11 +55,11 @@ flowchart LR
    - `CARRIAGE` → `onCarriageReturn` → `carriageReturn`: moves to the start of the visual row.
    - `NEWLINE` → `onNewline` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
    - `BELL` and `ESCAPE` have no entry in the table, so they are ignored.
-5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor.
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
 
 ## Input path: from the keyboard to the shell
 
-`wxTerminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`wxTerminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. A key that does produce bytes first calls `grid.scrollViewToBottom()`, so typing while scrolled back returns to the live screen. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
@@ -67,6 +67,10 @@ flowchart LR
 | Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
 | Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
 | Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Constants.h`) |
+
+## Scroll path
+
+`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) ignores horizontal wheel events. It adds `GetWheelRotation()` to `wheel_remainder`, turns each whole `GetWheelDelta()` into `GetLinesPerAction()` rows, and keeps what is left over, so small trackpad steps add up. For a non-zero row count it calls `grid.scrollView(rows)` (positive is up into the history) and `Refresh()`. `RenderGrid` passes the call to the main screen only while the main screen is active; on the alternate screen the wheel does nothing. Nothing is sent to the shell. See [screen-model.md](screen-model.md#scrolling-the-view).
 
 ## Resize path
 

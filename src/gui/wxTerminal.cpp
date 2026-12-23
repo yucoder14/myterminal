@@ -30,6 +30,7 @@ wxTerminal::wxTerminal(
 	this->Bind(wxEVT_PAINT, &wxTerminal::render, this);
 	this->Bind(wxEVT_CHAR, &wxTerminal::processKeyPress, this);
 	this->Bind(wxEVT_SIZE, &wxTerminal::onResize, this);
+	this->Bind(wxEVT_MOUSEWHEEL, &wxTerminal::onMouseWheel, this);
 }
 
 wxTerminal::~wxTerminal() {
@@ -93,7 +94,9 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 
 		int cursor_row, cursor_col;
 		screen.cursor(cursor_row, cursor_col);
-		dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
+		if (cursor_row >= 0 && cursor_row < grid.getHeight()) {
+			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
+		}
 
 		delete gc;
 	}
@@ -126,12 +129,33 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 		}
 	}
 
+	if (!out.empty()) {
+		grid.scrollViewToBottom();
+		Refresh();
+	}
+
 	shell.write(out);
 }
 
 void wxTerminal::onResize(wxSizeEvent &event) {
 	fitGridToWindow();
 	event.Skip();
+}
+
+void wxTerminal::onMouseWheel(wxMouseEvent &event) {
+	if (event.GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL || event.GetWheelDelta() == 0) {
+		return;
+	}
+
+	wheel_remainder += event.GetWheelRotation();
+	int steps = wheel_remainder / event.GetWheelDelta();
+	wheel_remainder %= event.GetWheelDelta();
+
+	int rows = steps * std::max(1, event.GetLinesPerAction());
+	if (rows != 0) {
+		grid.scrollView(rows);
+		Refresh();
+	}
 }
 
 void wxTerminal::setBackground(const Setting &settings) {
