@@ -10,8 +10,8 @@ IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
        └─ new MyFrame("Test")              src/gui/MyFrame.cpp (600×400 wxFrame)
             └─ new wxTerminal(this, …, settings = Setting{})   src/gui/wxTerminal.cpp
                  ├─ wxBG_STYLE_PAINT
-                 ├─ setBackground(settings): settings.background RGB (default black)
-                 ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype)
+                 ├─ setColors(settings): default_foreground / default_background from settings (white on black)
+                 ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
                  │    → font_width, font_height in pixels
                  │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
                  │      grid.resize(rows, cols)
@@ -54,9 +54,10 @@ flowchart LR
    - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
    - `CARRIAGE` → `onCarriageReturn` → `carriageReturn`: moves to the start of the visual row.
    - `NEWLINE` → `onNewline` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
-   - `ESCAPE` → `onEscape`: `ESC 7`/`ESC 8` save and restore the cursor, `ESC D` → `lineFeed`, `ESC E` → `carriageReturn` + `lineFeed`, `ESC M` → `reverseIndex` (up one row, or scroll down on the top row); other escape sequences are ignored. See [ansi-handling.md](ansi-handling.md).
+   - `ESCAPE` → `onEscape`: `ESC 7`/`ESC 8` save and restore the cursor (and, in `RenderGrid::saveOrRestorePen` just before, the pen), `ESC D` → `lineFeed`, `ESC E` → `carriageReturn` + `lineFeed`, `ESC M` → `reverseIndex` (up one row, or scroll down on the top row); other escape sequences are ignored. See [ansi-handling.md](ansi-handling.md).
    - `BELL` has no entry in the table, so it is ignored.
-5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
+   - `ANSI` tokens with final byte `m` (SGR) update `RenderGrid`'s pen instead of going to a `Screen` handler; see [feats/colors.md](feats/colors.md).
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means an empty cell with the default style. Otherwise it resolves the cell's colours, fills the background if it is not the default (or the cell is inverse), draws the character with the font for its bold/italic flags at `(col × font_width, row × font_height)` unless it is empty or hidden, and draws underline and strikethrough lines (see [feats/colors.md](feats/colors.md)). Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
 
 ## Input path: from the keyboard to the shell
 
@@ -81,7 +82,7 @@ flowchart LR
 2. calls `shell.setWindowSize(rows, cols)`, which uses `ioctl(TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
 3. calls `Refresh()`.
 
-`setFont(settings)` goes through the same `fitGridToWindow` path, so changing the font at runtime resizes the grid and notifies the shell exactly like a window resize. `setBackground(settings)` only changes the colour and repaints.
+`setFont(settings)` goes through the same `fitGridToWindow` path, so changing the font at runtime resizes the grid and notifies the shell exactly like a window resize. `setColors(settings)` only changes the default colours and repaints.
 
 ## Shell exit and shutdown
 

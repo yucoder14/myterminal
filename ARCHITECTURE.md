@@ -43,7 +43,7 @@ flowchart LR
 
 ## Key architectural decisions
 
-- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx). `Setting` (background colour, font size and face) is wx-free plain data too; only `wxTerminal` turns it into wx colours and fonts.
+- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx). `Setting` (default colours, font size and face) and each cell's `Style` are wx-free plain data too; only `wxTerminal` turns them into wx colours and fonts.
 - The pty and the shell process are owned by `Shell`, which uses POSIX only; `wxTerminal` keeps just the wx side.
 - Pty reads are event-driven: `shell.fd()` is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.
@@ -60,6 +60,7 @@ flowchart LR
 | [docs/ansi-handling.md](docs/ansi-handling.md) | Byte tokenizer state machine and supported CSI sequences |
 | [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap, screen vs. view), `Grid` (alternate screen) |
 | [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to the viewport |
+| [docs/feats/colors.md](docs/feats/colors.md) | Colors and highlights: SGR, the pen, background color erase and drawing |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |

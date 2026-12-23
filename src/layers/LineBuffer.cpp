@@ -92,16 +92,26 @@ void LineBuffer::markDirty() {
 }
 
 void LineBuffer::blankRange(std::size_t line, std::size_t begin, std::size_t end) {
+	Cell blank = blankCell();
 	std::vector<Cell> &cells = lines[line];
+	if (blank.style != Style{} && cells.size() < end) {
+		cells.resize(end);
+	}
 	std::size_t last = std::min(end, cells.size());
 	for (std::size_t i = begin; i < last; i++) {
-		cells[i] = Cell{};
+		cells[i] = blank;
 	}
 }
 
 void LineBuffer::appendEmptyLines(std::size_t count) {
+	Cell blank = blankCell();
+	bool coloured = blank.style != Style{};
 	for (std::size_t i = 0; i < count; i++) {
-		lines.emplace_back();
+		if (coloured) {
+			lines.emplace_back(width, blank);
+		} else {
+			lines.emplace_back();
+		}
 	}
 	markDirty();
 }
@@ -113,7 +123,7 @@ void LineBuffer::putChar(char c) {
 	if (line.size() <= cursor_offset) {
 		line.resize(cursor_offset + 1);
 	}
-	line[cursor_offset].keycode = c;
+	line[cursor_offset] = Cell{c, getPen()};
 	cursor_offset++;
 
 	pending_wrap = (cursor_offset % width == 0);
@@ -207,10 +217,11 @@ void LineBuffer::eraseInLine(EraseMode mode) {
 
 	std::vector<Cell> &line = lines[cursor_line];
 	std::size_t length = line.size();
-	if (begin >= length) {
+	if (blankCell().style != Style{}) {
+		blankRange(cursor_line, begin, end);
+	} else if (begin >= length) {
 		return;
-	}
-	if (end >= length) {
+	} else if (end >= length) {
 		line.resize(begin);
 	} else {
 		blankRange(cursor_line, begin, end);
@@ -229,7 +240,12 @@ void LineBuffer::eraseInDisplay(EraseMode mode) {
 			}
 
 			std::vector<Cell> &line = lines[cursor_line];
-			if (line.size() > at) {
+			if (blankCell().style != Style{}) {
+				int cursor_row, cursor_col;
+				cursor(cursor_row, cursor_col);
+				freed_rows = std::max(freed_rows, height - 1 - cursor_row);
+				blankRange(cursor_line, at, (segment + 1) * width);
+			} else if (line.size() > at) {
 				line.resize(at);
 			}
 			lines.erase(lines.begin() + cursor_line + 1, lines.end());
@@ -285,8 +301,9 @@ void LineBuffer::deleteChars(std::size_t count) {
 	std::size_t segment_end = std::min((segment + 1) * width, length);
 	count = std::min(count, segment_end - at);
 	line.erase(line.begin() + at, line.begin() + at + count);
-	if ((segment + 1) * width < length) {
-		line.insert(line.begin() + (segment_end - count), count, Cell{});
+	Cell blank = blankCell();
+	if ((segment + 1) * width < length || blank.style != Style{}) {
+		line.insert(line.begin() + (segment_end - count), count, blank);
 	}
 	markDirty();
 }
@@ -308,7 +325,7 @@ const Cell *LineBuffer::cellAt(int row, int col) const {
 
 	const std::vector<Cell> &line = lines[entry->first];
 	std::size_t index = entry->second * width + visual_col;
-	if (index >= line.size() || line[index].keycode == 0) {
+	if (index >= line.size() || (line[index].keycode == 0 && line[index].style == Style{})) {
 		return nullptr;
 	}
 	return &line[index];

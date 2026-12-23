@@ -7,6 +7,19 @@ def parseInt (s : String) : Except String Int :=
   | some n => .ok n
   | none => .error s!"not a number: {s}"
 
+def parseColor (kind a b c : String) : Except String Color := do
+  match ← parseInt kind with
+  | 1 => return .indexed (← parseInt a).toNat
+  | 2 => return .rgb (← parseInt a).toNat (← parseInt b).toNat (← parseInt c).toNat
+  | _ => return .default
+
+def parseStyle (fk fa fb fc bk ba bb bc attrs : String) : Except String Style := do
+  let bits := (← parseInt attrs).toNat
+  let bit (i : Nat) : Bool := (bits >>> i) % 2 == 1
+  return { foreground := ← parseColor fk fa fb fc, background := ← parseColor bk ba bb bc,
+           bold := bit 0, dim := bit 1, italic := bit 2, underline := bit 3,
+           inverse := bit 4, hidden := bit 5, strikethrough := bit 6 }
+
 def parseOp (line : String) : Except String Op := do
   match line.splitOn " " |>.filter (· ≠ "") with
   | ["put", b] => return .put (Char.ofNat (← parseInt b).toNat)
@@ -19,11 +32,24 @@ def parseOp (line : String) : Except String Op := do
   | ["ed", m] => return .ed (EraseMode.ofInt (← parseInt m))
   | ["dch", n] => return .dch (← parseInt n).toNat
   | ["resize", r, c] => return .resize (← parseInt r) (← parseInt c)
+  | ["pen", fk, fa, fb, fc, bk, ba, bb, bc, attrs] => return .pen (← parseStyle fk fa fb fc bk ba bb bc attrs)
   | _ => throw s!"unknown op: {line}"
+
+def renderColor : Color → String
+  | .default => "d"
+  | .indexed n => s!"i{n}"
+  | .rgb r g b => s!"r{r},{g},{b}"
+
+def renderAttrs (s : Style) : Nat :=
+  [s.bold, s.dim, s.italic, s.underline, s.inverse, s.hidden, s.strikethrough].foldr
+    (fun b acc => 2 * acc + (if b then 1 else 0)) 0
+
+def renderCell (c : Cell) : String :=
+  s!"{c.keycode.toNat}/{renderColor c.style.foreground}/{renderColor c.style.background}/{renderAttrs c.style}"
 
 def render (g : Grid) : String :=
   let header := s!"{g.rows} {g.cols} {g.cursorRow} {g.cursorCol}"
-  let rows := g.cells.map fun row => " ".intercalate (row.map fun c => toString c.keycode.toNat)
+  let rows := g.cells.map fun row => " ".intercalate (row.map renderCell)
   "\n".intercalate (header :: rows)
 
 partial def readLines (stream : IO.FS.Stream) (acc : Array String) : IO (Array String) := do

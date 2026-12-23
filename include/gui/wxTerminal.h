@@ -10,7 +10,9 @@
 #include "core/Shell.h"
 #include "layers/RenderGrid.h"
 #include "parsers/PtyParser.h"
+#include "values/Color.h"
 #include "values/PtyData.h"
+#include "values/Rgb.h"
 #include "values/Setting.h"
 
 class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
@@ -27,12 +29,14 @@ public:
 	void onResize(wxSizeEvent &event);
 	void onMouseWheel(wxMouseEvent &event);
 
-	void setBackground(const Setting &settings);
+	void setColors(const Setting &settings);
 	void setFont(const Setting &settings);
 
 private:
 	void onShellExit();
 	void fitGridToWindow();
+	wxColour colour(const Color &color, const Rgb &fallback) const;
+	const wxFont &fontFor(bool bold, bool italic) const;
 
 	int window_height, window_width;
 
@@ -44,6 +48,9 @@ private:
 	wxCaret *caret = nullptr;
 
 	int font_height, font_width;
+	wxFont regular_font, bold_font, italic_font, bold_italic_font;
+	Rgb default_foreground;
+	Rgb default_background;
 	int wheel_remainder = 0;
 
 	std::deque<PtyData> raw_data;

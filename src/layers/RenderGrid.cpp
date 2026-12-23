@@ -5,6 +5,10 @@
 #include "layers/CsiHandlers.h"
 #include "layers/TokenHandlers.h"
 #include "parsers/ParsedAnsi.h"
+#include "values/ColorFormat.h"
+#include "values/Constants.h"
+#include "values/EscapeCommand.h"
+#include "values/SgrCode.h"
 
 RenderGrid::RenderGrid(int rows, int cols)
 : main_screen(rows, cols), alt_screen(rows, cols), active(&main_screen),
@@ -72,6 +76,10 @@ void RenderGrid::applyToken(const PtyData &data) {
 		return;
 	}
 
+	if (data.type == PtyDataType::ESCAPE) {
+		saveOrRestorePen(data);
+	}
+
 	auto handler = TOKEN_HANDLERS.find(data.type);
 	if (handler != TOKEN_HANDLERS.end()) {
 		(active->*(handler->second))(data);
@@ -92,6 +100,11 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 		return;
 	}
 
+	if (parsed_ansi.mode() == 'm') {
+		selectGraphicRendition(parsed_ansi);
+		return;
+	}
+
 	auto handler = CSI_HANDLERS.find(parsed_ansi.mode());
 	if (handler != CSI_HANDLERS.end()) {
 		(active->*(handler->second))(parsed_ansi);
@@ -103,15 +116,15 @@ void RenderGrid::setPrivateMode(PrivateMode mode) {
 		case PrivateMode::APP_CURSOR_KEYS:
 			app_cursor_keys = true;
 			break;
-		case PrivateMode::ALT_SCREEN:
-		case PrivateMode::ALT_SCREEN_CLEAR:
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			if (active != &alt_screen) {
-				main_screen.scrollViewToBottom();
-				active = &alt_screen;
-				alt_screen.eraseInDisplay(EraseMode::ALL);
-				alt_screen.moveCursor(0, 0);
+				saved_main_pen = pen;
 			}
+			enterAltScreen();
+			break;
+		case PrivateMode::ALT_SCREEN:
+		case PrivateMode::ALT_SCREEN_CLEAR:
+			enterAltScreen();
 			break;
 		default:
 			break;
@@ -123,12 +136,166 @@ void RenderGrid::unsetPrivateMode(PrivateMode mode) {
 		case PrivateMode::APP_CURSOR_KEYS:
 			app_cursor_keys = false;
 			break;
+		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
+			if (active == &alt_screen) {
+				active = &main_screen;
+				pen = saved_main_pen;
+				applyPen();
+			}
+			break;
 		case PrivateMode::ALT_SCREEN:
 		case PrivateMode::ALT_SCREEN_CLEAR:
-		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			active = &main_screen;
 			break;
 		default:
 			break;
+	}
+}
+
+void RenderGrid::enterAltScreen() {
+	if (active == &alt_screen) {
+		return;
+	}
+	main_screen.scrollViewToBottom();
+	active = &alt_screen;
+	alt_screen.eraseInDisplay(EraseMode::ALL);
+	alt_screen.moveCursor(0, 0);
+}
+
+void RenderGrid::saveOrRestorePen(const PtyData &escape) {
+	if (escape.ansicode.size() != 1) {
+		return;
+	}
+	switch (static_cast<EscapeCommand>(escape.ansicode[0])) {
+		case EscapeCommand::SAVE_CURSOR:
+			savedPen() = pen;
+			break;
+		case EscapeCommand::RESTORE_CURSOR:
+			pen = savedPen();
+			applyPen();
+			break;
+		default:
+			break;
+	}
+}
+
+Style &RenderGrid::savedPen() {
+	return active == &main_screen ? saved_main_pen : saved_alt_pen;
+}
+
+void RenderGrid::applyPen() {
+	main_screen.setPen(pen);
+	alt_screen.setPen(pen);
+}
+
+void RenderGrid::selectGraphicRendition(const ParsedAnsi &csi) {
+	const std::vector<int> &args = csi.args();
+	if (args.empty()) {
+		pen = Style{};
+	}
+
+	for (std::size_t i = 0; i < args.size(); i++) {
+		int code = args[i];
+		if (code >= FOREGROUND_FIRST && code < FOREGROUND_FIRST + BASIC_COLOR_COUNT) {
+			pen.foreground = Color{ColorKind::INDEXED, static_cast<unsigned char>(code - FOREGROUND_FIRST)};
+			continue;
+		}
+		if (code >= BACKGROUND_FIRST && code < BACKGROUND_FIRST + BASIC_COLOR_COUNT) {
+			pen.background = Color{ColorKind::INDEXED, static_cast<unsigned char>(code - BACKGROUND_FIRST)};
+			continue;
+		}
+		if (code >= BRIGHT_FOREGROUND_FIRST && code < BRIGHT_FOREGROUND_FIRST + BASIC_COLOR_COUNT) {
+			pen.foreground = Color{ColorKind::INDEXED,
+				static_cast<unsigned char>(code - BRIGHT_FOREGROUND_FIRST + BASIC_COLOR_COUNT)};
+			continue;
+		}
+		if (code >= BRIGHT_BACKGROUND_FIRST && code < BRIGHT_BACKGROUND_FIRST + BASIC_COLOR_COUNT) {
+			pen.background = Color{ColorKind::INDEXED,
+				static_cast<unsigned char>(code - BRIGHT_BACKGROUND_FIRST + BASIC_COLOR_COUNT)};
+			continue;
+		}
+
+		switch (static_cast<SgrCode>(code)) {
+			case SgrCode::RESET:
+				pen = Style{};
+				break;
+			case SgrCode::BOLD:
+				pen.bold = true;
+				break;
+			case SgrCode::DIM:
+				pen.dim = true;
+				break;
+			case SgrCode::ITALIC:
+				pen.italic = true;
+				break;
+			case SgrCode::UNDERLINE:
+				pen.underline = true;
+				break;
+			case SgrCode::INVERSE:
+				pen.inverse = true;
+				break;
+			case SgrCode::HIDDEN:
+				pen.hidden = true;
+				break;
+			case SgrCode::STRIKETHROUGH:
+				pen.strikethrough = true;
+				break;
+			case SgrCode::NORMAL_INTENSITY:
+				pen.bold = false;
+				pen.dim = false;
+				break;
+			case SgrCode::NOT_ITALIC:
+				pen.italic = false;
+				break;
+			case SgrCode::NOT_UNDERLINED:
+				pen.underline = false;
+				break;
+			case SgrCode::NOT_INVERSE:
+				pen.inverse = false;
+				break;
+			case SgrCode::NOT_HIDDEN:
+				pen.hidden = false;
+				break;
+			case SgrCode::NOT_STRIKETHROUGH:
+				pen.strikethrough = false;
+				break;
+			case SgrCode::FOREGROUND_EXTENDED:
+				i = readExtendedColor(args, i + 1, pen.foreground);
+				break;
+			case SgrCode::BACKGROUND_EXTENDED:
+				i = readExtendedColor(args, i + 1, pen.background);
+				break;
+			case SgrCode::FOREGROUND_DEFAULT:
+				pen.foreground = Color{};
+				break;
+			case SgrCode::BACKGROUND_DEFAULT:
+				pen.background = Color{};
+				break;
+			default:
+				break;
+		}
+	}
+
+	applyPen();
+}
+
+std::size_t RenderGrid::readExtendedColor(const std::vector<int> &args, std::size_t at, Color &color) const {
+	if (at >= args.size()) {
+		return at;
+	}
+	switch (static_cast<ColorFormat>(args[at])) {
+		case ColorFormat::INDEXED:
+			if (at + 1 < args.size()) {
+				color = Color{ColorKind::INDEXED, static_cast<unsigned char>(args[at + 1])};
+			}
+			return at + 1;
+		case ColorFormat::RGB:
+			if (at + 3 < args.size()) {
+				color = Color{ColorKind::RGB, 0, static_cast<unsigned char>(args[at + 1]),
+					static_cast<unsigned char>(args[at + 2]), static_cast<unsigned char>(args[at + 3])};
+			}
+			return at + 3;
+		default:
+			return at;
 	}
 }

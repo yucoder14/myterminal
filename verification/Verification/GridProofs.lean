@@ -37,11 +37,12 @@ theorem rows_mapRowsWhere {cells : List (List Cell)} {n : Nat} (p : Nat → Bool
   · exact hf _ hrow'
   · exact hrow'
 
-theorem length_clearRange (row : List Cell) (b e : Nat) : (clearRange row b e).length = row.length := by
+theorem length_clearRange (row : List Cell) (b e : Nat) (blank : Cell) :
+    (clearRange row b e blank).length = row.length := by
   simp [clearRange]
 
-theorem getElem?_clearRange (row : List Cell) (b e j : Nat) :
-    (clearRange row b e)[j]? = if b ≤ j ∧ j < e then row[j]?.map (fun _ => Cell.blank) else row[j]? := by
+theorem getElem?_clearRange (row : List Cell) (b e j : Nat) (blank : Cell) :
+    (clearRange row b e blank)[j]? = if b ≤ j ∧ j < e then row[j]?.map (fun _ => blank) else row[j]? := by
   simp only [clearRange, List.getElem?_mapIdx]
   cases row[j]? <;> simp <;> split <;> simp_all
 
@@ -69,8 +70,8 @@ theorem clampTo_of_ge (x : Int) {n : Nat} (hn : 0 < n) (hx : (n : Int) ≤ x) : 
   simp [clampTo]
   omega
 
-theorem length_deleteRow (row : List Cell) (at_ count : Nat) (h : at_ + count ≤ row.length) :
-    (Grid.deleteRow row at_ count).length = row.length := by
+theorem length_deleteRow (row : List Cell) (at_ count : Nat) (blank : Cell) (h : at_ + count ≤ row.length) :
+    (Grid.deleteRow row at_ count blank).length = row.length := by
   simp [Grid.deleteRow, blankRow]
   omega
 
@@ -217,7 +218,7 @@ theorem deleteChars_wf {g : Grid} (h : g.WF) (n : Nat) : (g.deleteChars n).WF :=
   { h with
     length := by simp [deleteChars, length_mapRowsWhere, h.length]
     row_length := rows_mapRowsWhere _ _ h.row_length (fun row hr => by
-      rw [length_deleteRow _ _ _ (by rw [hr]; exact deleteCount_le h n), hr]) }
+      rw [length_deleteRow _ _ _ _ (by rw [hr]; exact deleteCount_le h n), hr]) }
 
 theorem resize_wf (g : Grid) (rows cols : Int) : (g.resize rows cols).WF where
   rows_pos := atLeastOne_pos rows
@@ -231,6 +232,8 @@ theorem resize_wf (g : Grid) (rows cols : Int) : (g.resize rows cols).WF where
   row_lt := by have := atLeastOne_pos rows; simp [resize]; omega
   col_lt := by have := atLeastOne_pos cols; simp [resize]; omega
 
+theorem setPen_wf {g : Grid} (h : g.WF) (s : Style) : (g.setPen s).WF := { h with }
+
 theorem step_wf {g : Grid} (h : g.WF) (op : Op) : (g.step op).WF := by
   cases op with
   | put c => exact putChar_wf h c
@@ -243,6 +246,7 @@ theorem step_wf {g : Grid} (h : g.WF) (op : Op) : (g.step op).WF := by
   | ed m => exact eraseInDisplay_wf h m
   | dch n => exact deleteChars_wf h n
   | resize r c => exact resize_wf g r c
+  | pen s => exact setPen_wf h s
 
 theorem run_wf {g : Grid} (h : g.WF) (ops : List Op) : (g.run ops).WF := by
   induction ops generalizing g with
@@ -269,7 +273,7 @@ theorem cell_of_ge {g : Grid} (h : g.WF) (r : Nat) {c : Nat} (hc : g.cols ≤ c)
 
 theorem clearRow_cell (g : Grid) (row b e r c : Nat) :
     (g.clearRow row b e).cell r c =
-      if r = row ∧ b ≤ c ∧ c < min e g.cols then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c := by
+      if r = row ∧ b ≤ c ∧ c < min e g.cols then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
   unfold cell clearRow
   simp only [getElem?_mapRowsWhere]
   cases g.cells[r]? with
@@ -279,7 +283,7 @@ theorem clearRow_cell (g : Grid) (row b e r c : Nat) :
 
 theorem clearRowsWhere_cell (g : Grid) (p : Nat → Bool) (r c : Nat) :
     (g.clearRowsWhere p).cell r c =
-      if p r ∧ c < g.cols then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c := by
+      if p r ∧ c < g.cols then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
   unfold cell clearRowsWhere
   simp only [getElem?_mapRowsWhere]
   cases g.cells[r]? with
@@ -289,8 +293,8 @@ theorem clearRowsWhere_cell (g : Grid) (p : Nat → Bool) (r c : Nat) :
 
 /-- Off the grid both sides are `none`, so a condition `c < g.cols` can be dropped. -/
 theorem map_blank_of_wf {g : Grid} (h : g.WF) (r c : Nat) (P : Prop) [Decidable P] :
-    (if P ∧ c < g.cols then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c) =
-      (if P then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c) := by
+    (if P ∧ c < g.cols then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c) =
+      (if P then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c) := by
   by_cases hc : c < g.cols
   · simp [hc]
   · rw [cell_of_ge h r (by omega)]
@@ -299,7 +303,7 @@ theorem map_blank_of_wf {g : Grid} (h : g.WF) (r c : Nat) (P : Prop) [Decidable 
 /-- `EL 0`: blanks the cursor's row from the cursor to the end, and nothing else. -/
 theorem eraseInLine_toEnd {g : Grid} (h : g.WF) (r c : Nat) :
     (g.eraseInLine .toEnd).cell r c =
-      if r = g.cursorRow ∧ g.cursorCol ≤ c then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c := by
+      if r = g.cursorRow ∧ g.cursorCol ≤ c then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
   simp only [eraseInLine, clearRow_cell, Nat.min_self]
   rw [← map_blank_of_wf h r c (r = g.cursorRow ∧ g.cursorCol ≤ c)]
   simp [and_assoc]
@@ -307,7 +311,7 @@ theorem eraseInLine_toEnd {g : Grid} (h : g.WF) (r c : Nat) :
 /-- `EL 1`: blanks the cursor's row from the start up to and including the cursor, and nothing else. -/
 theorem eraseInLine_toStart {g : Grid} (h : g.WF) (r c : Nat) :
     (g.eraseInLine .toStart).cell r c =
-      if r = g.cursorRow ∧ c ≤ g.cursorCol then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c := by
+      if r = g.cursorRow ∧ c ≤ g.cursorCol then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
   simp only [eraseInLine, clearRow_cell]
   rw [Nat.min_eq_left h.col_lt]
   by_cases hr : r = g.cursorRow <;> simp [hr, Nat.lt_succ_iff]
@@ -315,7 +319,7 @@ theorem eraseInLine_toStart {g : Grid} (h : g.WF) (r c : Nat) :
 /-- `EL 2`: blanks the cursor's whole row, and nothing else. -/
 theorem eraseInLine_all {g : Grid} (h : g.WF) (r c : Nat) :
     (g.eraseInLine .all).cell r c =
-      if r = g.cursorRow then (g.cell r c).map (fun _ => Cell.blank) else g.cell r c := by
+      if r = g.cursorRow then (g.cell r c).map (fun _ => g.blankCell) else g.cell r c := by
   simp only [eraseInLine, clearRow_cell, Nat.min_self]
   rw [← map_blank_of_wf h r c (r = g.cursorRow)]
   simp
@@ -325,7 +329,7 @@ theorem eraseInLine_other (g : Grid) : g.eraseInLine .other = g := rfl
 
 /-- `ED 2`: every cell on the grid is blank. -/
 theorem eraseInDisplay_all {g : Grid} (h : g.WF) (r c : Nat) :
-    (g.eraseInDisplay .all).cell r c = (g.cell r c).map (fun _ => Cell.blank) := by
+    (g.eraseInDisplay .all).cell r c = (g.cell r c).map (fun _ => g.blankCell) := by
   simp only [eraseInDisplay, clearRowsWhere_cell]
   rw [map_blank_of_wf h r c True]
   simp
@@ -339,7 +343,7 @@ theorem deleteChars_other_row (g : Grid) (n : Nat) {r : Nat} (hr : r ≠ g.curso
 theorem deleteChars_cursor_row (g : Grid) (n : Nat) :
     (g.deleteChars n).cells[g.cursorRow]? =
       g.cells[g.cursorRow]?.map (fun row =>
-        row.take g.cursorCol ++ row.drop (g.cursorCol + g.deleteCount n) ++ blankRow (g.deleteCount n)) := by
+        row.take g.cursorCol ++ row.drop (g.cursorCol + g.deleteCount n) ++ blankRow (g.deleteCount n) g.blankCell) := by
   simp [deleteChars, getElem?_mapRowsWhere, deleteRow]
 
 /-- `DCH n` removes `std::min(n, num_cols - cursor_col)` cells. -/
@@ -380,7 +384,7 @@ theorem takeWrap_of_not_pending {g : Grid} (hw : g.pendingWrap = false) : g.take
 
 /-- `putChar` without a pending wrap writes the character under the cursor. -/
 theorem putChar_writes {g : Grid} (h : g.WF) (hw : g.pendingWrap = false) (ch : Char) :
-    (g.putChar ch).cell g.cursorRow g.cursorCol = some { keycode := ch } := by
+    (g.putChar ch).cell g.cursorRow g.cursorCol = some { keycode := ch, style := g.pen } := by
   have hrow_lt : g.cursorRow < g.cells.length := by rw [h.length]; exact h.row_lt
   have hl := h.row_length _ (List.getElem_mem hrow_lt)
   unfold cell
@@ -389,10 +393,21 @@ theorem putChar_writes {g : Grid} (h : g.WF) (hw : g.pendingWrap = false) (ch : 
     beq_self_eq_true, ite_true, Option.bind_some]
   exact List.getElem?_set_self (by rw [hl]; exact h.col_lt)
 
+/-- Background color erase: an erased cell is empty, keeps the pen's background, and nothing else. -/
+theorem blankCell_spec (g : Grid) :
+    g.blankCell.keycode = '\x00' ∧ g.blankCell.style = { background := g.pen.background } :=
+  ⟨rfl, rfl⟩
+
+/-- `setPen` changes only the pen: the cells, the cursor and the size stay the same. -/
+theorem setPen_spec (g : Grid) (s : Style) :
+    (g.setPen s).pen = s ∧ (g.setPen s).cells = g.cells ∧ (g.setPen s).cursorRow = g.cursorRow ∧
+      (g.setPen s).cursorCol = g.cursorCol :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 /-- `ESC M` on the top row: the new top row is blank and every other row is the old row above it. -/
 theorem reverseIndex_top_cells (g : Grid) (hr : g.cursorRow = 0) :
-    g.reverseIndex.cells = blankRow g.cols :: g.cells.dropLast ∧ g.reverseIndex.cursorRow = 0 := by
-  simp [reverseIndex, scrollDown, hr]
+    g.reverseIndex.cells = blankRow g.cols g.blankCell :: g.cells.dropLast ∧ g.reverseIndex.cursorRow = 0 := by
+  simp [reverseIndex, scrollDown, blankCell, hr]
 
 /-- `ESC M` below the top row moves the cursor up one and leaves the cells alone. -/
 theorem reverseIndex_not_top (g : Grid) (hr : g.cursorRow ≠ 0) :

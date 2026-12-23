@@ -10,16 +10,22 @@ ARCHITECTURE.md       high-level architecture
 README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
-  feats/              one write-up per feature, tracing it end to end (scroll.md)
+  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md)
 include/              all headers, one type per file, named after the type, grouped by role
   values/             enums, constants and plain structs; header only, depends on no other directory
-    Cell.h            Cell: one character cell
-    Constants.h       escape sequences sent for the arrow keys (normal and application mode), TERM_TYPE
+    Cell.h            Cell: one character cell (keycode and Style)
+    Color.h           Color, enum class ColorKind: default, palette index or RGB
+    ColorFormat.h     enum class ColorFormat: the 5 (palette) or 2 (RGB) after SGR 38/48
+    Constants.h       escape sequences sent for the arrow keys (normal and application mode), TERM_TYPE, SGR colour ranges, 256-colour cube and greys
     EraseMode.h       enum class EraseMode: what an erase covers, valued as the CSI J/K parameter
     EscapeCommand.h   enum class EscapeCommand: ESC sequences Screen acts on, valued as the byte after ESC
+    Palette.h         ANSI_PALETTE: the 16 basic and bright colours
     PrivateMode.h     enum class PrivateMode: DEC private modes RenderGrid acts on, valued as their CSI ? number
     PtyData.h         PtyData, enum class PtyDataType, enum class ControlChar
-    Setting.h         Setting: appearance settings, settings.background and settings.fonts
+    Rgb.h             Rgb: one 24-bit colour
+    Setting.h         Setting: appearance settings, settings.background, settings.foreground and settings.fonts
+    SgrCode.h         enum class SgrCode: SGR attribute and colour codes, valued as their number
+    Style.h           Style: a cell's colours and attributes
   parsers/            turning pty bytes into tokens and commands
     PtyParser.h       PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
     ParsedAnsi.h      ParsedAnsi: one CSI sequence, parsed in its constructor
@@ -27,7 +33,7 @@ include/              all headers, one type per file, named after the type, grou
     Screen.h          Screen: screen interface (virtual primitives, shared token and CSI handlers)
     LineBuffer.h      LineBuffer: main screen, logical lines, reflow, scrollback
     Grid.h            Grid: alternate screen, fixed rows × cols
-    RenderGrid.h      RenderGrid: owns both screens, dispatches tokens and CSI commands
+    RenderGrid.h      RenderGrid: owns both screens and the SGR pen, dispatches tokens and CSI commands
     TokenHandlers.h   TOKEN_HANDLERS: token type → Screen handler table (header only)
     CsiHandlers.h     CSI_HANDLERS: CSI final letter → Screen handler table (header only)
   core/               the shell process, POSIX only

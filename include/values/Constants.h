@@ -20,4 +20,18 @@ constexpr int CONTROL_MASK = 0x1F;
 constexpr char ESC_INTERMEDIATE_FIRST = 0x20;
 constexpr char ESC_INTERMEDIATE_LAST = 0x2F;
 
+constexpr int FOREGROUND_FIRST = 30;
+constexpr int BACKGROUND_FIRST = 40;
+constexpr int BRIGHT_FOREGROUND_FIRST = 90;
+constexpr int BRIGHT_BACKGROUND_FIRST = 100;
+constexpr int BASIC_COLOR_COUNT = 8;
+
+constexpr int COLOR_CUBE_FIRST = 16;
+constexpr int COLOR_CUBE_SIDE = 6;
+constexpr int GRAYSCALE_FIRST = 232;
+constexpr int GRAYSCALE_BASE = 8;
+constexpr int GRAYSCALE_STEP = 10;
+constexpr int COLOR_CUBE_BASE = 55;
+constexpr int COLOR_CUBE_STEP = 40;
+
 #endif

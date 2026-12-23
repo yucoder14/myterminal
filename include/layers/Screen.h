@@ -7,6 +7,7 @@
 #include "values/Cell.h"
 #include "values/EraseMode.h"
 #include "values/PtyData.h"
+#include "values/Style.h"
 
 class Screen {
 public:
@@ -26,6 +27,8 @@ public:
 	virtual void cursor(int &row, int &col) const = 0;
 	virtual void resize(int rows, int cols) = 0;
 
+	void setPen(const Style &style);
+
 	void onPrintable(const PtyData &token);
 	void onBackspace(const PtyData &token);
 	void onTab(const PtyData &token);
@@ -44,7 +47,12 @@ public:
 	void eraseLine(const ParsedAnsi &csi);
 	void deleteCharacters(const ParsedAnsi &csi);
 
+protected:
+	const Style &getPen() const;
+	Cell blankCell() const;
+
 private:
+	Style pen;
 	int saved_row = 0;
 	int saved_col = 0;
 };

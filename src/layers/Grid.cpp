@@ -9,18 +9,18 @@ Grid::Grid(int rows, int cols)
 
 void Grid::scrollUp() {
 	cells.erase(cells.begin());
-	cells.emplace_back(num_cols);
+	cells.emplace_back(num_cols, blankCell());
 }
 
 void Grid::scrollDown() {
 	cells.pop_back();
-	cells.insert(cells.begin(), std::vector<Cell>(num_cols));
+	cells.insert(cells.begin(), std::vector<Cell>(num_cols, blankCell()));
 }
 
 void Grid::clearRow(int row, int begin, int end) {
 	int last = std::min(end, num_cols);
 	for (int col = std::max(0, begin); col < last; col++) {
-		cells[row][col] = Cell{};
+		cells[row][col] = blankCell();
 	}
 }
 
@@ -31,7 +31,7 @@ void Grid::putChar(char c) {
 		lineFeed();
 	}
 
-	cells[cursor_row][cursor_col].keycode = c;
+	cells[cursor_row][cursor_col] = Cell{c, getPen()};
 	if (cursor_col == num_cols - 1) {
 		pending_wrap = true;
 	} else {
@@ -118,7 +118,7 @@ void Grid::deleteChars(std::size_t count) {
 	count = std::min(count, static_cast<std::size_t>(num_cols - cursor_col));
 	std::vector<Cell> &row = cells[cursor_row];
 	row.erase(row.begin() + cursor_col, row.begin() + cursor_col + count);
-	row.insert(row.end(), count, Cell{});
+	row.insert(row.end(), count, blankCell());
 }
 
 const Cell *Grid::cellAt(int row, int col) const {
@@ -126,7 +126,7 @@ const Cell *Grid::cellAt(int row, int col) const {
 		return nullptr;
 	}
 	const Cell &cell = cells[row][col];
-	return cell.keycode == 0 ? nullptr : &cell;
+	return cell.keycode == 0 && cell.style == Style{} ? nullptr : &cell;
 }
 
 void Grid::cursor(int &row, int &col) const {

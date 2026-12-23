@@ -4,7 +4,8 @@
 
 | File | Type | Role |
 |---|---|---|
-| `include/values/Cell.h` | `struct Cell` | One character: `char keycode`, where `0` means empty. Header only. |
+| `include/values/Cell.h` | `struct Cell` | One character: `char keycode` (`0` means no character) and the `Style style` it is drawn with. Header only. |
+| `include/values/Style.h`, `include/values/Color.h` | `struct Style`, `struct Color`, `enum class ColorKind` | Foreground and background `Color` (default, palette index or RGB) and seven attribute flags. Header only. |
 | `include/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
 | `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
 | `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
@@ -28,11 +29,18 @@
 
 The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count()`, `csi.position(0)`, `csi.arg(0, 0)`), so `Screen` holds screen logic only. See [ansi-handling.md](ansi-handling.md).
 
-`Screen` holds one piece of state of its own: the position saved by `ESC 7` (`saved_row`, `saved_col`, private), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm, and the primitives stay the only thing a screen class implements.
+`Screen` holds two pieces of state of its own, both private:
+
+- the position saved by `ESC 7` (`saved_row`, `saved_col`), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm. The pen saved with it lives in `RenderGrid` (one slot per screen), because restoring it must change `RenderGrid`'s pen.
+- a copy of the **pen**, the style new characters are written with. `RenderGrid` owns the pen and sets it on both screens with the public `setPen`. Subclasses read it through the protected `getPen()`, and `blankCell()` gives the cell an erase writes: keycode 0 with only the pen's background (background color erase). `putChar` writes `Cell{c, getPen()}`. See [feats/colors.md](feats/colors.md).
+
+The primitives stay the only thing a screen class implements.
 
 The handlers are deliberately named differently from the primitives (`eraseDisplay` versus `eraseInDisplay`), so no overload hides another.
 
 `RenderGrid` and `wxTerminal::render` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
+
+`cellAt` returns null for a cell that is keycode 0 with the default style, so a coloured blank is still drawn.
 
 Out-of-range reads cannot happen. `cellAt` checks its bounds and returns null, both screens clamp `moveCursor`, and `Grid` clamps its cursor on resize.
 
@@ -72,14 +80,15 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 | `backspace` | Moves one column left within the visual row |
 | `reverseIndex` | Moves up one visual row (through `moveCursor`). On the top row it does nothing; see [known-issues.md](known-issues.md). |
 | `moveCursor(r, c)` | Maps the visual position to a logical one through the viewport. If row `r` is below the content, empty lines are appended. |
-| `eraseInLine` | Truncates the line if the erased range reaches its end; otherwise blanks the cells |
-| `eraseInDisplay` | `TO_END`: truncates from the cursor and replaces everything below with as many empty rows as it occupied, so nothing visible moves. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
+| `eraseInLine` | With the default background: truncates the line if the erased range reaches its end, otherwise blanks the cells. With a coloured pen background: fills the range with `blankCell()`, extending the line if needed. |
+| `eraseInDisplay` | `TO_END`: truncates from the cursor (with a coloured pen background: fills to the end of the row) and replaces everything below with as many empty rows as it occupied, so nothing visible moves; with a coloured background the new rows are filled and reach the bottom of the screen. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
 | `deleteChars(n)` | Deletes `n` cells within the visual row. If more segments follow in the same line, blanks are inserted at the end of the row so they don't shift. |
 
 ## `Grid`: the fixed alternate screen
 
 Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?1049h`. They address absolute cells and redraw everything on `SIGWINCH`, so this screen is a plain `rows × cols` grid with no reflow and no scrollback.
 
+- Erases, the blanks `deleteChars` inserts, and the rows `scrollUp`/`scrollDown` bring in are `blankCell()`, so they take the pen's background. `resize` pads with default cells.
 - `putChar` uses the same pending-wrap rule. A line feed on the last row scrolls the grid up by one row (`scrollUp`). A reverse index (`ESC M`) on the top row scrolls it down by one row (`scrollDown`: the bottom row is dropped and a blank row is inserted at the top); elsewhere it moves the cursor up one row. Both clear the pending wrap.
 - `resize` pads or truncates every row to the new width and the grid to the new height, then clamps the cursor.
 - Entering the alternate screen clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.

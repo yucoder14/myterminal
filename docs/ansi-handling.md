@@ -56,8 +56,8 @@ Escape sequences without `[` arrive as an `ESCAPE` token whose `ansicode` holds 
 
 | Sequence | `Screen` handler | Built on | Effect |
 |---|---|---|---|
-| `ESC 7`: `EscapeCommand::SAVE_CURSOR` (DECSC) | `onEscape` | `cursor()` | save the cursor position in the active screen's `saved_row`/`saved_col` |
-| `ESC 8`: `EscapeCommand::RESTORE_CURSOR` (DECRC) | `onEscape` | `moveCursor()` | move the cursor back to the saved position (the top left if none was saved) |
+| `ESC 7`: `EscapeCommand::SAVE_CURSOR` (DECSC) | `onEscape`; `RenderGrid::saveOrRestorePen` | `cursor()` | save the cursor position in the active screen's `saved_row`/`saved_col`, and the pen in `RenderGrid`'s slot for that screen |
+| `ESC 8`: `EscapeCommand::RESTORE_CURSOR` (DECRC) | `onEscape`; `RenderGrid::saveOrRestorePen` | `moveCursor()`, `applyPen()` | move the cursor back to the saved position and restore the saved pen (the top left and the default pen if nothing was saved) |
 | `ESC D`: `EscapeCommand::INDEX` (IND) | `onEscape` | `lineFeed()` | down one row in the same column; on the bottom row, scroll the screen up |
 | `ESC E`: `EscapeCommand::NEXT_LINE` (NEL) | `onEscape` | `carriageReturn()`, `lineFeed()` | to the start of the next row, scrolling on the bottom row |
 | `ESC M`: `EscapeCommand::REVERSE_INDEX` (RI) | `onEscape` | `reverseIndex()` | cursor up one row; on the top row, scroll the screen down instead (a blank row appears at the top). `less` uses it to scroll backward. |
@@ -74,8 +74,11 @@ Each handler is a non-virtual `Screen` method, written once in `src/layers/Scree
 | `CSI n J` | `eraseDisplay` | `eraseInDisplay(EraseMode(n))` | 0 `TO_END` = cursor to end of screen, 1 `TO_START` = start of screen to cursor, 2 `ALL` = whole screen, 3 `SCROLLBACK` = scrollback |
 | `CSI n K` | `eraseLine` | `eraseInLine(EraseMode(n))` | 0 `TO_END` = cursor to end of row, 1 `TO_START` = start of row to cursor, 2 `ALL` = whole row |
 | `CSI n P` | `deleteCharacters` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
-| `CSI ?1049 h` / `l` (also `47`, `1047`): `PrivateMode::ALT_SCREEN_SAVE_CURSOR`, `ALT_SCREEN`, `ALT_SCREEN_CLEAR` | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
+| `CSI ?1049 h` / `l` (also `47`, `1047`): `PrivateMode::ALT_SCREEN_SAVE_CURSOR`, `ALT_SCREEN`, `ALT_SCREEN_CLEAR` | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed, `enterAltScreen`) and back. `1049` also saves the pen in `saved_main_pen` on the way in and restores it on the way out, as xterm's save-cursor does; `47` and `1047` keep the current pen |
+| `CSI … m` (SGR) | `RenderGrid::selectGraphicRendition` | `Screen::setPen` | colours (16, 256, RGB) and attributes for the characters that follow; see [feats/colors.md](feats/colors.md) |
 | `CSI ?1 h` / `l`: `PrivateMode::APP_CURSOR_KEYS` (DECCKM) | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `app_cursor_keys` | arrow keys and alternate-screen wheel rows are sent as `ESC O A`–`D` instead of `ESC [ A`–`D`; `less` and vim turn it on |
+
+Final byte `m` (SGR, colours and attributes) is also handled in `RenderGrid`, by `selectGraphicRendition`, which updates the pen and copies it to both screens with `Screen::setPen`; see [feats/colors.md](feats/colors.md).
 
 Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do. `wxTerminal` reads the cursor-key mode through `RenderGrid::appCursorKeys()` when it builds arrow bytes.
 

@@ -14,7 +14,8 @@
 - [x] Scroll back through history with the mouse wheel / trackpad
 - [x] Cursor
 - [ ] Handle Unicode Characters; cells hold single bytes, so UTF-8 is drawn byte by byte
-- [ ] Run vim properly; the alternate screen works, but colors, scroll regions and insert/delete lines are still missing
+- [x] Colors (16, 256 and RGB) and highlights (bold, dim, italic, underline, inverse, hidden, strikethrough)
+- [ ] Run vim properly; the alternate screen and colors work, but scroll regions and insert/delete lines are still missing
 
 # Useful Readings
 https://tldp.org/HOWTO/Text-Terminal-HOWTO-7.html#ss7.2

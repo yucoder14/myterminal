@@ -5,12 +5,15 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
 #include "values/Constants.h"
+#include "values/Palette.h"
+#include "values/Style.h"
 
 wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,
@@ -18,7 +21,7 @@ wxTerminal::wxTerminal(
 : wxWindow(parent, id, pos, size) {
 
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
-	setBackground(settings);
+	setColors(settings);
 	setFont(settings);
 
 	if (!shell.spawn("/bin/bash", {"bash"})) {
@@ -81,7 +84,6 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 
 	if (gc) {
 		const Screen &screen = grid.getActiveScreen();
-		dc.SetTextForeground(*wxWHITE);
 
 		for (int row = 0; row < grid.getHeight(); row++) {
 			for (int col = 0; col < grid.getWidth(); col++) {
@@ -89,14 +91,53 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 				if (cell == nullptr) {
 					continue;
 				}
-				wxUniChar b(static_cast<int>(cell->keycode));
-				dc.DrawText(b, col * font_width, row * font_height);
+
+				const Style &style = cell->style;
+				wxColour foreground = colour(style.foreground, default_foreground);
+				wxColour background = colour(style.background, default_background);
+				bool fill = style.background.kind != ColorKind::DEFAULT;
+				if (style.inverse) {
+					std::swap(foreground, background);
+					fill = true;
+				}
+				if (style.dim) {
+					foreground = wxColour(
+						(foreground.Red() + background.Red()) / 2,
+						(foreground.Green() + background.Green()) / 2,
+						(foreground.Blue() + background.Blue()) / 2);
+				}
+
+				int x = col * font_width;
+				int y = row * font_height;
+				if (fill) {
+					dc.SetPen(*wxTRANSPARENT_PEN);
+					dc.SetBrush(wxBrush(background));
+					dc.DrawRectangle(x, y, font_width, font_height);
+				}
+				if (cell->keycode != 0 && !style.hidden) {
+					dc.SetFont(fontFor(style.bold, style.italic));
+					dc.SetTextForeground(foreground);
+					dc.DrawText(wxUniChar(static_cast<int>(cell->keycode)), x, y);
+				}
+				if (style.underline || style.strikethrough) {
+					dc.SetPen(wxPen(foreground));
+					if (style.underline) {
+						int line_y = y + font_height * 9 / 10;
+						dc.DrawLine(x, line_y, x + font_width, line_y);
+					}
+					if (style.strikethrough) {
+						int line_y = y + font_height / 2;
+						dc.DrawLine(x, line_y, x + font_width, line_y);
+					}
+				}
 			}
 		}
 
 		int cursor_row, cursor_col;
 		grid.viewCursor(cursor_row, cursor_col);
 		if (cursor_row >= 0 && cursor_row < grid.getHeight()) {
+			dc.SetPen(*wxTRANSPARENT_PEN);
+			dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
 			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
 		}
 
@@ -175,24 +216,26 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 	}
 }
 
-void wxTerminal::setBackground(const Setting &settings) {
-	SetBackgroundColour(wxColour(
-		settings.background.red,
-		settings.background.green,
-		settings.background.blue
-	));
+void wxTerminal::setColors(const Setting &settings) {
+	default_foreground = settings.foreground;
+	default_background = settings.background;
+	SetBackgroundColour(colour(Color{}, default_background));
 	Refresh();
 }
 
 void wxTerminal::setFont(const Setting &settings) {
-	SetFont(wxFont(
+	regular_font = wxFont(
 		settings.fonts.size,
 		wxFONTFAMILY_TELETYPE,
 		wxFONTSTYLE_NORMAL,
 		wxFONTWEIGHT_NORMAL,
 		false,
 		settings.fonts.face_name
-	));
+	);
+	bold_font = regular_font.Bold();
+	italic_font = regular_font.Italic();
+	bold_italic_font = bold_font.Italic();
+	SetFont(regular_font);
 	wxSize dim = GetFont().GetPixelSize();
 	font_height = std::max(1, dim.GetHeight());
 	font_width = std::max(1, dim.GetWidth());
@@ -212,4 +255,47 @@ void wxTerminal::fitGridToWindow() {
 		shell.setWindowSize(grid.getHeight(), grid.getWidth());
 		Refresh();
 	}
+}
+
+wxColour wxTerminal::colour(const Color &color, const Rgb &fallback) const {
+	switch (color.kind) {
+		case ColorKind::DEFAULT:
+			return wxColour(fallback.red, fallback.green, fallback.blue);
+		case ColorKind::RGB:
+			return wxColour(color.red, color.green, color.blue);
+		case ColorKind::INDEXED:
+			break;
+	}
+
+	int index = color.index;
+	if (index < static_cast<int>(ANSI_PALETTE.size())) {
+		const Rgb &rgb = ANSI_PALETTE[index];
+		return wxColour(rgb.red, rgb.green, rgb.blue);
+	}
+	if (index >= GRAYSCALE_FIRST) {
+		int level = GRAYSCALE_BASE + GRAYSCALE_STEP * (index - GRAYSCALE_FIRST);
+		return wxColour(level, level, level);
+	}
+
+	int cube = index - COLOR_CUBE_FIRST;
+	int red = cube / (COLOR_CUBE_SIDE * COLOR_CUBE_SIDE);
+	int green = cube / COLOR_CUBE_SIDE % COLOR_CUBE_SIDE;
+	int blue = cube % COLOR_CUBE_SIDE;
+	auto level = [](int step) {
+		return step == 0 ? 0 : COLOR_CUBE_BASE + COLOR_CUBE_STEP * step;
+	};
+	return wxColour(level(red), level(green), level(blue));
+}
+
+const wxFont &wxTerminal::fontFor(bool bold, bool italic) const {
+	if (bold && italic) {
+		return bold_italic_font;
+	}
+	if (bold) {
+		return bold_font;
+	}
+	if (italic) {
+		return italic_font;
+	}
+	return regular_font;
 }

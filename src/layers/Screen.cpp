@@ -2,6 +2,20 @@
 
 #include "values/EscapeCommand.h"
 
+void Screen::setPen(const Style &style) {
+	pen = style;
+}
+
+const Style &Screen::getPen() const {
+	return pen;
+}
+
+Cell Screen::blankCell() const {
+	Cell blank;
+	blank.style.background = pen.background;
+	return blank;
+}
+
 void Screen::onPrintable(const PtyData &token) {
 	putChar(token.keycode);
 }

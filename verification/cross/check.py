@@ -25,10 +25,19 @@ def build():
     )
 
 
+def random_color(rng):
+    kind = rng.choice([0, 0, 1, 2])
+    if kind == 1:
+        return f"1 {rng.randint(0, 255)} 0 0"
+    if kind == 2:
+        return f"2 {rng.randint(0, 255)} {rng.randint(0, 255)} {rng.randint(0, 255)}"
+    return "0 0 0 0"
+
+
 def random_op(rng):
     kind = rng.choices(
-        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize"],
-        weights=[30, 6, 6, 6, 6, 12, 8, 6, 10, 4],
+        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize", "pen"],
+        weights=[30, 6, 6, 6, 6, 12, 8, 6, 10, 4, 8],
     )[0]
     if kind == "put":
         return f"put {rng.randint(32, 126)}"
@@ -38,6 +47,8 @@ def random_op(rng):
         return f"{kind} {rng.randint(-1, 4)}"
     if kind == "dch":
         return f"dch {rng.randint(0, 8)}"
+    if kind == "pen":
+        return f"pen {random_color(rng)} {random_color(rng)} {rng.randint(0, 127)}"
     if kind == "resize":
         return f"resize {rng.randint(-1, 7)} {rng.randint(-1, 7)}"
     return kind

@@ -7,15 +7,17 @@
 Lean cannot read C++, so there are two separate pieces of evidence:
 
 1. **Proofs about a model.** `verification/Verification/Grid.lean` restates each `Grid` method as a pure Lean function, following the C++ line by line. `verification/Verification/GridProofs.lean` proves theorems about those functions. Lean checks every proof.
-2. **A cross-check that the model matches the C++.** `verification/cross/check.py` runs the same random operation sequences through the Lean model and the real C++ `Grid` and compares the final cells and cursor. This is testing, not proof. It is what ties the theorems to the real code.
+2. **A cross-check that the model matches the C++.** `verification/cross/check.py` runs the same random operation sequences (including random pens: default, palette and RGB colours, attribute bits) through the Lean model and the real C++ `Grid` and compares the final cells, with their styles, and the cursor. This is testing, not proof. It is what ties the theorems to the real code.
 
 ## The model
 
 | C++ | Lean |
 |---|---|
-| `Cell` | `Cell`, with keycode `'\x00'` for empty |
+| `Cell` | `Cell`, with keycode `'\x00'` for empty and a `style : Style` |
+| `Color`, `Style` | `inductive Color` (`default`, `indexed n`, `rgb r g b`) and `structure Style` with the same fields |
+| `Screen::setPen`, `Screen::blankCell` | `Grid.pen`, `Grid.setPen`, `Grid.blankCell` (`Cell.blankWith pen`: keycode 0, the pen's background only) |
 | `EraseMode` | `EraseMode`, plus `other` for any parameter without a name (`EraseMode.ofInt` is the `static_cast`) |
-| `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap` |
+| `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap`, and `pen` (in C++ inherited from `Screen`) |
 | each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `resize`, …) |
 | a call to a public method | `Op`, applied by `Grid.step`; `Grid.run` applies a list of them |
 
@@ -39,7 +41,9 @@ Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int`
 | `deleteChars_prefix` | `DCH n` leaves the cells left of the cursor unchanged |
 | `deleteChars_row_length` | after `DCH n`, every row is still `cols` long |
 | `moveCursor_spec` | `moveCursor` sets the cursor to the clamped target and leaves the cells alone; `clampTo_of_lt`, `clampTo_of_neg` and `clampTo_of_ge` give the three cases |
-| `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor |
+| `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor, with the pen as its style |
+| `blankCell_spec` | an erased cell has keycode 0 and only the pen's background (background color erase); the erase, `deleteChars` and scroll theorems are stated with `g.blankCell` |
+| `setPen_spec` | `setPen` changes only the pen |
 | `reverseIndex_top_cells` | `ESC M` on the top row makes the cells `blank row :: cells.dropLast` and keeps the cursor on row 0 |
 | `reverseIndex_top_shift` | `ESC M` on the top row, cell by cell: row `r + 1` holds what row `r` held, for every `r + 1 < rows` |
 | `reverseIndex_not_top` | `ESC M` below the top row moves the cursor up one row and leaves the cells unchanged |
