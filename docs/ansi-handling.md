@@ -21,7 +21,7 @@ stateDiagram-v2
     Csi --> Normal: letter or '@' → ANSI token (ansicode = pending_ansi)
 ```
 
-- The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are private members of `AnsiParser`, so `Terminal` knows nothing about tokenizing; it only owns an `AnsiParser parser`. Because the parser object lasts across reads, an escape sequence split across two `read()` calls is still recognized.
+- The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are private members of `AnsiParser`, so `wxTerminal` knows nothing about tokenizing; it only owns an `AnsiParser parser`. Because the parser object lasts across reads, an escape sequence split across two `read()` calls is still recognized.
 - `parse(char b)` returns the completed token by value, or `std::nullopt` while a sequence is still in progress. `parse(const std::vector<char> &bytes)` runs every byte through it and returns the completed tokens as a `std::vector<PtyData>`.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - A token is returned only when neither flag is set after the byte, so only complete tokens reach the queue. A control byte arriving inside a sequence is dropped and does not end it.

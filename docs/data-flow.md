@@ -8,7 +8,7 @@
 IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
   └─ MyApp::OnInit()
        └─ new MyFrame("Test")              src/MyFrame.cpp (600×400 wxFrame)
-            └─ new Terminal(this, …)       src/Terminal.cpp
+            └─ new wxTerminal(this, …)     src/wxTerminal.cpp
                  ├─ black background, wxBG_STYLE_PAINT
                  ├─ font: 15 pt teletype → font_width, font_height in pixels
                  ├─ rows = max(1, window_height / font_height), cols likewise
@@ -22,7 +22,7 @@ IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
                  └─ Bind(wxEVT_SIZE  → onResize)
 ```
 
-`MyFrame` puts the `Terminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
+`MyFrame` puts the `wxTerminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
 
 ## Output path: from the shell to the screen
 
@@ -30,7 +30,7 @@ IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
 flowchart LR
     SH[bash, on the pty slave] -->|bytes| PM[Shell: pty master fd]
     PM -->|fd becomes readable| EL[wx event loop / CFRunLoop + kqueue]
-    EL --> RW[Terminal::OnReadWaiting]
+    EL --> RW[wxTerminal::OnReadWaiting]
     RW -->|"read() until EAGAIN"| TOK[AnsiParser::parse]
     TOK -->|"vector&lt;PtyData&gt;, appended"| Q[(deque&lt;PtyData&gt; raw_data)]
     Q --> FMT[RenderGrid::formatRawData]
@@ -39,11 +39,11 @@ flowchart LR
     DISP -->|ANSI| ANSI[applyAnsi → parseAnsiString → Screen methods]
     ANSI --> G
     FMT --> RF["Refresh()"]
-    RF --> PAINT[Terminal::render]
+    RF --> PAINT[wxTerminal::render]
     PAINT -->|cellAt for each visible cell| G
 ```
 
-1. **Wake** (`Terminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
+1. **Wake** (`wxTerminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read** (`Shell::read`). `OnReadWaiting` calls `shell.read(bytes)`. The fd is non-blocking, so `Shell::read` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes its `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and appends the bytes actually read to `bytes`. Once the shell side has closed (EOF or `EIO`), `shell.exited()` becomes true. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
 3. **Tokenize** (`parser.parse(bytes)`). `AnsiParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `AnsiParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
 4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
@@ -53,11 +53,11 @@ flowchart LR
    - `CARRIAGE` → `onCarriageReturn` → `carriageReturn`: moves to the start of the visual row.
    - `NEWLINE` → `onNewline` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
    - `BELL` and `ESCAPE` have no entry in the table, so they are ignored.
-5. **Paint** (`Terminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor.
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor.
 
 ## Input path: from the keyboard to the shell
 
-`Terminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`wxTerminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
@@ -68,7 +68,7 @@ flowchart LR
 
 ## Resize path
 
-`Terminal::onResize` (`wxEVT_SIZE`) works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the cell size has not changed it only calls `event.Skip()`. Otherwise it:
+`wxTerminal::onResize` (`wxEVT_SIZE`) works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the cell size has not changed it only calls `event.Skip()`. Otherwise it:
 
 1. calls `grid.resize(rows, cols)`. On the main screen this only stores the new size, and the next layout reflows the text. On the alternate screen it pads or truncates the grid and clamps the cursor.
 2. calls `shell.setWindowSize(rows, cols)`, which uses `ioctl(TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
@@ -80,4 +80,4 @@ flowchart LR
   1. deletes the event source;
   2. calls `shell.close()`, which sends `SIGHUP` (harmless if the shell is already gone), reaps it with `waitpid` so no zombie is left, and closes the pty fd;
   3. closes the frame, which ends the app.
-- **The window is closed** while the shell is still running. `Terminal::~Terminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.
+- **The window is closed** while the shell is still running. `wxTerminal::~wxTerminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.

@@ -1,4 +1,4 @@
-#include "Terminal.h"
+#include "wxTerminal.h"
 
 #include <algorithm>
 #include <iterator>
@@ -10,7 +10,7 @@
 
 #include "Constants.h"
 
-Terminal::Terminal(
+wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size)
 : wxWindow(parent, id, pos, size) {
 
@@ -41,17 +41,17 @@ Terminal::Terminal(
 		shell.setWindowSize(grid_height, grid_width);
 	}
 
-	this->Bind(wxEVT_PAINT, &Terminal::render, this);
-	this->Bind(wxEVT_CHAR, &Terminal::processKeyPress, this);
-	this->Bind(wxEVT_SIZE, &Terminal::onResize, this);
+	this->Bind(wxEVT_PAINT, &wxTerminal::render, this);
+	this->Bind(wxEVT_CHAR, &wxTerminal::processKeyPress, this);
+	this->Bind(wxEVT_SIZE, &wxTerminal::onResize, this);
 }
 
-Terminal::~Terminal() {
+wxTerminal::~wxTerminal() {
 	delete pty_source;
 	pty_source = nullptr;
 }
 
-void Terminal::OnReadWaiting() {
+void wxTerminal::OnReadWaiting() {
 	if (shell.exited()) {
 		return;
 	}
@@ -67,15 +67,15 @@ void Terminal::OnReadWaiting() {
 	}
 
 	if (shell.exited()) {
-		CallAfter(&Terminal::onShellExit);
+		CallAfter(&wxTerminal::onShellExit);
 	}
 }
 
-void Terminal::OnExceptionWaiting() {
+void wxTerminal::OnExceptionWaiting() {
 	OnReadWaiting();
 }
 
-void Terminal::onShellExit() {
+void wxTerminal::onShellExit() {
 	delete pty_source;
 	pty_source = nullptr;
 
@@ -84,7 +84,7 @@ void Terminal::onShellExit() {
 	GetParent()->Close();
 }
 
-void Terminal::render(wxPaintEvent &WXUNUSED(event)) {
+void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 	wxPaintDC dc(this);
 
 	dc.Clear();
@@ -113,7 +113,7 @@ void Terminal::render(wxPaintEvent &WXUNUSED(event)) {
 	}
 }
 
-void Terminal::processKeyPress(wxKeyEvent &event) {
+void wxTerminal::processKeyPress(wxKeyEvent &event) {
 	std::string out;
 
 	wxChar unicode = event.GetUnicodeKey();
@@ -154,7 +154,7 @@ void Terminal::processKeyPress(wxKeyEvent &event) {
 	shell.write(out);
 }
 
-void Terminal::onResize(wxSizeEvent &event) {
+void wxTerminal::onResize(wxSizeEvent &event) {
 	GetSize(&window_width, &window_height);
 
 	int new_height = std::max(1, window_height / font_height);

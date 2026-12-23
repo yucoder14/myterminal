@@ -3,14 +3,14 @@
 
 #include <wx/wx.h>
 
-#include "Terminal.h"
+#include "wxTerminal.h"
 
 class MyFrame : public wxFrame {
 public:
 	MyFrame(const wxString &title);
 
 private:
-	Terminal *term;
+	wxTerminal *term;
 };
 
 #endif

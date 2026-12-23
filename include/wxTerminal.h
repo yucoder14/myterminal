@@ -1,5 +1,5 @@
-#ifndef MYTERMINAL_TERMINAL_H
-#define MYTERMINAL_TERMINAL_H
+#ifndef MYTERMINAL_WXTERMINAL_H
+#define MYTERMINAL_WXTERMINAL_H
 
 #include <deque>
 
@@ -12,10 +12,10 @@
 #include "RenderGrid.h"
 #include "Shell.h"
 
-class Terminal : public wxWindow, public wxEventLoopSourceHandler {
+class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
 public:
-	Terminal(wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size);
-	~Terminal() override;
+	wxTerminal(wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size);
+	~wxTerminal() override;
 
 	void OnReadWaiting() override;
 	void OnWriteWaiting() override {}
