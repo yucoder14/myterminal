@@ -64,8 +64,8 @@ flowchart LR
 | Key | Bytes sent |
 |---|---|
 | Printable Unicode (≥ 32) | the character |
-| Ctrl + key (`wxMOD_RAW_CONTROL`) | `key − 64`, for example Ctrl-C → 0x03 |
-| Tab, Return | 0x09, 0x0D |
+| Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
+| Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
 | Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/Constants.h`) |
 
 ## Resize path

@@ -104,21 +104,10 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 
 	wxChar unicode = event.GetUnicodeKey();
 	if (unicode != WXK_NONE) {
-		if (unicode >= 32) {
-			if (event.GetModifiers() == wxMOD_RAW_CONTROL) {
-				out.push_back(static_cast<char>(unicode - 64));
-			} else {
-				out.push_back(static_cast<char>(unicode));
-			}
+		if (event.GetModifiers() == wxMOD_RAW_CONTROL && unicode >= '@' && unicode <= '~') {
+			out.push_back(static_cast<char>(unicode & CONTROL_MASK));
 		} else {
-			switch (unicode) {
-				case WXK_TAB:
-					out.push_back(static_cast<char>(WXK_TAB));
-					break;
-				case WXK_RETURN:
-					out.push_back(static_cast<char>(WXK_RETURN));
-					break;
-			}
+			out.push_back(static_cast<char>(unicode));
 		}
 	} else {
 		switch (event.GetKeyCode()) {
