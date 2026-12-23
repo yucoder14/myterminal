@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 myterminal is a C++17 terminal emulator for macOS, built on wxWidgets 3.3 and a POSIX pty.
 
 ## Read before starting work
@@ -10,12 +12,21 @@ At the start of every session, read these three files before you change any code
 2. `ARCHITECTURE.md`: the layers (GUI, controller and view, shell, parsing, model), how they connect, and the key design decisions. It links to the detailed documents in `docs/`.
 3. `MAP.md`: every class, function, enum and constant, with the file and line where it is declared and defined. Use it to jump straight to the code.
 
+Before you fix a bug or add a feature, check `docs/known-issues.md`: it may already describe the gap. `notes.md` is the research log.
+
+## Layer rule
+
+Only `MyApp`, `MyFrame` and `wxTerminal` may include wxWidgets headers. The shell (`Shell`), parsing (`PtyParser`, `ParsedAnsi`) and model (`RenderGrid`, `Screen`, `LineBuffer`, `Grid`, `Cell`, `Setting`) layers use only the standard library and POSIX. Keep them that way.
+
 ## Keep them current
 
 - After any change that adds, removes, renames or moves a class, function, enum or constant, update `MAP.md`. Line numbers shift whenever code above them changes, so re-check the line numbers of the files you edited.
 - When a design or convention changes, update the matching file in `docs/` and, if the change affects the layers or key decisions, `ARCHITECTURE.md`.
+- When you fix something listed in `docs/known-issues.md`, remove it from that file.
 
 ## Build and run
+
+Needs wxWidgets (`brew install wxWidgets`).
 
 ```
 cmake -B build
@@ -23,7 +34,10 @@ cmake --build build
 ./build/myterminal
 ```
 
-Always build out of source into `build/`. Never commit the generated CMake files or the `myterminal` binary in the repository root.
+- Always build out of source into `build/`. Never commit the generated CMake files or the `myterminal` binary in the repository root.
+- The default build type is Debug. Sources are picked up by a glob over `src/*.cpp`, so new `.cpp` files need no CMake edit.
+- `build/compile_commands.json` is exported for clangd.
+- There is no test suite and no linter. To verify a change, build it and run the app.
 
 ## Working agreements
 
