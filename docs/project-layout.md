@@ -13,7 +13,7 @@ docs/                 detailed design documentation
 include/              all headers
   main.h              MyApp: the wxApp entry point
   frame.h             MyFrame: the top-level window
-  terminal.h          Terminal: the widget (pty, input, timer, painting)
+  terminal.h          Terminal: the widget (pty, input, event-driven reads, painting)
   backend.h           Cell, Grid, RenderGrid: the screen model
   ptyData.h           PtyData and PtyDataType: tokens produced from the pty bytes
   ansi.h              ParsedAnsi and parseAnsiString: the CSI sequence parser
@@ -21,7 +21,7 @@ include/              all headers
 src/                  one or more .cpp files per header
   main.cpp            MyApp::OnInit
   frame.cpp           MyFrame constructor
-  terminal.cpp        Terminal: shell spawn, read, key input, timer, render, resize
+  terminal.cpp        Terminal: shell spawn, fd event source, read, key input, render, resize, shell exit
   ptyData.cpp         getPtyData: byte-level tokenizer
   ansi.cpp            parseAnsiString
   grid.cpp            Grid

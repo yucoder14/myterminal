@@ -6,10 +6,8 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Input and output
 
-- **Tokenizer state is reset on every read.** `esc`, `csi` and `tmp` are locals in `Terminal::readFromPty`, so an escape sequence split across two `read()` calls is lost or garbled. They should become `Terminal` members.
 - **`processKeyPress` uses a fixed `char out[10]`** with `std::strncpy`. It was flagged as an overflow risk and should become a `std::string` or `std::vector<char>`.
 - **`spawnShell` calls `execvp` with an empty `argv`** (no `argv[0]`). The return value of `write()` is not checked.
-- **The 1 ms timer** keeps the process awake. An event-driven read (a `wxSocket` wrapper around the fd, or a dedicated reader thread that posts events) would remove the polling.
 
 ## Screen model
 

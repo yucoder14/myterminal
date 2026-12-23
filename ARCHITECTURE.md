@@ -11,7 +11,7 @@ The program has four layers. Each layer depends only on the layers below it.
 | Layer | Types and functions | Depends on | Responsibility |
 |---|---|---|---|
 | **GUI shell** | `MyApp`, `MyFrame` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `Terminal` (a `wxWindow`) | wx, POSIX, model | Own the pty and the shell process, poll for output, send keystrokes, paint cells |
+| **Controller / view** | `Terminal` (a `wxWindow`) | wx, POSIX, model | Own the pty and the shell process, read output when the pty is readable, send keystrokes, paint cells |
 | **Parsing** | `getPtyData`, `parseAnsiString` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
 | **Model** | `Grid`, `RenderGrid`, `Cell` | parsing types, standard library | Hold the screen contents, the caret, the scrollback and the alternate screen |
 
@@ -24,8 +24,9 @@ flowchart LR
     KB[keyboard] --> PK[Terminal::processKeyPress]
     PK -->|write| PTY[(pty master fd)]
     PTY <--> SH[bash]
-    TM[wxTimer 1 ms → Terminal::onTimer] -->|select, read| PTY
-    TM --> TOK[getPtyData tokenizer]
+    EL[wx event loop: kqueue watches the fd] -->|readable| RW[Terminal::OnReadWaiting]
+    RW -->|non-blocking read| PTY
+    RW --> TOK[getPtyData tokenizer]
     TOK --> Q[(deque&lt;PtyData&gt;)]
     Q --> RG[RenderGrid]
     RG --> G[(Grid: main / alt)]
@@ -33,14 +34,14 @@ flowchart LR
     G --> R[Terminal::render]
 ```
 
-- **Output:** a timer polls the pty. Bytes are turned into tokens, the tokens are applied to the active grid, and the grid is repainted.
+- **Output:** the wx event loop wakes the app only when the pty has data. Bytes are turned into tokens, the tokens are applied to the active grid, and the grid is repainted.
 - **Input:** keystrokes are translated into bytes and written to the pty. Nothing is drawn until the shell echoes it back.
-- **Concurrency:** a single thread runs everything on the wx event loop. Nothing is shared between threads, so no locks are needed.
+- **Concurrency:** a single thread runs everything on the wx event loop. Nothing is shared between threads, so no locks are needed. The app does not wake up while idle.
 
 ## Key architectural decisions
 
 - The model is kept separate from the view (`Cell`, `Grid` and `RenderGrid` have no dependency on wx).
-- The pty is polled from a single thread instead of being read by a reader thread.
+- Pty reads are event-driven: the fd is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type is dispatched with a `switch`.
 - Scrollback and the visible screen are one growing buffer, with an offset (`row_top`) to the first visible row.
 - The alternate screen is a second `Grid`, chosen by swapping a pointer.

@@ -10,11 +10,11 @@
 | Functions and methods | `camelCase` | `getPtyData`, `setNewline`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
 | Member variables | `snake_case` | `render_caret_x`, `row_top`, `pty_master` |
-| Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `RENDER_TIMER_ID`, `CARRIAGE` |
+| Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_BACKEND_H` |
 
-- **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`). Calls into the wx API and wx macros keep their own names.
-- **Event handlers** are named `on<Event>` (`onTimer`, `onResize`). `render` and `processKeyPress` say what they do instead.
+- **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `Terminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
+- **Event handlers** are named `on<Event>` (`onResize`, `onShellExit`). `render` and `processKeyPress` say what they do instead.
 - **Parameters** should not shadow members. Give them a distinct name (`master_fd`, not `pty_master`).
 
 ## Headers

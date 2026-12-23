@@ -17,13 +17,13 @@ stateDiagram-v2
     Normal --> Esc: 0x1B
     Esc --> Csi: '['
     Esc --> Normal: other byte → ESCAPE token
-    Csi --> Csi: parameter byte (appended to tmp)
-    Csi --> Normal: letter or '@' → ANSI token (ansicode = tmp)
+    Csi --> Csi: parameter byte (appended to pending_ansi)
+    Csi --> Normal: letter or '@' → ANSI token (ansicode = pending_ansi)
 ```
 
-- The state is two flags, `esc` and `csi`, plus a `std::vector<char> tmp`. The caller passes them in by pointer.
+- The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are `Terminal` members, passed to `getPtyData` by pointer. Because they last across calls, an escape sequence split across two `read()` calls is still recognized.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
-- `Terminal::readFromPty` pushes a token onto the queue only when neither flag is set, so only complete tokens are queued.
+- `Terminal::tokenizeBytes` pushes a token onto the queue only when neither flag is set, so only complete tokens are queued.
 - The byte constants (`BELL_CHAR`, `ESCAPE_CHAR`, and so on) and the `PtyDataType` enum are in `include/ptyData.h`.
 
 ## CSI parser

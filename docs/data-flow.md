@@ -16,8 +16,11 @@ IMPLEMENT_APP(MyApp)                       src/main.cpp
                  ├─ spawnShell(): forkpty(); the child calls execvp("/bin/bash")
                  ├─ Bind(wxEVT_PAINT → render)
                  ├─ Bind(wxEVT_CHAR  → processKeyPress)
-                 ├─ Bind(wxEVT_SIZE  → onResize)
-                 └─ wxTimer(1 ms), Bind(wxEVT_TIMER → onTimer)
+                 ├─ make pty_master non-blocking (fcntl O_NONBLOCK)
+                 ├─ AddSourceForFD(pty_master, this, INPUT | EXCEPTION)
+                 ├─ Bind(wxEVT_PAINT → render)
+                 ├─ Bind(wxEVT_CHAR  → processKeyPress)
+                 └─ Bind(wxEVT_SIZE  → onResize)
 ```
 
 `MyFrame` puts the `Terminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
@@ -27,11 +30,10 @@ IMPLEMENT_APP(MyApp)                       src/main.cpp
 ```mermaid
 flowchart LR
     SH[bash, on the pty slave] -->|bytes| PM[pty_master fd]
-    T[wxTimer, every 1 ms] --> TM[Terminal::onTimer]
-    TM -->|"waitpid(WNOHANG): shell still alive?"| SEL["select(pty_master, timeout 0)"]
-    SEL -->|readable| RD[Terminal::readFromPty]
-    PM --> RD
-    RD -->|each byte| TOK[getPtyData tokenizer]
+    PM -->|fd becomes readable| EL[wx event loop / CFRunLoop + kqueue]
+    EL --> RW[Terminal::OnReadWaiting]
+    RW -->|"read() until EAGAIN"| TB[Terminal::tokenizeBytes]
+    TB -->|each byte| TOK[getPtyData tokenizer]
     TOK -->|complete PtyData| Q[(deque&lt;PtyData&gt; raw_data)]
     Q --> FMT[RenderGrid::formatRawData]
     FMT --> DISP[RenderGrid::setRenderGridElement]
@@ -43,9 +45,9 @@ flowchart LR
     PAINT -->|getRenderGridElement for each visible cell| G
 ```
 
-1. **Poll** (`Terminal::onTimer`). Every timer tick runs `waitpid(shell_pid, WNOHANG)`. If the shell has exited, the timer stops. Otherwise a zero-timeout `select()` checks whether `pty_master` has bytes waiting.
-2. **Read** (`Terminal::readFromPty`). Up to 64 KiB is read into the `buf` member.
-3. **Tokenize** (`getPtyData`). Each byte is turned into a `PtyData` token, and complete tokens are pushed onto `raw_data`. See [ansi-handling.md](ansi-handling.md).
+1. **Wake** (`Terminal::OnReadWaiting`). `pty_master` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
+2. **Read**. The fd is non-blocking, so `OnReadWaiting` calls `read()` into the 64 KiB `buf` member until it returns `EAGAIN`. One wake-up drains everything that is available.
+3. **Tokenize** (`Terminal::tokenizeBytes` → `getPtyData`). Each byte is turned into a `PtyData` token, and complete tokens are pushed onto `raw_data`. The tokenizer state is kept in `Terminal` members, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
 4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `setRenderGridElement` dispatches each token on its `type`:
    - `PRINTABLE` → `setPrintable`: write the cell and advance the caret. At the right edge it wraps: it calls `setNewline` and sets `line_break` on the cell, marking a soft wrap.
    - `BACKSPACE` → `setBackspace`: move the caret left.
@@ -54,7 +56,7 @@ flowchart LR
    - `NEWLINE` → `setNewline`: move down one row. When the caret passes the last row, a row is appended and the screen scrolls. See [screen-model.md](screen-model.md).
    - `ANSI` → `setAnsi`. See [ansi-handling.md](ansi-handling.md).
    - `BELL` and `ESCAPE` are recognized and ignored.
-5. **Paint** (`Terminal::render`). `Refresh()` queues a paint event. `render` clears the device context and walks the visible rows and columns. For each cell it calls `getRenderGridElement(i, j)`, which adds `row_top`, and draws the character with `DrawText` at `(col × font_width, row × font_height)`. Cells marked as soft wraps are drawn in red as a debugging aid. Finally it draws a filled rectangle at the render caret to show the cursor.
+5. **Paint** (`Terminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` clears the device context and walks the visible rows and columns. For each cell it calls `getRenderGridElement(i, j)`, which adds `row_top`, and draws the character with `DrawText` at `(col × font_width, row × font_height)`. Cells marked as soft wraps are drawn in red as a debugging aid. Finally it draws a filled rectangle at the render caret to show the cursor.
 
 ## Input path: from the keyboard to the shell
 
@@ -70,3 +72,12 @@ flowchart LR
 ## Resize path
 
 `Terminal::onResize` (`wxEVT_SIZE`) works out the new rows and columns from the window size and the font size. It calls `grid.resizeRenderGrid` and tells the shell the new size with `ioctl(pty_master, TIOCSWINSZ)`, which makes the kernel send `SIGWINCH` to the shell.
+
+## Shell exit and shutdown
+
+- **The shell exits** (for example the user types `exit`). On macOS, `read()` on the master side then returns `0` or fails with `EIO`, and `OnReadWaiting` sets `shell_exited`. `OnExceptionWaiting` does the same if the event loop reports an exception on the fd. `onShellExit` is scheduled with `CallAfter`, so the event source is never deleted from inside its own callback. `onShellExit` then:
+  1. deletes the event source;
+  2. reaps the shell with `waitpid`, so no zombie process is left;
+  3. closes `pty_master`;
+  4. closes the frame, which ends the app.
+- **The window is closed** while the shell is still running. `Terminal::~Terminal` deletes the event source before the handler goes away, sends `SIGHUP` to the shell, reaps it and closes the fd.

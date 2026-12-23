@@ -1,10 +1,12 @@
 #include "terminal.h"
 
+#include <cerrno>
+#include <csignal>
 #include <cstring>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/ioctl.h>
-#include <sys/select.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <util.h>
@@ -44,15 +46,28 @@ Terminal::Terminal(
 
 	if (fork_status == -1) {
 		Close(true);
+	} else {
+		fcntl(pty_master, F_SETFL, fcntl(pty_master, F_GETFL) | O_NONBLOCK);
+		pty_source = wxEventLoopBase::AddSourceForFD(
+				pty_master, this, wxEVENT_SOURCE_INPUT | wxEVENT_SOURCE_EXCEPTION);
 	}
 
 	this->Bind(wxEVT_PAINT, &Terminal::render, this);
 	this->Bind(wxEVT_CHAR, &Terminal::processKeyPress, this);
 	this->Bind(wxEVT_SIZE, &Terminal::onResize, this);
+}
 
-	render_timer = new wxTimer(this, RENDER_TIMER_ID);
-	this->Bind(wxEVT_TIMER, &Terminal::onTimer, this);
-	render_timer->Start(1);
+Terminal::~Terminal() {
+	delete pty_source;
+	pty_source = nullptr;
+
+	if (!shell_exited && shell_pid > 0) {
+		kill(shell_pid, SIGHUP);
+		waitpid(shell_pid, &shell_status, 0);
+	}
+	if (pty_master >= 0) {
+		close(pty_master);
+	}
 }
 
 int Terminal::spawnShell(
@@ -71,18 +86,59 @@ int Terminal::spawnShell(
 	return 1;
 }
 
-void Terminal::readFromPty(int master_fd, std::deque<PtyData> *queue) {
-	int bytes_read = read(master_fd, buf, sizeof(buf));
+void Terminal::OnReadWaiting() {
+	if (shell_exited) {
+		return;
+	}
 
-	std::vector<char> tmp;
+	bool got_data = false;
+	while (true) {
+		ssize_t bytes_read = read(pty_master, buf, sizeof(buf));
+		if (bytes_read > 0) {
+			tokenizeBytes(buf, bytes_read, &raw_data);
+			got_data = true;
+			continue;
+		}
+		if (bytes_read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			break;
+		}
+		if (bytes_read < 0 && errno == EINTR) {
+			continue;
+		}
+		shell_exited = true;
+		CallAfter(&Terminal::onShellExit);
+		break;
+	}
 
-	bool esc = false;
-	bool csi = false;
+	if (got_data) {
+		grid.formatRawData(&raw_data);
+		Refresh();
+	}
+}
 
-	for (int i = 0; i < bytes_read; i++) {
+void Terminal::OnExceptionWaiting() {
+	if (!shell_exited) {
+		shell_exited = true;
+		CallAfter(&Terminal::onShellExit);
+	}
+}
+
+void Terminal::onShellExit() {
+	delete pty_source;
+	pty_source = nullptr;
+
+	waitpid(shell_pid, &shell_status, 0);
+	close(pty_master);
+	pty_master = -1;
+
+	GetParent()->Close();
+}
+
+void Terminal::tokenizeBytes(const char *bytes, int count, std::deque<PtyData> *queue) {
+	for (int i = 0; i < count; i++) {
 		PtyData data;
-		char b = buf[i];
-		getPtyData(&data, b, &tmp, &esc, &csi);
+		char b = bytes[i];
+		getPtyData(&data, b, &pending_ansi, &esc, &csi);
 		if (!esc && !csi) {
 			queue->push_back(data);
 		}
@@ -177,29 +233,6 @@ void Terminal::processKeyPress(wxKeyEvent &event) {
 	}	
 
 	write(pty_master, &out, (size_t) size);
-}
-
-void Terminal::onTimer(wxTimerEvent &event) {
-	int status, row, col;
-	if (waitpid(shell_pid, &status, WNOHANG) != shell_pid) {
-		fd_set reading;
-		struct timeval timeout;
-
-		FD_ZERO(&reading);
-		FD_SET(pty_master, &reading);
-		std::memset(&timeout, 0, sizeof(timeout));
-
-		int rc = select(pty_master + 1, &reading, nullptr, nullptr, &timeout);
-		if (rc > 0) {
-			if (FD_ISSET(pty_master, &reading)) {
-				readFromPty(pty_master, &raw_data);
-				grid.formatRawData(&raw_data);
-				Refresh();
-			}
-		}
-	} else {
-		render_timer->Stop();
-	}
 }
 
 void Terminal::onResize(wxSizeEvent &event) {
