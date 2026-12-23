@@ -1,8 +1,9 @@
 #include "terminal.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
-#include <cstring>
+#include <string>
 #include <vector>
 
 #include <fcntl.h>
@@ -39,10 +40,7 @@ Terminal::Terminal(
 	grid_width = window_width / font_width;
 	grid.resizeRenderGrid(grid_height, grid_width);	
 
-	const char *shell_path = "/bin/bash";
-	const char *argv[] = {NULL};
-	int fork_status = spawnShell(
-			&pty_master, &shell_pid, shell_path, const_cast<char **>(argv));
+	int fork_status = spawnShell(&pty_master, &shell_pid, "/bin/bash", {"bash"});
 
 	if (fork_status == -1) {
 		Close(true);
@@ -71,16 +69,24 @@ Terminal::~Terminal() {
 }
 
 int Terminal::spawnShell(
-	int *master_fd, int *child_pid, const char *shell_path, char *argv[]) {
+	int *master_fd, int *child_pid, const std::string &shell_path,
+	const std::vector<std::string> &args) {
 	*child_pid = forkpty(master_fd, nullptr, nullptr, nullptr);
 
-	switch (*child_pid) {
-		case -1:
-			return -1;
-			break;
-		case 0:
-			execvp(shell_path, argv);
-			return 1;
+	if (*child_pid == -1) {
+		return -1;
+	}
+
+	if (*child_pid == 0) {
+		std::vector<std::string> arg_copies(args);
+		std::vector<char *> argv;
+		for (std::string &arg : arg_copies) {
+			argv.push_back(arg.data());
+		}
+		argv.push_back(nullptr);
+
+		execvp(shell_path.c_str(), argv.data());
+		_exit(127);
 	}
 
 	return 1;
@@ -93,9 +99,14 @@ void Terminal::OnReadWaiting() {
 
 	bool got_data = false;
 	while (true) {
-		ssize_t bytes_read = read(pty_master, buf, sizeof(buf));
+		int available = 0;
+		ioctl(pty_master, FIONREAD, &available);
+		read_buffer.resize(std::max<std::size_t>(available, MIN_READ_SIZE));
+
+		ssize_t bytes_read = read(pty_master, read_buffer.data(), read_buffer.size());
 		if (bytes_read > 0) {
-			tokenizeBytes(buf, bytes_read, &raw_data);
+			read_buffer.resize(bytes_read);
+			tokenizeBytes(read_buffer, &raw_data);
 			got_data = true;
 			continue;
 		}
@@ -134,10 +145,9 @@ void Terminal::onShellExit() {
 	GetParent()->Close();
 }
 
-void Terminal::tokenizeBytes(const char *bytes, int count, std::deque<PtyData> *queue) {
-	for (int i = 0; i < count; i++) {
+void Terminal::tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> *queue) {
+	for (char b : bytes) {
 		PtyData data;
-		char b = bytes[i];
 		getPtyData(&data, b, &pending_ansi, &esc, &csi);
 		if (!esc && !csi) {
 			queue->push_back(data);
@@ -187,52 +197,46 @@ void Terminal::render(wxPaintEvent &WXUNUSED(event)) {
 }
 
 void Terminal::processKeyPress(wxKeyEvent &event) {
-	int size = 0;
-	char out[10];
+	std::string out;
 
 	wxChar unicode = event.GetUnicodeKey();
 	if (unicode != WXK_NONE) {
 		if (unicode >= 32) {
 			if (event.GetModifiers() == wxMOD_RAW_CONTROL) {
-				out[0] = unicode - 64;
-			} else {	
-				out[0] = unicode;
-			}	
-			size++;
+				out.push_back(static_cast<char>(unicode - 64));
+			} else {
+				out.push_back(static_cast<char>(unicode));
+			}
 		} else {
-			 switch(unicode) {
-				 case WXK_TAB:
-					out[0] = WXK_TAB;
-					size++;
+			switch (unicode) {
+				case WXK_TAB:
+					out.push_back(static_cast<char>(WXK_TAB));
 					break;
 				case WXK_RETURN:
-					out[0] = WXK_RETURN;
-					size++;
+					out.push_back(static_cast<char>(WXK_RETURN));
 					break;
 			}
-		}	
-	} else {	
-		switch(event.GetKeyCode()) {
+		}
+	} else {
+		switch (event.GetKeyCode()) {
 			case WXK_UP:
-				size+=3;
-				std::strncpy(out, ARROW_UP, size);
+				out += ARROW_UP;
 				break;
 			case WXK_DOWN:
-				size+=3;
-				std::strncpy(out, ARROW_DOWN, size);
+				out += ARROW_DOWN;
 				break;
 			case WXK_RIGHT:
-				size+=3;
-				std::strncpy(out, ARROW_RIGHT, size);
+				out += ARROW_RIGHT;
 				break;
 			case WXK_LEFT:
-				size+=3;
-				std::strncpy(out, ARROW_LEFT, size);
+				out += ARROW_LEFT;
 				break;
-		}	
-	}	
+		}
+	}
 
-	write(pty_master, &out, (size_t) size);
+	if (!out.empty()) {
+		write(pty_master, out.data(), out.size());
+	}
 }
 
 void Terminal::onResize(wxSizeEvent &event) {

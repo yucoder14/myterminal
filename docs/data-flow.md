@@ -13,7 +13,7 @@ IMPLEMENT_APP(MyApp)                       src/main.cpp
                  ├─ font: 15 pt teletype → font_width, font_height in pixels
                  ├─ rows = window_height / font_height, cols = window_width / font_width
                  ├─ grid.resizeRenderGrid(rows, cols)
-                 ├─ spawnShell(): forkpty(); the child calls execvp("/bin/bash")
+                 ├─ spawnShell("/bin/bash", {"bash"}): forkpty(); the child calls execvp
                  ├─ Bind(wxEVT_PAINT → render)
                  ├─ Bind(wxEVT_CHAR  → processKeyPress)
                  ├─ make pty_master non-blocking (fcntl O_NONBLOCK)
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 1. **Wake** (`Terminal::OnReadWaiting`). `pty_master` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
-2. **Read**. The fd is non-blocking, so `OnReadWaiting` calls `read()` into the 64 KiB `buf` member until it returns `EAGAIN`. One wake-up drains everything that is available.
+2. **Read**. The fd is non-blocking, so `OnReadWaiting` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes the `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and shrinks it to the number of bytes actually read. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
 3. **Tokenize** (`Terminal::tokenizeBytes` → `getPtyData`). Each byte is turned into a `PtyData` token, and complete tokens are pushed onto `raw_data`. The tokenizer state is kept in `Terminal` members, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
 4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `setRenderGridElement` dispatches each token on its `type`:
    - `PRINTABLE` → `setPrintable`: write the cell and advance the caret. At the right edge it wraps: it calls `setNewline` and sets `line_break` on the cell, marking a soft wrap.
@@ -60,14 +60,14 @@ flowchart LR
 
 ## Input path: from the keyboard to the shell
 
-`Terminal::processKeyPress` (`wxEVT_CHAR`) translates each key event into bytes and `write()`s them to `pty_master`. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`Terminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and `write()`s them to `pty_master`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
 | Printable Unicode (≥ 32) | the character |
 | Ctrl + key (`wxMOD_RAW_CONTROL`) | `key − 64`, for example Ctrl-C → 0x03 |
 | Tab, Return | 0x09, 0x0D |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT` in `include/constants.h`) |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/constants.h`) |
 
 ## Resize path
 

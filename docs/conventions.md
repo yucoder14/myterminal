@@ -33,6 +33,7 @@
 ## Formatting
 
 - Indent with tabs.
+- **No fixed-size buffers.** Do not use C arrays (`char buf[N]`, `const char X[] = "…"`, `const char *argv[] = {…}`) or C string and memory functions (`strncpy`, `memcpy`, `memset`). Use `std::vector` for byte buffers that grow at run time, `std::string` for text that is built up, and `constexpr std::string_view` for constant strings. When a POSIX call needs raw memory, pass `vec.data()` and `vec.size()`.
 - Write pointers and references next to the name: `PtyData *data`, `wxKeyEvent &event`.
 
 ## Comments

@@ -6,8 +6,7 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Input and output
 
-- **`processKeyPress` uses a fixed `char out[10]`** with `std::strncpy`. It was flagged as an overflow risk and should become a `std::string` or `std::vector<char>`.
-- **`spawnShell` calls `execvp` with an empty `argv`** (no `argv[0]`). The return value of `write()` is not checked.
+- **The return value of `write()` is not checked** in `processKeyPress`, so a partial or failed write to the pty is silently dropped.
 
 ## Screen model
 

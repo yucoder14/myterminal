@@ -1,7 +1,9 @@
 #ifndef MYTERMINAL_TERMINAL_H
 #define MYTERMINAL_TERMINAL_H
 
+#include <cstddef>
 #include <deque>
+#include <string>
 #include <vector>
 
 #include <wx/wx.h>
@@ -20,8 +22,10 @@ public:
 	void OnWriteWaiting() override {}
 	void OnExceptionWaiting() override;
 
-	void tokenizeBytes(const char *bytes, int count, std::deque<PtyData> *queue);
-	int spawnShell(int *master_fd, int *child_pid, const char *shell_path, char *argv[]);
+	static constexpr std::size_t MIN_READ_SIZE = 4096;
+
+	void tokenizeBytes(const std::vector<char> &bytes, std::deque<PtyData> *queue);
+	int spawnShell(int *master_fd, int *child_pid, const std::string &shell_path, const std::vector<std::string> &args);
 
 	void render(wxPaintEvent &event);
 	void processKeyPress(wxKeyEvent &event);
@@ -54,7 +58,7 @@ private:
 	bool esc = false;
 	bool csi = false;
 
-	char buf[65536];
+	std::vector<char> read_buffer;
 };
 
 #endif
