@@ -110,3 +110,5 @@ a2e5d1e,2026-12-23,35,2248,1898,102128,265640,feat: render colors and highlights
 15a06f1,2026-12-23,33,2928,2492,109524,289496,refactor: move scrolling into a Viewport layer between wxTerminal and RenderGrid
 6f053a6,2026-12-23,33,2928,2492,109524,289496,chore: track code and binary size per commit with tools/metrics.sh
 d10f556,2026-12-23,35,3039,2584,112000,290824,refactor: put a wx-free Terminal facade between wxTerminal and the model
+3e2b713,2026-12-23,35,3039,2584,112000,290824,docs: note that held keys without accent variants do not repeat
+bcdd26f,2026-12-23,38,3482,2982,130104,311592,feat: decode UTF-8 and draw wide characters and combining marks

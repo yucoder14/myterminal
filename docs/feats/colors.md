@@ -16,17 +16,17 @@ sequenceDiagram
     participant RG as RenderGrid
     participant S as Screen (LineBuffer or Grid)
     participant T as wxTerminal
-    SH->>P: ESC [ 1 ; 3 1 m
-    P->>RG: ANSI token "1;31m"
-    RG->>RG: applyAnsi: mode 'm' -> pen.selectGraphicRendition (Pen)
+    SH->>P: ESC [ 1 #59; 3 1 m
+    P->>RG: ANSI token "1#59;31m"
+    RG->>RG: applyAnsi: mode 'm' → pen.selectGraphicRendition (Pen)
     RG->>S: setPen(pen) on both screens
     SH->>P: text
     P->>RG: PRINTABLE tokens
-    RG->>S: onPrintable -> putChar writes the character with getPen()
+    RG->>S: onPrintable → putChar writes the character with getPen()
     SH->>P: ESC [ K
     RG->>S: eraseInLine fills with blankCell() (pen background only)
     T->>S: render: cellAt(row, col)
-    T->>T: colour() resolves Color -> wxColour, draw background, glyph, lines
+    T->>T: colour() resolves Color → wxColour, draw background, glyph, lines
 ```
 
 ## Step by step

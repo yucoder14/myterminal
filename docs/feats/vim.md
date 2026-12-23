@@ -31,15 +31,15 @@ sequenceDiagram
     participant RG as RenderGrid
     participant S as Screen
     participant G as Grid
-    V->>P: ESC [ 1 ; 11 r
-    P->>RG: ANSI token "1;11r"
+    V->>P: ESC [ 1 #59; 11 r
+    P->>RG: ANSI token "1#59;11r"
     RG->>S: CSI_HANDLERS['r'] = setMargins
     S->>G: setScrollRegion(0, 10)
     G->>G: top_margin = 0, bottom_margin = 10, cursor home
-    V->>P: ESC [ 11 ; 1 H, LF
+    V->>P: ESC [ 11 #59; 1 H, LF
     RG->>G: lineFeed on bottom_margin
     G->>G: shiftUp(top_margin, 1): rows 0–10 move up, row 10 blank, row 11 (status line) stays
-    V->>P: ESC [ 5 ; 1 H, ESC [ 3 M
+    V->>P: ESC [ 5 #59; 1 H, ESC [ 3 M
     RG->>S: deleteLines
     S->>G: deleteRows(3): shiftUp(4, 3) inside the region
 ```
@@ -64,10 +64,10 @@ sequenceDiagram
     V->>T: ESC [ 6 n (via the pty)
     T->>TE: feed(bytes)
     TE->>RG: formatRawData
-    RG->>RG: applyAnsi → answerRequest → reportStatus: replies += ESC [ row ; col R
+    RG->>RG: applyAnsi → answerRequest → reportStatus: replies += ESC [ row #59; col R
     TE->>RG: takeReplies()
-    TE-->>T: ESC [ 12 ; 1 R
-    T->>V: shell.write(ESC [ 12 ; 1 R)
+    TE-->>T: ESC [ 12 #59; 1 R
+    T->>V: shell.write(ESC [ 12 #59; 1 R)
 ```
 
 `RenderGrid::applyAnsi` calls `answerRequest` before it ignores prefixed sequences. Final byte `n` without a prefix goes to `reportStatus`: `CSI 6 n` (`DeviceReport::CURSOR_POSITION`) appends `CSI row ; col R` with the active screen's cursor, 1-based; `CSI 5 n` (`DeviceReport::STATUS`) appends `ESC [ 0 n`. Final byte `c` goes to `reportAttributes`: `CSI c` appends `ESC [ ? 1 ; 2 c` (`PRIMARY_ATTRIBUTES_REPLY`) and `CSI > c` appends `ESC [ > 0 ; 10 ; 0 c` (`SECONDARY_ATTRIBUTES_REPLY`).
@@ -88,10 +88,10 @@ sequenceDiagram
     T->>TE: mouseReporting()
     T->>TE: onMouseButton → mouseButton(LEFT, pointerAt(event), false)
     TE->>TE: mouseReport(LEFT)
-    TE-->>T: ESC [ < 0 ; col ; row M
-    T->>V: shell.write(ESC [ < 0 ; col ; row M)
+    TE-->>T: ESC [ < 0 #59; col #59; row M
+    T->>V: shell.write(ESC [ < 0 #59; col #59; row M)
     U->>T: release
-    T->>V: shell.write(ESC [ < 0 ; col ; row m)
+    T->>V: shell.write(ESC [ < 0 #59; col #59; row m)
 ```
 
 1. **Modes** (`RenderGrid::setPrivateMode`). `CSI ?1000 h` sets `mouse_tracking` to `MouseTracking::PRESS` (presses and releases), `?1002 h` to `DRAG` (also motion while a button is held) and `?1003 h` to `MOTION` (all motion). `l` of any of them turns reporting off. `?1006 h` sets `mouse_sgr`, the encoding.

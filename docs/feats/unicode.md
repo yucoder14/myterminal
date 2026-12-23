@@ -28,7 +28,7 @@ sequenceDiagram
     end
     W->>T: cellAt(row, col)
     T-->>W: Cell (keycode, width, combining)
-    W->>W: draw keycode + marks, 1 or 2 columns wide; skip SPACER cells
+    W->>W: draw keycode + marks, 1 or 2 columns wide, skipping SPACER cells
 ```
 
 ## Step by step

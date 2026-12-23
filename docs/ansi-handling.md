@@ -14,7 +14,7 @@ stateDiagram-v2
     [*] --> Normal
     Normal --> Normal: control byte → BELL/BACKSPACE/TAB/NEWLINE/CARRIAGE token
     Normal --> Normal: other ASCII byte → PRINTABLE token
-    Normal --> Normal: byte ≥ 0x80 → Utf8Codec::decode, PRINTABLE token when a code point is complete
+    Normal --> Normal: byte ≥ 0x80 → UTF-8 decoder, PRINTABLE token when a code point is complete
     Normal --> Esc: 0x1B
     Esc --> Csi: '[' (no intermediate byte yet)
     Esc --> String: 'P', ']', 'X', '^' or '_' (no intermediate byte yet)
