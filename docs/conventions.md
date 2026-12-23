@@ -35,7 +35,7 @@ Headers in `include/` and sources in `src/` are grouped by role, and a `.cpp` go
 |---|---|---|
 | `values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`); header only | the standard library and other `values/` headers |
 | `parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`) | `values/` |
-| `layers/` | the wx-free screen model (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`) | `values/`, `parsers/` |
+| `layers/` | the wx-free screen model and the view over it (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`, `Viewport`) | `values/`, `parsers/` |
 | `core/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
 | `gui/` | everything that uses wxWidgets (`MyApp`, `MyFrame`, `wxTerminal`) | any of the above, and wx |
 

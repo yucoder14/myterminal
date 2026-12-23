@@ -31,7 +31,7 @@ wxTerminal::wxTerminal(
 	} else {
 		pty_source = wxEventLoopBase::AddSourceForFD(
 				shell.fd(), this, wxEVENT_SOURCE_INPUT | wxEVENT_SOURCE_EXCEPTION);
-		shell.setWindowSize(grid.getHeight(), grid.getWidth());
+		shell.setWindowSize(viewport.grid().getHeight(), viewport.grid().getWidth());
 	}
 
 	this->Bind(wxEVT_PAINT, &wxTerminal::render, this);
@@ -65,7 +65,8 @@ void wxTerminal::OnReadWaiting() {
 	if (!bytes.empty()) {
 		std::vector<PtyData> tokens = parser.parse(bytes);
 		raw_data.insert(raw_data.end(), std::make_move_iterator(tokens.begin()), std::make_move_iterator(tokens.end()));
-		grid.formatRawData(raw_data);
+		viewport.grid().formatRawData(raw_data);
+		viewport.update();
 		writeReplies();
 		Refresh();
 	}
@@ -95,11 +96,9 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 	wxGraphicsContext *gc = wxGraphicsContext::Create(dc);
 
 	if (gc) {
-		const Screen &screen = grid.getActiveScreen();
-
-		for (int row = 0; row < grid.getHeight(); row++) {
-			for (int col = 0; col < grid.getWidth(); col++) {
-				const Cell *cell = screen.cellAt(row, col);
+		for (int row = 0; row < viewport.grid().getHeight(); row++) {
+			for (int col = 0; col < viewport.grid().getWidth(); col++) {
+				const Cell *cell = viewport.cellAt(row, col);
 				if (cell == nullptr) {
 					continue;
 				}
@@ -146,8 +145,8 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 		}
 
 		int cursor_row, cursor_col;
-		grid.viewCursor(cursor_row, cursor_col);
-		if (grid.cursorVisible() && cursor_row >= 0 && cursor_row < grid.getHeight()) {
+		viewport.cursor(cursor_row, cursor_col);
+		if (viewport.grid().cursorVisible() && cursor_row >= 0 && cursor_row < viewport.grid().getHeight()) {
 			dc.SetPen(*wxTRANSPARENT_PEN);
 			dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
 			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
@@ -168,7 +167,7 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 			out.push_back(static_cast<char>(unicode));
 		}
 	} else {
-		bool application = grid.appCursorKeys();
+		bool application = viewport.grid().appCursorKeys();
 		switch (event.GetKeyCode()) {
 			case WXK_UP:
 				out += application ? APP_ARROW_UP : ARROW_UP;
@@ -186,7 +185,7 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 	}
 
 	if (!out.empty()) {
-		grid.scrollViewToBottom();
+		viewport.scrollToBottom();
 		Refresh();
 	}
 
@@ -212,14 +211,14 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 		return;
 	}
 
-	if (grid.mouseTracking() != MouseTracking::OFF) {
+	if (viewport.grid().mouseTracking() != MouseTracking::OFF) {
 		MouseButton button = rows > 0 ? MouseButton::WHEEL_UP : MouseButton::WHEEL_DOWN;
 		for (int i = 0; i < std::abs(rows); i++) {
 			reportMouse(button, event, false, false);
 		}
-	} else if (grid.altScreenActive()) {
+	} else if (viewport.grid().altScreenActive()) {
 		std::string out;
-		bool application = grid.appCursorKeys();
+		bool application = viewport.grid().appCursorKeys();
 		std::string_view up = application ? APP_ARROW_UP : ARROW_UP;
 		std::string_view down = application ? APP_ARROW_DOWN : ARROW_DOWN;
 		std::string_view arrow = rows > 0 ? up : down;
@@ -228,7 +227,7 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 		}
 		shell.write(out);
 	} else {
-		grid.scrollView(rows);
+		viewport.scroll(rows);
 		Refresh();
 	}
 }
@@ -237,7 +236,7 @@ void wxTerminal::onMouseButton(wxMouseEvent &event) {
 	if (event.ButtonDown()) {
 		SetFocus();
 	}
-	if (grid.mouseTracking() == MouseTracking::OFF) {
+	if (viewport.grid().mouseTracking() == MouseTracking::OFF) {
 		event.Skip();
 		return;
 	}
@@ -269,7 +268,7 @@ void wxTerminal::onMouseButton(wxMouseEvent &event) {
 }
 
 void wxTerminal::onMouseMotion(wxMouseEvent &event) {
-	MouseTracking tracking = grid.mouseTracking();
+	MouseTracking tracking = viewport.grid().mouseTracking();
 	bool dragging = event.LeftIsDown() || event.MiddleIsDown() || event.RightIsDown();
 	if (tracking == MouseTracking::OFF || tracking == MouseTracking::PRESS
 			|| (tracking == MouseTracking::DRAG && !dragging)) {
@@ -297,7 +296,7 @@ void wxTerminal::onMouseMotion(wxMouseEvent &event) {
 }
 
 void wxTerminal::onFocus(wxFocusEvent &event) {
-	if (grid.focusEvents()) {
+	if (viewport.grid().focusEvents()) {
 		shell.write(event.GetEventType() == wxEVT_SET_FOCUS ? FOCUS_IN : FOCUS_OUT);
 	}
 	event.Skip();
@@ -305,8 +304,8 @@ void wxTerminal::onFocus(wxFocusEvent &event) {
 
 void wxTerminal::cellAtPointer(const wxMouseEvent &event, int &row, int &col) const {
 	wxPoint position = event.GetPosition();
-	row = std::clamp(position.y / font_height, 0, grid.getHeight() - 1);
-	col = std::clamp(position.x / font_width, 0, grid.getWidth() - 1);
+	row = std::clamp(position.y / font_height, 0, viewport.grid().getHeight() - 1);
+	col = std::clamp(position.x / font_width, 0, viewport.grid().getWidth() - 1);
 }
 
 void wxTerminal::reportMouse(MouseButton button, const wxMouseEvent &event, bool release, bool motion) {
@@ -314,7 +313,7 @@ void wxTerminal::reportMouse(MouseButton button, const wxMouseEvent &event, bool
 	cellAtPointer(event, row, col);
 
 	int code = static_cast<int>(button);
-	if (release && !grid.mouseSgr()) {
+	if (release && !viewport.grid().mouseSgr()) {
 		code = static_cast<int>(MouseButton::RELEASE);
 	}
 	if (event.ShiftDown()) {
@@ -331,7 +330,7 @@ void wxTerminal::reportMouse(MouseButton button, const wxMouseEvent &event, bool
 	}
 
 	std::string out;
-	if (grid.mouseSgr()) {
+	if (viewport.grid().mouseSgr()) {
 		out += MOUSE_SGR_PREFIX;
 		out += std::to_string(code);
 		out += REPLY_SEPARATOR;
@@ -352,7 +351,7 @@ void wxTerminal::reportMouse(MouseButton button, const wxMouseEvent &event, bool
 }
 
 void wxTerminal::writeReplies() {
-	std::string replies = grid.takeReplies();
+	std::string replies = viewport.grid().takeReplies();
 	if (!replies.empty()) {
 		shell.write(replies);
 	}
@@ -392,9 +391,9 @@ void wxTerminal::fitGridToWindow() {
 	int rows = std::max(1, window_height / font_height);
 	int cols = std::max(1, window_width / font_width);
 
-	if (rows != grid.getHeight() || cols != grid.getWidth()) {
-		grid.resize(rows, cols);
-		shell.setWindowSize(grid.getHeight(), grid.getWidth());
+	if (rows != viewport.grid().getHeight() || cols != viewport.grid().getWidth()) {
+		viewport.resize(rows, cols);
+		shell.setWindowSize(viewport.grid().getHeight(), viewport.grid().getWidth());
 		Refresh();
 	}
 }

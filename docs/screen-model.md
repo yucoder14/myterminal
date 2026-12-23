@@ -10,6 +10,7 @@
 | `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
 | `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
 | `include/layers/RenderGrid.h`, `src/layers/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
+| `include/layers/Viewport.h`, `src/layers/Viewport.cpp` | `class Viewport` | Owns the `RenderGrid` and the scroll position; gives the cells and cursor to draw |
 
 ## The `Screen` interface
 
@@ -19,7 +20,7 @@
 
 - **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
-- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. `cellAt` reads what is drawn: on the main screen that is the scrolled view. `cursor` is always the position on the screen the shell addresses, because the CSI handlers build their moves on it. To draw the cursor, `wxTerminal` uses `RenderGrid::viewCursor`, which on the main screen gives the position in the view, or row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
+- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read the screen the shell addresses, because the CSI handlers build their moves on `cursor`. `wxTerminal` does not draw from them directly: it draws through `Viewport::cellAt` and `Viewport::cursor`, which read the active screen when the view follows the bottom and the scrolled rows of the main screen otherwise, with row `-1` when the cursor is not in the view (see [feats/scroll.md](feats/scroll.md)).
 - **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
 - **Sizing:** `resize(rows, cols)`, `rowCount()` (the number of rows, which `setMargins` uses for a missing bottom margin)
 
@@ -53,17 +54,24 @@ The stored data does not depend on the window width.
 - Wrapping is worked out when the screen is laid out. At width `w`, visual row `k` of a line is cells `[k*w, (k+1)*w)`, and a line takes `max(1, ceil(length / w))` visual rows.
 - `resize(rows, cols)` only stores the new size. The next layout re-wraps every line to the new width, so **resizing reflows the text** and never loses content.
 
-### Viewport layout
+### Screen layout
 
-The viewport is the **last `height` visual rows**. `layout()` walks the logical lines backwards from the last one and collects `(line, segment)` pairs until `height` rows are filled, so it only visits the visible lines. If there is less content than the screen holds, the content sits at the top with blank rows below it.
+The screen is the **last `height` visual rows**. `layout()` walks the logical lines backwards from the last one and collects `(line, segment)` pairs until `height` rows are filled, so it only visits the visible lines. If there is less content than the screen holds, the content sits at the top with blank rows below it.
 
 The result is a `std::vector<std::optional<Row>>`, one entry per visual row, where `Row` is `std::pair<std::size_t, std::size_t>` (line, segment) and `std::nullopt` marks a blank row below the content. It is cached in `visible_rows` and rebuilt only after a change (`layout_dirty`).
 
 - **Index types:** inside `LineBuffer`, sizes and indices (`width`, `height`, `cursor_line`, `cursor_offset`, layout entries, loop counters) are `std::size_t`, matching `std::vector::size()`, so no casts are needed. The `Screen` interface stays `int`, because CSI moves such as `cursorUp` can compute a negative row before clamping. `moveCursor` and `cellAt` reject or clamp negative values once at entry, and `cursor()` hands the position back as `int`.
 
-### Scrolling the view
+### Rows for the view
 
-The main screen keeps the **screen** that the shell addresses (`layout()`, the bottom `height` rows) apart from the **view** that is drawn (`viewport()`). When the user scrolls back, the view is anchored by its top row in `view_top`. The event flow, the state, and when the view returns to the bottom are in [feats/scroll.md](feats/scroll.md).
+`LineBuffer` keeps only the **screen** that the shell addresses (`layout()`, the bottom `height` rows). The scrolled **view** belongs to `Viewport` (`include/layers/Viewport.h`), which holds its top row as a `(line, segment)` anchor and reads the main screen through a const row API on `LineBuffer`:
+
+- **Navigation:** `screenTop()` (`layout()[0]`, empty with less than a screen of content), `rowAbove(row &)` and `rowBelow(row &)` (one visual row per call, false at the ends), `rowExists(row)`.
+- **Reading:** `cellAtRow(row, col)` (null for an empty or out-of-range cell, like `cellAt`), `cursorRow()` (the cursor's `(line, segment)`).
+- **After a resize:** `clampRow(row)` clamps the line to the last line and the segment to `lineRows - 1`.
+- **Change tracking:** `revision()` grows on every `markDirty()`, so `Viewport` knows when to rebuild its cached rows; `historyEpoch()` grows when `ESC [ 3 J` removes lines, so `Viewport::update` returns the view to the bottom.
+
+`Row` (`std::pair<std::size_t, std::size_t>`) is public for this. The event flow, the state, and when the view returns to the bottom are in [feats/scroll.md](feats/scroll.md).
 
 ### Cursor
 
@@ -80,9 +88,9 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 | `lineFeed` | Moves down one visual row: to the next segment of the same wrapped line if there is one, otherwise to the next logical line, appending one at the end |
 | `backspace` | Moves one column left within the visual row |
 | `reverseIndex` | Moves up one visual row (through `moveCursor`). On the top row it does nothing; see [known-issues.md](known-issues.md). |
-| `moveCursor(r, c)` | Maps the visual position to a logical one through the viewport. If row `r` is below the content, empty lines are appended. |
+| `moveCursor(r, c)` | Maps the visual position to a logical one through the screen layout. If row `r` is below the content, empty lines are appended. |
 | `eraseInLine` | With the default background: truncates the line if the erased range reaches its end, otherwise blanks the cells. With a coloured pen background: fills the range with `blankCell()`, extending the line if needed. |
-| `eraseInDisplay` | `TO_END`: truncates from the cursor (with a coloured pen background: fills to the end of the row) and replaces everything below with as many empty rows as it occupied, so nothing visible moves; with a coloured background the new rows are filled and reach the bottom of the screen. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
+| `eraseInDisplay` | `TO_END`: truncates from the cursor (with a coloured pen background: fills to the end of the row) and replaces everything below with as many empty rows as it occupied, so nothing visible moves; with a coloured background the new rows are filled and reach the bottom of the screen. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the screen and increments `history_epoch`. |
 | `deleteChars(n)` | Deletes `n` cells within the visual row. If more segments follow in the same line, blanks are inserted at the end of the row so they don't shift. |
 | `insertChars(n)` | Inserts `n` blanks at the cursor within the visual row; the cells pushed past the end of the row are dropped, so the line's later segments don't shift. Nothing happens past the end of the line. |
 | `eraseChars(n)` | Blanks up to `n` cells from the cursor, stopping at the end of the visual row, without shifting. |
@@ -109,5 +117,5 @@ Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?
 | Logical lines, with wrapping worked out at layout time | The stored data does not depend on the width, so resizing can't corrupt it, and wrapped text re-wraps to the new width |
 | Two screen classes behind one `Screen` interface | The main screen needs reflow and scrollback; full-screen programs need a fixed grid. Callers stay the same either way. |
 | Cursor stored logically, shown visually | The cursor follows its text through a reflow |
-| Viewport computed from the bottom | Only the visible lines are visited, however long the scrollback is |
+| Screen layout computed from the bottom | Only the visible lines are visited, however long the scrollback is |
 | `cellAt` returns null instead of throwing | Drawing never depends on the grid and the window having the same size |

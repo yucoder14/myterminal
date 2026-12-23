@@ -6,15 +6,16 @@ This file is the high-level map. The details are in [`docs/`](docs/).
 
 ## Layers
 
-The program has five layers. Each layer depends only on the layers below it.
+The program has six layers. Each layer depends only on the layers below it.
 
 | Layer | Types and functions | Directory | Depends on | Responsibility |
 |---|---|---|---|---|
 | **GUI shell** | `MyApp`, `MyFrame` | `gui/` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, scroll the main screen (or send arrow keys on the alternate screen) on the mouse wheel, handle resize, paint cells |
+| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, view | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, turn the mouse wheel into scrolling (or arrow keys on the alternate screen), handle resize, paint cells |
+| **View** | `Viewport` | `layers/` | model, standard library | Own the `RenderGrid`, keep the scroll position, and give `wxTerminal` the cells and cursor to draw |
 | **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
 | **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
-| **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
+| **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Apply escape codes to the two screens; hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 Each directory has its headers under `include/` and its sources under `src/`. `values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
 
@@ -34,21 +35,24 @@ flowchart LR
     Q --> RG[RenderGrid]
     RG --> G[(Screen: LineBuffer main / Grid alt)]
     RG -->|ANSI tokens| PA[ParsedAnsi]
-    G --> R[wxTerminal::render]
+    G --> VP[Viewport]
+    WH[mouse wheel] -->|scroll| VP
+    VP --> R[wxTerminal::render]
 ```
 
-- **Output:** the wx event loop wakes the app only when the pty has data. Bytes are turned into tokens, the tokens are applied to the active grid, and the grid is repainted.
+- **Output:** the wx event loop wakes the app only when the pty has data. Bytes are turned into tokens, the tokens are applied to the active grid (`viewport.grid().formatRawData`), `Viewport::update` checks whether the view must return to the bottom, and the window is repainted through `Viewport`.
 - **Input:** keystrokes are translated into bytes and written to the pty. Nothing is drawn until the shell echoes it back.
 - **Concurrency:** a single thread runs everything on the wx event loop. Nothing is shared between threads, so no locks are needed. The app does not wake up while idle.
 
 ## Key architectural decisions
 
-- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx). `Setting` (default colours, font size and face) and each cell's `Style` are wx-free plain data too; only `wxTerminal` turns them into wx colours and fonts.
+- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid`, `RenderGrid` and `Viewport` have no dependency on wx). `Setting` (default colours, font size and face) and each cell's `Style` are wx-free plain data too; only `wxTerminal` turns them into wx colours and fonts.
 - The pty and the shell process are owned by `Shell`, which uses POSIX only; `wxTerminal` keeps just the wx side.
 - Pty reads are event-driven: `shell.fd()` is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.
 - The main screen stores logical lines of any length, and wrapping is worked out from the current width when the screen is laid out, so resizing reflows the text instead of corrupting it.
 - The main screen and the alternate screen (a fixed grid) implement one `Screen` interface; `RenderGrid` switches between them by repointing `Screen *active`.
+- Scrolling is kept out of the model. `wxTerminal` holds only a `Viewport`, which owns the `RenderGrid` and exposes it through `grid()` for everything that is not scrolling. `Viewport` keeps the scroll position as a logical-line anchor `(line, segment)` into the main screen and reads rows through `LineBuffer`'s const row API, so the screens only know about the screen the shell addresses.
 - Every visible cell is redrawn on each paint (immediate-mode rendering).
 
 ## Documentation index
@@ -59,7 +63,7 @@ flowchart LR
 | [docs/data-flow.md](docs/data-flow.md) | Step-by-step traces of startup, output, input and resize |
 | [docs/ansi-handling.md](docs/ansi-handling.md) | Byte tokenizer state machine and supported CSI sequences |
 | [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap, screen vs. view), `Grid` (alternate screen) |
-| [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to the viewport |
+| [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to `Viewport` |
 | [docs/feats/colors.md](docs/feats/colors.md) | Colors and highlights: SGR, the pen, background color erase and drawing |
 | [docs/feats/vim.md](docs/feats/vim.md) | Running vim: scroll regions and line editing, replies to requests, mouse and focus reporting, control strings |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |

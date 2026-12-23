@@ -22,7 +22,7 @@ public:
 	int getHeight() const;
 	int getWidth() const;
 	const Screen &getActiveScreen() const;
-	void viewCursor(int &row, int &col) const;
+	const LineBuffer &mainScreen() const;
 	bool altScreenActive() const;
 	bool appCursorKeys() const;
 	bool cursorVisible() const;
@@ -33,8 +33,6 @@ public:
 
 	void formatRawData(std::deque<PtyData> &queue);
 	void resize(int rows, int cols);
-	void scrollView(int rows);
-	void scrollViewToBottom();
 
 private:
 	void applyToken(const PtyData &data);

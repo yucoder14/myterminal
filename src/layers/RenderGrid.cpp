@@ -25,12 +25,8 @@ const Screen &RenderGrid::getActiveScreen() const {
 	return *active;
 }
 
-void RenderGrid::viewCursor(int &row, int &col) const {
-	if (active == &main_screen) {
-		main_screen.viewCursor(row, col);
-	} else {
-		active->cursor(row, col);
-	}
+const LineBuffer &RenderGrid::mainScreen() const {
+	return main_screen;
 }
 
 bool RenderGrid::altScreenActive() const {
@@ -76,18 +72,6 @@ void RenderGrid::resize(int rows, int cols) {
 
 	main_screen.resize(height, width);
 	alt_screen.resize(height, width);
-}
-
-void RenderGrid::scrollView(int rows) {
-	if (active == &main_screen) {
-		main_screen.scrollView(rows);
-	}
-}
-
-void RenderGrid::scrollViewToBottom() {
-	if (active == &main_screen) {
-		main_screen.scrollViewToBottom();
-	}
 }
 
 void RenderGrid::applyToken(const PtyData &data) {
@@ -256,7 +240,6 @@ void RenderGrid::enterAltScreen() {
 	if (active == &alt_screen) {
 		return;
 	}
-	main_screen.scrollViewToBottom();
 	active = &alt_screen;
 	alt_screen.setScrollRegion(0, height - 1);
 	alt_screen.eraseInDisplay(EraseMode::ALL);

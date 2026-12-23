@@ -30,6 +30,7 @@ include/              all headers, grouped by role; classes one per file, values
     Grid.h            Grid: alternate screen, fixed rows × cols
     Pen.h             Pen: the current SGR style, SGR parsing, and the styles saved per screen (enum class PenSlot)
     RenderGrid.h      RenderGrid: owns both screens, the Pen and the modes, dispatches tokens and CSI commands, queues replies
+    Viewport.h        Viewport: owns the RenderGrid and the scroll position, gives the cells and cursor to draw
     Handlers.h        TOKEN_HANDLERS and CSI_HANDLERS: token type / CSI final byte → Screen handler tables (header only)
   core/               the shell process, POSIX only
     Shell.h           Shell: the shell process on a pty (spawn, read, write, window size, close)
@@ -47,6 +48,7 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     Grid.cpp          Grid
     Pen.cpp           Pen: SGR parsing, saving and restoring
     RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching, replies
+    Viewport.cpp      Viewport: scrolling, the rows of the view, returning to the bottom
   core/
     Shell.cpp         Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
   gui/

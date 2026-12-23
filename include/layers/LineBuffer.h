@@ -35,12 +35,19 @@ public:
 	void resize(int rows, int cols) override;
 	int rowCount() const override;
 
-	void viewCursor(int &row, int &col) const;
-	void scrollView(int rows);
-	void scrollViewToBottom();
+	using Row = std::pair<std::size_t, std::size_t>;
+
+	std::optional<Row> screenTop() const;
+	bool rowAbove(Row &row) const;
+	bool rowBelow(Row &row) const;
+	bool rowExists(const Row &row) const;
+	const Cell *cellAtRow(const Row &row, int col) const;
+	Row cursorRow() const;
+	Row clampRow(Row row) const;
+	std::size_t revision() const;
+	std::size_t historyEpoch() const;
 
 private:
-	using Row = std::pair<std::size_t, std::size_t>;
 
 	bool pendingWrapActive() const;
 	std::size_t cursorSegment() const;
@@ -48,8 +55,6 @@ private:
 	std::size_t contentRows(std::size_t line) const;
 	std::size_t lineRows(std::size_t line) const;
 	const std::vector<std::optional<Row>> &layout() const;
-	const std::vector<std::optional<Row>> &viewport() const;
-	bool followsBottom() const;
 	void markDirty();
 	void blankRange(std::size_t line, std::size_t begin, std::size_t end);
 	void appendEmptyLines(std::size_t count);
@@ -65,9 +70,8 @@ private:
 	mutable std::vector<std::optional<Row>> visible_rows;
 	mutable bool layout_dirty = true;
 
-	std::optional<Row> view_top;
-	mutable std::vector<std::optional<Row>> view_rows;
-	mutable bool view_dirty = true;
+	std::size_t revision_count = 0;
+	std::size_t history_epoch = 0;
 };
 
 #endif

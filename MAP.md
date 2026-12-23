@@ -24,6 +24,7 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `include/values/Setting.h` | header only |
 | `include/core/Shell.h` | `src/core/Shell.cpp` |
 | `include/values/Tokens.h` | header only |
+| `include/layers/Viewport.h` | `src/layers/Viewport.cpp` |
 | `include/gui/wxTerminal.h` | `src/gui/wxTerminal.cpp` |
 
 ## `include/values/Cell.h` (header only)
@@ -128,41 +129,45 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 |---|---|---|---|
 | `LineBuffer` | class | `include/layers/LineBuffer.h:12` | — |
 | `LineBuffer::LineBuffer` | constructor | `include/layers/LineBuffer.h:14` | `src/layers/LineBuffer.cpp:5` |
-| `LineBuffer::putChar` | override | `include/layers/LineBuffer.h:16` | `src/layers/LineBuffer.cpp:119` |
-| `LineBuffer::lineFeed` | override | `include/layers/LineBuffer.h:17` | `src/layers/LineBuffer.cpp:133` |
-| `LineBuffer::reverseIndex` | override | `include/layers/LineBuffer.h:18` | `src/layers/LineBuffer.cpp:150` |
-| `LineBuffer::carriageReturn` | override | `include/layers/LineBuffer.h:19` | `src/layers/LineBuffer.cpp:161` |
-| `LineBuffer::backspace` | override | `include/layers/LineBuffer.h:20` | `src/layers/LineBuffer.cpp:167` |
-| `LineBuffer::moveCursor` | override | `include/layers/LineBuffer.h:21` | `src/layers/LineBuffer.cpp:176` |
-| `LineBuffer::eraseInLine` | override | `include/layers/LineBuffer.h:22` | `src/layers/LineBuffer.cpp:196` |
-| `LineBuffer::eraseInDisplay` | override | `include/layers/LineBuffer.h:23` | `src/layers/LineBuffer.cpp:232` |
-| `LineBuffer::deleteChars` | override | `include/layers/LineBuffer.h:24` | `src/layers/LineBuffer.cpp:291` |
-| `LineBuffer::insertChars` | override | `include/layers/LineBuffer.h:25` | `src/layers/LineBuffer.cpp:311` |
-| `LineBuffer::eraseChars` | override | `include/layers/LineBuffer.h:26` | `src/layers/LineBuffer.cpp:333` |
-| `LineBuffer::setScrollRegion` | override | `include/layers/LineBuffer.h:27` | `src/layers/LineBuffer.cpp:341` |
-| `LineBuffer::insertRows` | override | `include/layers/LineBuffer.h:28` | `src/layers/LineBuffer.cpp:348` |
-| `LineBuffer::deleteRows` | override | `include/layers/LineBuffer.h:29` | `src/layers/LineBuffer.cpp:351` |
-| `LineBuffer::scrollRegionUp` | override | `include/layers/LineBuffer.h:30` | `src/layers/LineBuffer.cpp:354` |
-| `LineBuffer::scrollRegionDown` | override | `include/layers/LineBuffer.h:31` | `src/layers/LineBuffer.cpp:357` |
-| `LineBuffer::cellAt` | override | `include/layers/LineBuffer.h:33` | `src/layers/LineBuffer.cpp:360` |
-| `LineBuffer::cursor` | override | `include/layers/LineBuffer.h:34` | `src/layers/LineBuffer.cpp:383` |
-| `LineBuffer::resize` | override | `include/layers/LineBuffer.h:35` | `src/layers/LineBuffer.cpp:415` |
-| `LineBuffer::rowCount` | override | `include/layers/LineBuffer.h:36` | `src/layers/LineBuffer.cpp:397` |
-| `LineBuffer::viewCursor` | method | `include/layers/LineBuffer.h:38` | `src/layers/LineBuffer.cpp:401` |
-| `LineBuffer::scrollView` | method | `include/layers/LineBuffer.h:39` | `src/layers/LineBuffer.cpp:428` |
-| `LineBuffer::scrollViewToBottom` | method | `include/layers/LineBuffer.h:40` | `src/layers/LineBuffer.cpp:463` |
-| `LineBuffer::Row` | type alias | `include/layers/LineBuffer.h:43` | — |
-| `LineBuffer::pendingWrapActive` | method | `include/layers/LineBuffer.h:45` | `src/layers/LineBuffer.cpp:9` |
-| `LineBuffer::cursorSegment` | method | `include/layers/LineBuffer.h:46` | `src/layers/LineBuffer.cpp:13` |
-| `LineBuffer::cursorColumn` | method | `include/layers/LineBuffer.h:47` | `src/layers/LineBuffer.cpp:20` |
-| `LineBuffer::contentRows` | method | `include/layers/LineBuffer.h:48` | `src/layers/LineBuffer.cpp:27` |
-| `LineBuffer::lineRows` | method | `include/layers/LineBuffer.h:49` | `src/layers/LineBuffer.cpp:32` |
-| `LineBuffer::layout` | method | `include/layers/LineBuffer.h:50` | `src/layers/LineBuffer.cpp:40` |
-| `LineBuffer::viewport` | method | `include/layers/LineBuffer.h:51` | `src/layers/LineBuffer.cpp:66` |
-| `LineBuffer::followsBottom` | method | `include/layers/LineBuffer.h:52` | `src/layers/LineBuffer.cpp:58` |
-| `LineBuffer::markDirty` | method | `include/layers/LineBuffer.h:53` | `src/layers/LineBuffer.cpp:89` |
-| `LineBuffer::blankRange` | method | `include/layers/LineBuffer.h:54` | `src/layers/LineBuffer.cpp:94` |
-| `LineBuffer::appendEmptyLines` | method | `include/layers/LineBuffer.h:55` | `src/layers/LineBuffer.cpp:106` |
+| `LineBuffer::putChar` | override | `include/layers/LineBuffer.h:16` | `src/layers/LineBuffer.cpp:88` |
+| `LineBuffer::lineFeed` | override | `include/layers/LineBuffer.h:17` | `src/layers/LineBuffer.cpp:102` |
+| `LineBuffer::reverseIndex` | override | `include/layers/LineBuffer.h:18` | `src/layers/LineBuffer.cpp:119` |
+| `LineBuffer::carriageReturn` | override | `include/layers/LineBuffer.h:19` | `src/layers/LineBuffer.cpp:130` |
+| `LineBuffer::backspace` | override | `include/layers/LineBuffer.h:20` | `src/layers/LineBuffer.cpp:136` |
+| `LineBuffer::moveCursor` | override | `include/layers/LineBuffer.h:21` | `src/layers/LineBuffer.cpp:145` |
+| `LineBuffer::eraseInLine` | override | `include/layers/LineBuffer.h:22` | `src/layers/LineBuffer.cpp:165` |
+| `LineBuffer::eraseInDisplay` | override | `include/layers/LineBuffer.h:23` | `src/layers/LineBuffer.cpp:201` |
+| `LineBuffer::deleteChars` | override | `include/layers/LineBuffer.h:24` | `src/layers/LineBuffer.cpp:260` |
+| `LineBuffer::insertChars` | override | `include/layers/LineBuffer.h:25` | `src/layers/LineBuffer.cpp:280` |
+| `LineBuffer::eraseChars` | override | `include/layers/LineBuffer.h:26` | `src/layers/LineBuffer.cpp:302` |
+| `LineBuffer::setScrollRegion` | override | `include/layers/LineBuffer.h:27` | `src/layers/LineBuffer.cpp:310` |
+| `LineBuffer::insertRows` | override | `include/layers/LineBuffer.h:28` | `src/layers/LineBuffer.cpp:317` |
+| `LineBuffer::deleteRows` | override | `include/layers/LineBuffer.h:29` | `src/layers/LineBuffer.cpp:320` |
+| `LineBuffer::scrollRegionUp` | override | `include/layers/LineBuffer.h:30` | `src/layers/LineBuffer.cpp:323` |
+| `LineBuffer::scrollRegionDown` | override | `include/layers/LineBuffer.h:31` | `src/layers/LineBuffer.cpp:326` |
+| `LineBuffer::cellAt` | override | `include/layers/LineBuffer.h:33` | `src/layers/LineBuffer.cpp:329` |
+| `LineBuffer::cursor` | override | `include/layers/LineBuffer.h:34` | `src/layers/LineBuffer.cpp:346` |
+| `LineBuffer::resize` | override | `include/layers/LineBuffer.h:35` | `src/layers/LineBuffer.cpp:364` |
+| `LineBuffer::rowCount` | override | `include/layers/LineBuffer.h:36` | `src/layers/LineBuffer.cpp:360` |
+| `LineBuffer::Row` | type alias | `include/layers/LineBuffer.h:38` | — |
+| `LineBuffer::screenTop` | method | `include/layers/LineBuffer.h:40` | `src/layers/LineBuffer.cpp:370` |
+| `LineBuffer::rowAbove` | method | `include/layers/LineBuffer.h:41` | `src/layers/LineBuffer.cpp:374` |
+| `LineBuffer::rowBelow` | method | `include/layers/LineBuffer.h:42` | `src/layers/LineBuffer.cpp:387` |
+| `LineBuffer::rowExists` | method | `include/layers/LineBuffer.h:43` | `src/layers/LineBuffer.cpp:400` |
+| `LineBuffer::cellAtRow` | method | `include/layers/LineBuffer.h:44` | `src/layers/LineBuffer.cpp:404` |
+| `LineBuffer::cursorRow` | method | `include/layers/LineBuffer.h:45` | `src/layers/LineBuffer.cpp:416` |
+| `LineBuffer::clampRow` | method | `include/layers/LineBuffer.h:46` | `src/layers/LineBuffer.cpp:420` |
+| `LineBuffer::revision` | method | `include/layers/LineBuffer.h:47` | `src/layers/LineBuffer.cpp:426` |
+| `LineBuffer::historyEpoch` | method | `include/layers/LineBuffer.h:48` | `src/layers/LineBuffer.cpp:430` |
+| `LineBuffer::pendingWrapActive` | method | `include/layers/LineBuffer.h:52` | `src/layers/LineBuffer.cpp:9` |
+| `LineBuffer::cursorSegment` | method | `include/layers/LineBuffer.h:53` | `src/layers/LineBuffer.cpp:13` |
+| `LineBuffer::cursorColumn` | method | `include/layers/LineBuffer.h:54` | `src/layers/LineBuffer.cpp:20` |
+| `LineBuffer::contentRows` | method | `include/layers/LineBuffer.h:55` | `src/layers/LineBuffer.cpp:27` |
+| `LineBuffer::lineRows` | method | `include/layers/LineBuffer.h:56` | `src/layers/LineBuffer.cpp:32` |
+| `LineBuffer::layout` | method | `include/layers/LineBuffer.h:57` | `src/layers/LineBuffer.cpp:40` |
+| `LineBuffer::markDirty` | method | `include/layers/LineBuffer.h:58` | `src/layers/LineBuffer.cpp:58` |
+| `LineBuffer::blankRange` | method | `include/layers/LineBuffer.h:59` | `src/layers/LineBuffer.cpp:63` |
+| `LineBuffer::appendEmptyLines` | method | `include/layers/LineBuffer.h:60` | `src/layers/LineBuffer.cpp:75` |
 
 ## `include/values/Mouse.h` (header only)
 
@@ -244,30 +249,28 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `RenderGrid::operator=` | copy assignment | `include/layers/RenderGrid.h:20` | deleted |
 | `RenderGrid::getHeight` | method | `include/layers/RenderGrid.h:22` | `src/layers/RenderGrid.cpp:16` |
 | `RenderGrid::getWidth` | method | `include/layers/RenderGrid.h:23` | `src/layers/RenderGrid.cpp:20` |
-| `RenderGrid::altScreenActive` | method | `include/layers/RenderGrid.h:26` | `src/layers/RenderGrid.cpp:36` |
-| `RenderGrid::appCursorKeys` | method | `include/layers/RenderGrid.h:27` | `src/layers/RenderGrid.cpp:40` |
-| `RenderGrid::cursorVisible` | method | `include/layers/RenderGrid.h:28` | `src/layers/RenderGrid.cpp:44` |
-| `RenderGrid::mouseTracking` | method | `include/layers/RenderGrid.h:29` | `src/layers/RenderGrid.cpp:48` |
-| `RenderGrid::mouseSgr` | method | `include/layers/RenderGrid.h:30` | `src/layers/RenderGrid.cpp:52` |
-| `RenderGrid::focusEvents` | method | `include/layers/RenderGrid.h:31` | `src/layers/RenderGrid.cpp:56` |
-| `RenderGrid::takeReplies` | method | `include/layers/RenderGrid.h:32` | `src/layers/RenderGrid.cpp:60` |
+| `RenderGrid::altScreenActive` | method | `include/layers/RenderGrid.h:26` | `src/layers/RenderGrid.cpp:32` |
+| `RenderGrid::appCursorKeys` | method | `include/layers/RenderGrid.h:27` | `src/layers/RenderGrid.cpp:36` |
+| `RenderGrid::cursorVisible` | method | `include/layers/RenderGrid.h:28` | `src/layers/RenderGrid.cpp:40` |
+| `RenderGrid::mouseTracking` | method | `include/layers/RenderGrid.h:29` | `src/layers/RenderGrid.cpp:44` |
+| `RenderGrid::mouseSgr` | method | `include/layers/RenderGrid.h:30` | `src/layers/RenderGrid.cpp:48` |
+| `RenderGrid::focusEvents` | method | `include/layers/RenderGrid.h:31` | `src/layers/RenderGrid.cpp:52` |
+| `RenderGrid::takeReplies` | method | `include/layers/RenderGrid.h:32` | `src/layers/RenderGrid.cpp:56` |
 | `RenderGrid::getActiveScreen` | method | `include/layers/RenderGrid.h:24` | `src/layers/RenderGrid.cpp:24` |
-| `RenderGrid::viewCursor` | method | `include/layers/RenderGrid.h:25` | `src/layers/RenderGrid.cpp:28` |
-| `RenderGrid::formatRawData` | method | `include/layers/RenderGrid.h:34` | `src/layers/RenderGrid.cpp:66` |
-| `RenderGrid::resize` | method | `include/layers/RenderGrid.h:35` | `src/layers/RenderGrid.cpp:73` |
-| `RenderGrid::scrollView` | method | `include/layers/RenderGrid.h:36` | `src/layers/RenderGrid.cpp:81` |
-| `RenderGrid::scrollViewToBottom` | method | `include/layers/RenderGrid.h:37` | `src/layers/RenderGrid.cpp:87` |
-| `RenderGrid::applyToken` | method | `include/layers/RenderGrid.h:40` | `src/layers/RenderGrid.cpp:93` |
-| `RenderGrid::applyAnsi` | method | `include/layers/RenderGrid.h:41` | `src/layers/RenderGrid.cpp:109` |
-| `RenderGrid::answerRequest` | method | `include/layers/RenderGrid.h:42` | `src/layers/RenderGrid.cpp:139` |
-| `RenderGrid::reportStatus` | method | `include/layers/RenderGrid.h:43` | `src/layers/RenderGrid.cpp:151` |
-| `RenderGrid::reportAttributes` | method | `include/layers/RenderGrid.h:44` | `src/layers/RenderGrid.cpp:171` |
-| `RenderGrid::setPrivateMode` | method | `include/layers/RenderGrid.h:45` | `src/layers/RenderGrid.cpp:182` |
-| `RenderGrid::unsetPrivateMode` | method | `include/layers/RenderGrid.h:46` | `src/layers/RenderGrid.cpp:220` |
-| `RenderGrid::enterAltScreen` | method | `include/layers/RenderGrid.h:47` | `src/layers/RenderGrid.cpp:255` |
-| `RenderGrid::saveOrRestorePen` | method | `include/layers/RenderGrid.h:48` | `src/layers/RenderGrid.cpp:266` |
-| `RenderGrid::applyPen` | method | `include/layers/RenderGrid.h:50` | `src/layers/RenderGrid.cpp:287` |
-| `RenderGrid::activeSlot` | method | `include/layers/RenderGrid.h:49` | `src/layers/RenderGrid.cpp:283` |
+| `RenderGrid::mainScreen` | method | `include/layers/RenderGrid.h:25` | `src/layers/RenderGrid.cpp:28` |
+| `RenderGrid::formatRawData` | method | `include/layers/RenderGrid.h:34` | `src/layers/RenderGrid.cpp:62` |
+| `RenderGrid::resize` | method | `include/layers/RenderGrid.h:35` | `src/layers/RenderGrid.cpp:69` |
+| `RenderGrid::applyToken` | method | `include/layers/RenderGrid.h:38` | `src/layers/RenderGrid.cpp:77` |
+| `RenderGrid::applyAnsi` | method | `include/layers/RenderGrid.h:39` | `src/layers/RenderGrid.cpp:93` |
+| `RenderGrid::answerRequest` | method | `include/layers/RenderGrid.h:40` | `src/layers/RenderGrid.cpp:123` |
+| `RenderGrid::reportStatus` | method | `include/layers/RenderGrid.h:41` | `src/layers/RenderGrid.cpp:135` |
+| `RenderGrid::reportAttributes` | method | `include/layers/RenderGrid.h:42` | `src/layers/RenderGrid.cpp:155` |
+| `RenderGrid::setPrivateMode` | method | `include/layers/RenderGrid.h:43` | `src/layers/RenderGrid.cpp:166` |
+| `RenderGrid::unsetPrivateMode` | method | `include/layers/RenderGrid.h:44` | `src/layers/RenderGrid.cpp:204` |
+| `RenderGrid::enterAltScreen` | method | `include/layers/RenderGrid.h:45` | `src/layers/RenderGrid.cpp:239` |
+| `RenderGrid::saveOrRestorePen` | method | `include/layers/RenderGrid.h:46` | `src/layers/RenderGrid.cpp:249` |
+| `RenderGrid::applyPen` | method | `include/layers/RenderGrid.h:48` | `src/layers/RenderGrid.cpp:270` |
+| `RenderGrid::activeSlot` | method | `include/layers/RenderGrid.h:47` | `src/layers/RenderGrid.cpp:266` |
 
 ## `include/values/Reports.h` (header only)
 
@@ -380,6 +383,24 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `CSI_FINAL_FIRST` | constant | `include/values/Tokens.h:45` | in header |
 | `CSI_FINAL_LAST` | constant | `include/values/Tokens.h:46` | in header |
 
+## `include/layers/Viewport.h` / `src/layers/Viewport.cpp`
+
+| Symbol | Kind | Declared | Defined |
+|---|---|---|---|
+| `Viewport` | class | `include/layers/Viewport.h:12` | — |
+| `Viewport::Viewport(int rows, int cols)` | constructor | `include/layers/Viewport.h:14` | `src/layers/Viewport.cpp:3` |
+| `Viewport::Viewport` | copy constructor | `include/layers/Viewport.h:15` | deleted |
+| `Viewport::operator=` | copy assignment | `include/layers/Viewport.h:16` | deleted |
+| `Viewport::grid` | method | `include/layers/Viewport.h:18` | `src/layers/Viewport.cpp:7` |
+| `Viewport::cellAt` | method | `include/layers/Viewport.h:21` | `src/layers/Viewport.cpp:45` |
+| `Viewport::cursor` | method | `include/layers/Viewport.h:22` | `src/layers/Viewport.cpp:56` |
+| `Viewport::scroll` | method | `include/layers/Viewport.h:23` | `src/layers/Viewport.cpp:73` |
+| `Viewport::scrollToBottom` | method | `include/layers/Viewport.h:24` | `src/layers/Viewport.cpp:97` |
+| `Viewport::resize` | method | `include/layers/Viewport.h:25` | `src/layers/Viewport.cpp:101` |
+| `Viewport::update` | method | `include/layers/Viewport.h:26` | `src/layers/Viewport.cpp:111` |
+| `Viewport::followsBottom` | method | `include/layers/Viewport.h:29` | `src/layers/Viewport.cpp:15` |
+| `Viewport::rows` | method | `include/layers/Viewport.h:30` | `src/layers/Viewport.cpp:23` |
+
 ## `include/gui/wxTerminal.h` / `src/gui/wxTerminal.cpp`
 
 | Symbol | Kind | Declared | Defined |
@@ -389,20 +410,20 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `wxTerminal::~wxTerminal` | destructor | `include/gui/wxTerminal.h:22` | `src/gui/wxTerminal.cpp:52` |
 | `wxTerminal::OnReadWaiting` | override | `include/gui/wxTerminal.h:24` | `src/gui/wxTerminal.cpp:57` |
 | `wxTerminal::OnWriteWaiting` | override | `include/gui/wxTerminal.h:25` | inline (empty) |
-| `wxTerminal::OnExceptionWaiting` | override | `include/gui/wxTerminal.h:26` | `src/gui/wxTerminal.cpp:78` |
-| `wxTerminal::render` | method | `include/gui/wxTerminal.h:28` | `src/gui/wxTerminal.cpp:91` |
-| `wxTerminal::processKeyPress` | method | `include/gui/wxTerminal.h:29` | `src/gui/wxTerminal.cpp:160` |
-| `wxTerminal::onResize` | method | `include/gui/wxTerminal.h:30` | `src/gui/wxTerminal.cpp:196` |
-| `wxTerminal::onMouseWheel` | method | `include/gui/wxTerminal.h:31` | `src/gui/wxTerminal.cpp:201` |
-| `wxTerminal::onMouseButton` | method | `include/gui/wxTerminal.h:32` | `src/gui/wxTerminal.cpp:236` |
-| `wxTerminal::onMouseMotion` | method | `include/gui/wxTerminal.h:33` | `src/gui/wxTerminal.cpp:271` |
-| `wxTerminal::onFocus` | method | `include/gui/wxTerminal.h:34` | `src/gui/wxTerminal.cpp:299` |
-| `wxTerminal::setColors` | method | `include/gui/wxTerminal.h:36` | `src/gui/wxTerminal.cpp:361` |
-| `wxTerminal::setFont` | method | `include/gui/wxTerminal.h:37` | `src/gui/wxTerminal.cpp:368` |
-| `wxTerminal::onShellExit` | method | `include/gui/wxTerminal.h:40` | `src/gui/wxTerminal.cpp:82` |
-| `wxTerminal::fitGridToWindow` | method | `include/gui/wxTerminal.h:41` | `src/gui/wxTerminal.cpp:389` |
-| `wxTerminal::writeReplies` | method | `include/gui/wxTerminal.h:42` | `src/gui/wxTerminal.cpp:354` |
-| `wxTerminal::cellAtPointer` | method | `include/gui/wxTerminal.h:43` | `src/gui/wxTerminal.cpp:306` |
-| `wxTerminal::reportMouse` | method | `include/gui/wxTerminal.h:44` | `src/gui/wxTerminal.cpp:312` |
-| `wxTerminal::colour` | method | `include/gui/wxTerminal.h:45` | `src/gui/wxTerminal.cpp:402` |
-| `wxTerminal::fontFor` | method | `include/gui/wxTerminal.h:46` | `src/gui/wxTerminal.cpp:432` |
+| `wxTerminal::OnExceptionWaiting` | override | `include/gui/wxTerminal.h:26` | `src/gui/wxTerminal.cpp:79` |
+| `wxTerminal::render` | method | `include/gui/wxTerminal.h:28` | `src/gui/wxTerminal.cpp:92` |
+| `wxTerminal::processKeyPress` | method | `include/gui/wxTerminal.h:29` | `src/gui/wxTerminal.cpp:159` |
+| `wxTerminal::onResize` | method | `include/gui/wxTerminal.h:30` | `src/gui/wxTerminal.cpp:195` |
+| `wxTerminal::onMouseWheel` | method | `include/gui/wxTerminal.h:31` | `src/gui/wxTerminal.cpp:200` |
+| `wxTerminal::onMouseButton` | method | `include/gui/wxTerminal.h:32` | `src/gui/wxTerminal.cpp:235` |
+| `wxTerminal::onMouseMotion` | method | `include/gui/wxTerminal.h:33` | `src/gui/wxTerminal.cpp:270` |
+| `wxTerminal::onFocus` | method | `include/gui/wxTerminal.h:34` | `src/gui/wxTerminal.cpp:298` |
+| `wxTerminal::setColors` | method | `include/gui/wxTerminal.h:36` | `src/gui/wxTerminal.cpp:360` |
+| `wxTerminal::setFont` | method | `include/gui/wxTerminal.h:37` | `src/gui/wxTerminal.cpp:367` |
+| `wxTerminal::onShellExit` | method | `include/gui/wxTerminal.h:40` | `src/gui/wxTerminal.cpp:83` |
+| `wxTerminal::fitGridToWindow` | method | `include/gui/wxTerminal.h:41` | `src/gui/wxTerminal.cpp:388` |
+| `wxTerminal::writeReplies` | method | `include/gui/wxTerminal.h:42` | `src/gui/wxTerminal.cpp:353` |
+| `wxTerminal::cellAtPointer` | method | `include/gui/wxTerminal.h:43` | `src/gui/wxTerminal.cpp:305` |
+| `wxTerminal::reportMouse` | method | `include/gui/wxTerminal.h:44` | `src/gui/wxTerminal.cpp:311` |
+| `wxTerminal::colour` | method | `include/gui/wxTerminal.h:45` | `src/gui/wxTerminal.cpp:401` |
+| `wxTerminal::fontFor` | method | `include/gui/wxTerminal.h:46` | `src/gui/wxTerminal.cpp:431` |

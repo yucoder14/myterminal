@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## Hiding the cursor
 
-vim hides the cursor (`CSI ?25 l`) while it redraws and shows it again (`CSI ?25 h`) when done, so the cursor does not flicker across the screen. `RenderGrid` keeps the mode in `cursor_visible`, and `wxTerminal::render` draws the cursor only while `grid.cursorVisible()` is true.
+vim hides the cursor (`CSI ?25 l`) while it redraws and shows it again (`CSI ?25 h`) when done, so the cursor does not flicker across the screen. `RenderGrid` keeps the mode in `cursor_visible`, and `wxTerminal::render` draws the cursor only while `viewport.grid().cursorVisible()` is true.
 
 ## Control strings
 

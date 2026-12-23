@@ -14,7 +14,7 @@ IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
                  ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
                  │    → font_width, font_height in pixels
                  │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
-                 │      grid.resize(rows, cols)
+                 │      viewport.resize(rows, cols)
                  ├─ shell.spawn("/bin/bash", {"bash"})  src/core/Shell.cpp
                  │    forkpty(); the child sets TERM=xterm-256color (TERM_TYPE) and calls execvp; the master fd is made non-blocking
                  ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
@@ -41,15 +41,17 @@ flowchart LR
     DISP -->|ANSI| ANSI[applyAnsi → ParsedAnsi → Screen methods]
     ANSI --> G
     FMT -->|"takeReplies()"| REP["shell.write (replies to requests)"]
-    FMT --> RF["Refresh()"]
+    FMT --> UPD["Viewport::update"]
+    UPD --> RF["Refresh()"]
     RF --> PAINT[wxTerminal::render]
-    PAINT -->|cellAt for each visible cell| G
+    PAINT -->|cellAt for each visible cell| VP[Viewport]
+    VP --> G
 ```
 
 1. **Wake** (`wxTerminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read** (`Shell::read`). `OnReadWaiting` calls `shell.read(bytes)`. The fd is non-blocking, so `Shell::read` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes its `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and appends the bytes actually read to `bytes`. Once the shell side has closed (EOF or `EIO`), `shell.exited()` becomes true. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
 3. **Tokenize** (`parser.parse(bytes)`). `PtyParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `PtyParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
-4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/layers/Handlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
+4. **Apply** (`viewport.grid().formatRawData`, that is `RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/layers/Handlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
    - `PRINTABLE` → `onPrintable` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
    - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.
    - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
@@ -60,33 +62,33 @@ flowchart LR
    - `ANSI` tokens with final byte `m` (SGR) update `RenderGrid`'s `Pen` (`Pen::selectGraphicRendition`) instead of going to a `Screen` handler; see [feats/colors.md](feats/colors.md).
    - Requests (`CSI 6 n`, `CSI c`, `CSI > c`, …) append a reply to `RenderGrid::replies`.
 
-   **Replies** (`wxTerminal::writeReplies`): right after `formatRawData`, `OnReadWaiting` takes the queued replies with `grid.takeReplies()` and writes them to the shell, so a program that asked for the cursor position or the terminal type gets its answer as input. See [feats/vim.md](feats/vim.md).
-5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means an empty cell with the default style. Otherwise it resolves the cell's colours, fills the background if it is not the default (or the cell is inverse), draws the character with the font for its bold/italic flags at `(col × font_width, row × font_height)` unless it is empty or hidden, and draws underline and strikethrough lines (see [feats/colors.md](feats/colors.md)). Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the program has hidden it (`CSI ?25 l`, `grid.cursorVisible()`) or the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
+   **Replies** (`wxTerminal::writeReplies`): right after `formatRawData`, `OnReadWaiting` takes the queued replies with `viewport.grid().takeReplies()` and writes them to the shell, so a program that asked for the cursor position or the terminal type gets its answer as input. See [feats/vim.md](feats/vim.md).
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` walks the visible rows and columns and, for each position, calls `viewport.cellAt(row, col)`, which reads the active screen or, while the main screen is scrolled back, the rows of the view (see [feats/scroll.md](feats/scroll.md)); null means an empty cell with the default style. Otherwise it resolves the cell's colours, fills the background if it is not the default (or the cell is inverse), draws the character with the font for its bold/italic flags at `(col × font_width, row × font_height)` unless it is empty or hidden, and draws underline and strikethrough lines (see [feats/colors.md](feats/colors.md)). Finally it draws a filled rectangle at `viewport.cursor(row, col)` to show the cursor, unless the program has hidden it (`CSI ?25 l`, `viewport.grid().cursorVisible()`) or the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
 
 ## Input path: from the keyboard to the shell
 
-`wxTerminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. A key that does produce bytes first calls `grid.scrollViewToBottom()`, so typing while scrolled back returns to the live screen. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`wxTerminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. A key that does produce bytes first calls `viewport.scrollToBottom()`, so typing while scrolled back returns to the live screen. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
 | Printable Unicode (≥ 32) | the character |
 | Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
 | Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Keys.h`). While the program has turned on application cursor keys (`CSI ?1 h`, `grid.appCursorKeys()`), `ESC O A/B/C/D` instead (`APP_ARROW_UP` and so on) |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Keys.h`). While the program has turned on application cursor keys (`CSI ?1 h`, `viewport.grid().appCursorKeys()`), `ESC O A/B/C/D` instead (`APP_ARROW_UP` and so on) |
 
 ## Scroll path
 
-`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows. If the program has turned on mouse reporting, each row is sent as a wheel event (see the mouse path below). Otherwise, on the main screen it calls `grid.scrollView(rows)`, which moves the view through the history, then `Refresh()`; nothing is sent to the shell. On the alternate screen it writes one Up or Down arrow per row to the shell instead, in the same form as a typed arrow key. The full trace is in [feats/scroll.md](feats/scroll.md).
+`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows. If the program has turned on mouse reporting, each row is sent as a wheel event (see the mouse path below). Otherwise, on the main screen it calls `viewport.scroll(rows)`, which moves the view's anchor through the history, then `Refresh()`; nothing is sent to the shell. On the alternate screen it writes one Up or Down arrow per row to the shell instead, in the same form as a typed arrow key. The full trace is in [feats/scroll.md](feats/scroll.md).
 
 ## Mouse and focus path
 
-Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and motion (`wxEVT_MOTION`, `onMouseMotion`) are sent to the shell only while the program has asked for mouse reporting (`CSI ?1000`/`?1002`/`?1003 h`, `grid.mouseTracking()`). `reportMouse` encodes the button, the modifiers and the cell under the pointer as `ESC [ < b ; x ; y M`/`m` (SGR, `CSI ?1006 h`) or as `ESC [ M` and three bytes. Focus changes (`wxEVT_SET_FOCUS`, `wxEVT_KILL_FOCUS`, `onFocus`) send `ESC [ I` / `ESC [ O` while focus reporting is on (`CSI ?1004 h`). The full trace is in [feats/vim.md](feats/vim.md).
+Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and motion (`wxEVT_MOTION`, `onMouseMotion`) are sent to the shell only while the program has asked for mouse reporting (`CSI ?1000`/`?1002`/`?1003 h`, `viewport.grid().mouseTracking()`). `reportMouse` encodes the button, the modifiers and the cell under the pointer as `ESC [ < b ; x ; y M`/`m` (SGR, `CSI ?1006 h`) or as `ESC [ M` and three bytes. Focus changes (`wxEVT_SET_FOCUS`, `wxEVT_KILL_FOCUS`, `onFocus`) send `ESC [ I` / `ESC [ O` while focus reporting is on (`CSI ?1004 h`). The full trace is in [feats/vim.md](feats/vim.md).
 
 ## Resize path
 
 `wxTerminal::onResize` (`wxEVT_SIZE`) calls `fitGridToWindow()` and then `event.Skip()`. `fitGridToWindow` works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the number of rows and columns has not changed it does nothing. Otherwise it:
 
-1. calls `grid.resize(rows, cols)`. On the main screen this only stores the new size, and the next layout reflows the text. On the alternate screen it pads or truncates the grid and clamps the cursor.
+1. calls `viewport.resize(rows, cols)`, which calls `RenderGrid::resize`. On the main screen this only stores the new size, and the next layout reflows the text. On the alternate screen it pads or truncates the grid and clamps the cursor. If the user has scrolled back, `Viewport` then clamps its anchor to the new wrapping (see [feats/scroll.md](feats/scroll.md)).
 2. calls `shell.setWindowSize(rows, cols)`, which uses `ioctl(TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
 3. calls `Refresh()`.
 

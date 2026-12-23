@@ -9,7 +9,7 @@
 #include <wx/evtloopsrc.h>
 
 #include "core/Shell.h"
-#include "layers/RenderGrid.h"
+#include "layers/Viewport.h"
 #include "parsers/PtyParser.h"
 #include "values/Color.h"
 #include "values/Mouse.h"
@@ -50,7 +50,7 @@ private:
 	Shell shell;
 	wxEventLoopSource *pty_source = nullptr;
 
-	RenderGrid grid{1, 1};
+	Viewport viewport{1, 1};
 
 	wxCaret *caret = nullptr;
 
