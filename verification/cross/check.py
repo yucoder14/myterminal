@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Run random op sequences through the Lean model of Grid and the real C++ Grid, and compare."""
+
+import argparse
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+VERIFICATION = Path(__file__).resolve().parent.parent
+REPO = VERIFICATION.parent
+DRIVER = REPO / "build" / "verification" / "grid_driver"
+GRIDSIM = VERIFICATION / ".lake" / "build" / "bin" / "gridsim"
+
+
+def build():
+    subprocess.run(["lake", "build", "gridsim"], cwd=VERIFICATION, check=True, capture_output=True)
+    DRIVER.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["c++", "-std=c++17", "-Wall", "-Wextra", f"-I{REPO / 'include'}",
+         str(VERIFICATION / "cross" / "grid_driver.cpp"), str(REPO / "src" / "layers" / "Grid.cpp"),
+         str(REPO / "src" / "layers" / "Screen.cpp"), str(REPO / "src" / "parsers" / "ParsedAnsi.cpp"),
+         "-o", str(DRIVER)],
+        check=True,
+    )
+
+
+def random_op(rng):
+    kind = rng.choices(
+        ["put", "lf", "cr", "bs", "move", "el", "ed", "dch", "resize"],
+        weights=[30, 6, 6, 6, 12, 8, 6, 10, 4],
+    )[0]
+    if kind == "put":
+        return f"put {rng.randint(32, 126)}"
+    if kind == "move":
+        return f"move {rng.randint(-3, 8)} {rng.randint(-3, 8)}"
+    if kind in ("el", "ed"):
+        return f"{kind} {rng.randint(-1, 4)}"
+    if kind == "dch":
+        return f"dch {rng.randint(0, 8)}"
+    if kind == "resize":
+        return f"resize {rng.randint(-1, 7)} {rng.randint(-1, 7)}"
+    return kind
+
+
+def random_sequence(rng):
+    ops = [f"init {rng.randint(-1, 6)} {rng.randint(-1, 6)}"]
+    ops += [random_op(rng) for _ in range(rng.randint(0, 40))]
+    return "\n".join(ops) + "\n"
+
+
+def run(binary, text):
+    result = subprocess.run([str(binary)], input=text, capture_output=True, text=True)
+    return result.returncode, result.stdout, result.stderr
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=int, default=200)
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args()
+
+    build()
+    rng = random.Random(args.seed)
+    for i in range(args.runs):
+        text = random_sequence(rng)
+        lean = run(GRIDSIM, text)
+        cpp = run(DRIVER, text)
+        if lean != cpp:
+            print(f"mismatch on run {i} (seed {args.seed})\n--- ops\n{text}--- lean\n{lean[1]}{lean[2]}--- c++\n{cpp[1]}{cpp[2]}")
+            return 1
+    print(f"{args.runs} runs, no mismatches (seed {args.seed})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

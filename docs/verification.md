@@ -1,0 +1,63 @@
+# Verification in Lean
+
+[← Architecture](../ARCHITECTURE.md)
+
+`verification/` is a Lean 4 project that models part of the C++ code and proves properties of the model. It covers `Grid`, the alternate screen (`src/layers/Grid.cpp`).
+
+Lean cannot read C++, so there are two separate pieces of evidence:
+
+1. **Proofs about a model.** `verification/Verification/Grid.lean` restates each `Grid` method as a pure Lean function, following the C++ line by line. `verification/Verification/GridProofs.lean` proves theorems about those functions. Lean checks every proof.
+2. **A cross-check that the model matches the C++.** `verification/cross/check.py` runs the same random operation sequences through the Lean model and the real C++ `Grid` and compares the final cells and cursor. This is testing, not proof. It is what ties the theorems to the real code.
+
+## The model
+
+| C++ | Lean |
+|---|---|
+| `Cell` | `Cell`, with keycode `'\x00'` for empty |
+| `EraseMode` | `EraseMode`, plus `other` for any parameter without a name (`EraseMode.ofInt` is the `static_cast`) |
+| `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap` |
+| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `moveCursor`, `eraseInLine`, `deleteChars`, `resize`, …) |
+| a call to a public method | `Op`, applied by `Grid.step`; `Grid.run` applies a list of them |
+
+Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int` and clamp it the same way: `clampTo` is `std::clamp(x, 0, n - 1)`, and `atLeastOne` is `std::max(1, n)`. `putChar` is split into its three steps (`takeWrap`, `writeAtCursor`, `advance`) so each can be reasoned about on its own.
+
+## What is proved
+
+**Well-formedness.** `Grid.WF g` says the grid has `rows ≥ 1` rows of `cols ≥ 1` cells and the cursor is on it. Every operation keeps it (`step_wf`, built from one `*_wf` lemma per operation), so `init_run_wf` holds: any sequence of operations, starting from the constructor with any sizes, leaves a well-formed grid. For the C++ code, this means no `Grid` operation can index outside `cells`.
+
+**What each operation does.** `Grid.cell g r c` is the cell at row `r`, column `c`, or `none` off the grid.
+
+| Theorem | Statement |
+|---|---|
+| `eraseInLine_toEnd` | `EL 0` blanks the cursor's row from the cursor to the end; every other cell is unchanged |
+| `eraseInLine_toStart` | `EL 1` blanks the cursor's row from the start up to and including the cursor; every other cell is unchanged |
+| `eraseInLine_all` | `EL 2` blanks the cursor's row; every other cell is unchanged |
+| `eraseInLine_other` | `EL` with any other parameter changes nothing |
+| `eraseInDisplay_all` | `ED 2` blanks every cell |
+| `deleteChars_cursor_row` | `DCH n` turns the cursor's row into `take col ++ drop (col + k) ++ k blanks`, with `k = min n (cols - col)` (`deleteCount_eq`) |
+| `deleteChars_other_row` | `DCH n` leaves every other row unchanged |
+| `deleteChars_prefix` | `DCH n` leaves the cells left of the cursor unchanged |
+| `deleteChars_row_length` | after `DCH n`, every row is still `cols` long |
+| `moveCursor_spec` | `moveCursor` sets the cursor to the clamped target and leaves the cells alone; `clampTo_of_lt`, `clampTo_of_neg` and `clampTo_of_ge` give the three cases |
+| `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor |
+
+The theorems depend only on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`). None uses `sorry`.
+
+## What is not covered
+
+- The theorems are about the Lean model. That the model matches `Grid.cpp` rests on reading the two side by side and on the cross-check, which samples random sequences (sizes from 1 to 6, coordinates out of range and negative) but cannot try every input.
+- `Grid::cellAt` and `Grid::cursor` are only used by the cross-check, not modelled as theorems.
+- `LineBuffer`, `Screen`'s handlers, `RenderGrid`, `PtyParser` and `ParsedAnsi` are not modelled.
+
+## Running it
+
+Lean is installed with `brew install elan-init` and `elan default stable`. The project pins its Lean version in `verification/lean-toolchain`.
+
+```
+cd verification && lake build             # checks every proof and builds gridsim
+python3 verification/cross/check.py       # from the repository root; --runs N, --seed S
+```
+
+`check.py` builds `gridsim` (the model) and `build/verification/grid_driver` (the C++ `Grid`), runs both on each sequence, and prints the first mismatch, if any. Both read the same text format: a first line `init <rows> <cols>`, then one operation per line (`put <byte>`, `lf`, `cr`, `bs`, `move <r> <c>`, `el <n>`, `ed <n>`, `dch <n>`, `resize <r> <c>`). Both print `rows cols cursorRow cursorCol`, then one line of keycodes per row.
+
+When `Grid.cpp` changes, change the model to match, rerun `lake build` to see which proofs break, and rerun `check.py`.

@@ -49,6 +49,12 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     MyApp.cpp         IMPLEMENT_APP, MyApp::OnInit
     MyFrame.cpp       MyFrame constructor
     wxTerminal.cpp    wxTerminal: fd event source, key input, render, resize, shell exit
+verification/         Lean 4 project: a model of Grid and proofs about it (see verification.md)
+  Verification/Grid.lean        the model, one function per Grid method
+  Verification/GridProofs.lean  the theorems
+  Main.lean                     gridsim: runs the model on operations read from stdin
+  cross/grid_driver.cpp         runs the real C++ Grid on the same operations
+  cross/check.py                compares the two on random operation sequences
 misc/                 ignored by git: experiments and scratch files
 build/                ignored by git: CMake build tree
 ```

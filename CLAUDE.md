@@ -37,8 +37,9 @@ cmake --build build
 - Always build out of source into `build/`. Never commit the generated CMake files or the `myterminal` binary in the repository root.
 - The default build type is Debug. Sources are picked up by a recursive glob over `src/`, so new `.cpp` files need no CMake edit.
 - `build/compile_commands.json` is exported for clangd.
-- There is no test suite and no linter. To verify a change, build it and run the app.
-- `misc/` is git-ignored scratch code (early experiments), and `verification/` is an untracked Lean 4 project. Neither is part of the CMake build; don't treat them as sources.
+- There is no unit test suite and no linter. To verify a change, build it and run the app.
+- `verification/` holds a Lean model of `Grid` with proofs (see `docs/verification.md`). After changing `src/layers/Grid.cpp`, update the model in `verification/Verification/Grid.lean`, then run `cd verification && lake build` (checks the proofs) and `python3 verification/cross/check.py` (compares the model with the C++).
+- `misc/` is git-ignored scratch code (early experiments). `verification/` is a tracked Lean 4 project with its own Lake build. Neither is part of the CMake build; don't treat them as app sources.
 
 ## Working agreements
 

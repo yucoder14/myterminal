@@ -62,3 +62,4 @@ flowchart LR
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |
+| [docs/verification.md](docs/verification.md) | The Lean model of `Grid`, what is proved about it, and the cross-check against the C++ |
