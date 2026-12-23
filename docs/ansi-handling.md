@@ -28,7 +28,7 @@ stateDiagram-v2
 
 ## CSI parser
 
-`RenderGrid::setAnsi` (`src/RenderGrid.cpp`) turns the token's bytes into a string and passes it to `parseAnsiString`. That function uses regular expressions to fill in a `ParsedAnsi`:
+`RenderGrid::applyAnsi` (`src/RenderGrid.cpp`) turns the token's bytes into a string and passes it to `parseAnsiString`. That function uses regular expressions to fill in a `ParsedAnsi`:
 
 | Field | Rule |
 |---|---|
@@ -39,21 +39,23 @@ stateDiagram-v2
 
 ## Supported sequences
 
-`setAnsi` dispatches on `mode` with a `switch`:
+`RenderGrid::applyAnsi` reads the cursor from the active `Screen`, then dispatches on `mode` with a `switch`. Missing or zero counts default to 1, and every move is clamped to the screen by `moveCursor`.
 
-| Sequence | Handler | Effect |
+| Sequence | Screen call | Effect |
 |---|---|---|
-| `CSI n C` | inline | move the caret right n columns (default 1) |
-| `CSI r;c H` | `moveRenderCaret` | move the caret to row r, column c (1-based) |
-| `CSI n J` | `eraseScreen` | 0 = caret to end of screen, 1 = start of screen to caret, 2 = whole screen (3, saved lines, is ignored) |
-| `CSI n K` | `eraseLine` | 0 = caret to end of line, 1 = start of line to caret, 2 = whole line |
-| `CSI n P` | `deleteCharacters` | delete n characters |
-| `CSI ?1049 h` / `l` | `setPrivateMode` / `unsetPrivateMode` | switch to and from the alternate screen, saving and restoring the caret |
+| `CSI n A` / `B` | `moveCursor(row ∓ n, col)` | cursor up / down n rows |
+| `CSI n C` / `D` | `moveCursor(row, col ± n)` | cursor right / left n columns |
+| `CSI n G` | `moveCursor(row, n-1)` | cursor to column n |
+| `CSI n d` | `moveCursor(n-1, col)` | cursor to row n |
+| `CSI r;c H` / `f` | `moveCursor(r-1, c-1)` | cursor to row r, column c (1-based) |
+| `CSI n J` | `eraseInDisplay(n)` | 0 = cursor to end of screen, 1 = start of screen to cursor, 2 = whole screen, 3 = scrollback |
+| `CSI n K` | `eraseInLine(n)` | 0 = cursor to end of row, 1 = start of row to cursor, 2 = whole row |
+| `CSI n P` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
+| `CSI ?1049 h` / `l` (also `47`, `1047`) | `setPrivateMode` / `unsetPrivateMode` | switch to the alternate screen (cleared, cursor homed) and back |
 
 Any other final letter is tokenized and parsed but then ignored.
 
 ## Adding a sequence
 
-1. Add a `case` for the final letter (or for the private-mode number) in `setAnsi`, `setPrivateMode` or `unsetPrivateMode`.
-2. Put the behavior in a new `RenderGrid` method, declared in `include/RenderGrid.h` and defined with the other CSI handlers at the end of `src/RenderGrid.cpp`.
-3. Update both carets (see [screen-model.md](screen-model.md)).
+1. Add a `case` for the final letter in `RenderGrid::applyAnsi`, or for the private-mode number in `setPrivateMode`/`unsetPrivateMode`.
+2. If the effect is cursor movement, express it with `moveCursor`. If it needs a new screen operation, add a pure virtual method to `Screen` and implement it in both `LineBuffer` (in visual coordinates, mapped through the layout) and `Grid`. See [screen-model.md](screen-model.md).

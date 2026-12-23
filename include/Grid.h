@@ -4,48 +4,36 @@
 #include <vector>
 
 #include "Cell.h"
+#include "Screen.h"
 
-class Grid {
+class Grid : public Screen {
 public:
-	Grid(int rows, int cols) {
-		grid.resize(rows, std::vector<Cell>(cols));
-		screen_height = rows;
-		screen_width = cols;
-		caret_x = 0;
-		caret_y = 0;
-		row_top = 0;
-	}
+	Grid(int rows, int cols);
 
-	Cell &getGridElement(int row, int col);
-	int getCaretX();
-	int getCaretY();
-	int getRowTop();
-	int getNumRows();
-	int getNumCols();
-	std::vector<Cell> &getRowAtCaret();
+	void putChar(char c) override;
+	void lineFeed() override;
+	void carriageReturn() override;
+	void backspace() override;
+	void moveCursor(int row, int col) override;
+	void eraseInLine(int mode) override;
+	void eraseInDisplay(int mode) override;
+	void deleteChars(int count) override;
 
-	bool isNull(int row, int col);
+	const Cell *cellAt(int row, int col) const override;
+	void cursor(int &row, int &col) const override;
+	void resize(int rows, int cols) override;
 
-	void setGridElement(char data);
-	void clearCell(int row, int col);
-	void setLineBreak();
-
-	void zeroCaretX();
-	void zeroCaretY();
-	void incCaretX(int inc);
-	void incCaretY(int inc);
-	void decCaretX(int dec);
-	void decCaretY(int dec);
-	void moveCaret(int row, int col);
-
-	void incRowTop(int num_rows);
-	void addNewLine(bool add_top);
-	void resizeGrid(int rows, int cols);
 private:
-	std::vector<std::vector<Cell>> grid;
-	int caret_x, caret_y;
-	int screen_height, screen_width;
-	int row_top;
+	void scrollUp();
+	void clearRow(int row, int begin, int end);
+
+	std::vector<std::vector<Cell>> cells;
+	int num_rows;
+	int num_cols;
+
+	int cursor_row = 0;
+	int cursor_col = 0;
+	bool pending_wrap = false;
 };
 
 #endif

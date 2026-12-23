@@ -7,9 +7,9 @@
 | Kind | Style | Examples |
 |---|---|---|
 | Classes, structs, enums | `PascalCase` | `RenderGrid`, `ParsedAnsi`, `PtyDataType` |
-| Functions and methods | `camelCase` | `getPtyData`, `setNewline`, `onResize` |
+| Functions and methods | `camelCase` | `getPtyData`, `lineFeed`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
-| Member variables | `snake_case` | `render_caret_x`, `row_top`, `pty_master` |
+| Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `pty_master` |
 | Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
 | Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
@@ -41,14 +41,14 @@
 ## Source files
 
 - Source files also write `std::` in full instead of using `using namespace`.
-- Methods are defined outside the class body with the class name (`void RenderGrid::setAnsi(...)`). Only constructors are defined inline in the header.
+- Methods are defined outside the class body with the class name (`void RenderGrid::applyAnsi(...)`). Only constructors are defined inline in the header.
 
 ## Pointers and references
 
-- **Prefer references.** Use `const T &` for inputs that are only read (`setAnsi(const PtyData &ansi)`). Use `T &` for inputs that are changed and for output parameters (`getRenderGridCaret(int &row, int &col)`, `getPtyData(PtyData &data, …)`). Return `T &` for elements that always exist (`Cell &getGridElement(...)`).
+- **Prefer references.** Use `const T &` for inputs that are only read (`applyAnsi(const PtyData &ansi)`). Use `T &` for inputs that are changed and for output parameters (`cursor(int &row, int &col)`, `getPtyData(PtyData &data, …)`). Return `T &` for things that always exist (`const Screen &getActiveScreen()`).
 - **Use a pointer only when a reference cannot work:**
-  - the value can be null (`wxEventLoopSource *pty_source`);
-  - it is reseated (`Grid *render_grid`, which switches between the main and alternate screens);
+  - the value can be null (`wxEventLoopSource *pty_source`, or `const Cell *cellAt(...)`, which returns null for an empty cell);
+  - it is reseated (`Screen *active`, which switches between the main and alternate screens);
   - wxWidgets owns its lifetime (windows and sizers created with `new` and given to a parent);
   - a C API requires one (`forkpty(&master_fd, …)`, `execvp(…, argv.data())`).
 

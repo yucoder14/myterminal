@@ -3,55 +3,37 @@
 
 #include <deque>
 
-#include "Cell.h"
 #include "Grid.h"
+#include "LineBuffer.h"
 #include "PtyData.h"
+#include "Screen.h"
 
 class RenderGrid {
 public:
-	RenderGrid(int rows, int cols) {
-		main_grid.resizeGrid(rows, cols);
-		alt_grid.resizeGrid(rows, cols);
-		render_grid_height = rows;
-		render_grid_width = cols;
-		render_grid = &main_grid;
-	}
+	RenderGrid(int rows, int cols);
+	RenderGrid(const RenderGrid &) = delete;
+	RenderGrid &operator=(const RenderGrid &) = delete;
 
-	int getRenderGridHeight();
-	int getRenderGridWidth();
-	Cell &getRenderGridElement(int row, int col);
-	void getRenderGridDimensions(int &height, int &width);
-	void getRenderGridCaret(int &row, int &col);
-
-	void moveRenderCaret(int row, int col);
-	void setRenderGridElement(const PtyData &data);
-	void setPrintable(const PtyData &data);
-	void setBackspace();
-	void setTab();
-	void setCarriage();
-	void setNewline();
-	void setEscape();
-
-	void eraseScreen(int arg);
-	void eraseLine(int arg);
-	void setPrivateMode(int arg);
-	void unsetPrivateMode(int arg);
-	void deleteCharacters(int arg);
-	void setAnsi(const PtyData &ansi);
+	int getHeight() const;
+	int getWidth() const;
+	const Screen &getActiveScreen() const;
 
 	void formatRawData(std::deque<PtyData> &queue);
-	void resizeRenderGrid(int rows, int cols);
+	void resize(int rows, int cols);
 
 private:
-	Grid main_grid = Grid(0, 0);
-	Grid alt_grid = Grid(0, 0);
-	Grid *render_grid;
+	void applyToken(const PtyData &data);
+	void applyAnsi(const PtyData &ansi);
+	void tab();
+	void setPrivateMode(int arg);
+	void unsetPrivateMode(int arg);
 
-	int render_caret_x, render_caret_y;
-	int render_caret_x_prev, render_caret_y_prev;
+	LineBuffer main_screen;
+	Grid alt_screen;
+	Screen *active;
 
-	int render_grid_height, render_grid_width;
-
+	int height;
+	int width;
 };
 
 #endif

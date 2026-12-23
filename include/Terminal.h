@@ -33,6 +33,7 @@ public:
 
 private:
 	void onShellExit();
+	void sendWindowSize();
 
 	int window_height, window_width;
 
@@ -42,8 +43,8 @@ private:
 	bool shell_exited = false;
 	wxEventLoopSource *pty_source = nullptr;
 
-	RenderGrid grid = RenderGrid(0, 0);
-	int grid_height, grid_width;
+	RenderGrid grid{1, 1};
+	int grid_height = 0, grid_width = 0;
 
 	wxCaret *caret = nullptr;
 

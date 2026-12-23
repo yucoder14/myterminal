@@ -3,7 +3,6 @@
 
 struct Cell {
 	char keycode = 0;
-	bool line_break = false;
 };
 
 #endif

@@ -2,52 +2,74 @@
 
 [← Architecture](../ARCHITECTURE.md)
 
-`Cell` is declared in `include/Cell.h` (header only). `Grid` is in `include/Grid.h` and `src/Grid.cpp`, and `RenderGrid` in `include/RenderGrid.h` and `src/RenderGrid.cpp`.
+| File | Type | Role |
+|---|---|---|
+| `include/Cell.h` | `struct Cell` | One character: `char keycode`, where `0` means empty. Header only. |
+| `include/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
+| `include/LineBuffer.h`, `src/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
+| `include/Grid.h`, `src/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
+| `include/RenderGrid.h`, `src/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
 
-## `Cell`
+## The `Screen` interface
 
-`{ char keycode; bool line_break; }`
+Every operation is in **visual** coordinates, meaning screen rows and columns at the current size:
 
-- A `keycode` of `'\0'` means the cell is empty.
-- `line_break` marks the cell where a soft wrap happened.
+- **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
+- **Erasing:** `eraseInLine(mode)`, `eraseInDisplay(mode)`, `deleteChars(count)`
+- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`
+- **Sizing:** `resize(rows, cols)`
 
-## `Grid`: storage and scrollback
+`RenderGrid` and `Terminal::render` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
 
-- `std::vector<std::vector<Cell>> grid` grows downward without limit. **The scrollback and the visible screen are one buffer.**
-- `row_top` is the index of the first visible row. The visible screen is rows `row_top … row_top + height − 1`.
-- `caret_x` and `caret_y` are absolute coordinates in the buffer, so `caret_y` includes the scrollback.
-- The class exposes small primitives: get and set a cell, clear a cell, move or increment the caret, add a line, resize. It has no terminal semantics of its own.
+Out-of-range reads cannot happen. `cellAt` checks its bounds and returns null, both screens clamp `moveCursor`, and `Grid` clamps its cursor on resize.
 
-### How scrolling works
+## `LineBuffer`: logical lines with reflow
 
-When a newline moves `caret_y` past the last row, `RenderGrid::setNewline` calls `Grid::addNewLine(true)`. That appends an empty row and adds one to `row_top`. The viewport caret stays clamped to the bottom row. No data is copied.
+The stored data does not depend on the window width.
 
-## `RenderGrid`: viewport and interpreter
+- `std::vector<std::vector<Cell>> lines` holds **logical lines** of any length. A logical line ends only at a real newline. Text that runs past the right edge does not wrap in storage; the line simply gets longer.
+- Wrapping is worked out when the screen is laid out. At width `w`, visual row `k` of a line is cells `[k*w, (k+1)*w)`, and a line takes `max(1, ceil(length / w))` visual rows.
+- `resize(rows, cols)` only stores the new size. The next layout re-wraps every line to the new width, so **resizing reflows the text** and never loses content.
 
-- It owns two `Grid`s, `main_grid` and `alt_grid`, and a pointer `render_grid` to whichever one is active.
-- It keeps a second caret, `render_caret_x` and `render_caret_y`, in **viewport coordinates** (0 … height−1). The painter uses this one, and `Grid` keeps the absolute one.
-- It is the only place that understands terminal semantics: the control characters, wrapping, scrolling and the CSI commands.
-- `render_caret_x_prev` and `render_caret_y_prev` save the caret while the alternate screen is active.
+### Viewport layout
 
-### Two coordinate systems
+The viewport is the **last `height` visual rows**. `layout()` walks the logical lines backwards from the last one and collects `(line, segment)` pairs until `height` rows are filled, so it only visits the visible lines. If there is less content than the screen holds, the content sits at the top with blank rows below it.
 
-| Coordinates | Owner | Range | Used by |
-|---|---|---|---|
-| Absolute | `Grid::caret_x/caret_y` | the whole buffer, scrollback included | writing cells |
-| Viewport | `RenderGrid::render_caret_x/render_caret_y` | 0 … visible height − 1 | painting the cursor, ANSI arithmetic |
+The result is cached in `visible_rows` and rebuilt only after a change (`layout_dirty`).
 
-They relate by `absolute_row = viewport_row + row_top`. **Every operation that moves the caret has to update both.**
+### Cursor
 
-### Alternate screen
+The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visual row and column come from the layout: the segment is `offset / w` and the column is `offset % w`.
 
-`CSI ?1049h` saves the viewport caret and points `render_grid` at `alt_grid`. `CSI ?1049l` points it back at `main_grid` and restores the caret. Full-screen programs such as vim, less and top draw on `alt_grid`, so the main screen and its scrollback come back exactly as they were when the program exits.
+**Pending wrap.** After a character is written in the last column, `cursor_offset` is a multiple of `w`. Because `pending_wrap` is set, the cursor is still shown on the last column of the row it just filled, as xterm's autowrap does. The next character goes on the next visual row, and a carriage return goes back to the start of the row that was just filled. Without this, every full-width line would be followed by a blank row.
+
+### Operations
+
+| Operation | Behavior |
+|---|---|
+| `putChar` | Writes at `cursor_offset`, padding the line with empty cells if it is shorter, then advances the offset |
+| `carriageReturn` | Moves to the start of the cursor's **visual** row, not the start of the logical line |
+| `lineFeed` | Moves down one visual row: to the next segment of the same wrapped line if there is one, otherwise to the next logical line, appending one at the end |
+| `backspace` | Moves one column left within the visual row |
+| `moveCursor(r, c)` | Maps the visual position to a logical one through the viewport. If row `r` is below the content, empty lines are appended. |
+| `eraseInLine` | Truncates the line if the erased range reaches its end; otherwise blanks the cells |
+| `eraseInDisplay` | 0: truncates from the cursor and replaces everything below with as many empty rows as it occupied, so nothing visible moves. 1: blanks from the top of the screen to the cursor. 2 (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. 3: removes the scrollback above the viewport. |
+| `deleteChars(n)` | Deletes `n` cells within the visual row. If more segments follow in the same line, blanks are inserted at the end of the row so they don't shift. |
+
+## `Grid`: the fixed alternate screen
+
+Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?1049h`. They address absolute cells and redraw everything on `SIGWINCH`, so this screen is a plain `rows × cols` grid with no reflow and no scrollback.
+
+- `putChar` uses the same pending-wrap rule. A line feed on the last row scrolls the grid up by one row.
+- `resize` pads or truncates every row to the new width and the grid to the new height, then clamps the cursor.
+- Entering the alternate screen clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.
 
 ## Design choices
 
 | Choice | Why |
 |---|---|
-| A 2-D `vector` that only grows | Scrolling is easy: append a row and move `row_top`. The history is kept, so the screen can be redrawn after a resize or a font change (see `notes.md`, "Scrolling" and "Data Structure Ideas"). |
-| An offset (`row_top`) instead of moving data | Scrolling costs O(1) and never copies rows. |
-| Alternate screen by swapping a pointer | Every operation acts on whichever screen is active without checking which one it is. |
-| Separate absolute and viewport carets | The painter needs viewport coordinates and the storage needs absolute ones. Keeping both avoids converting back and forth on every draw, at the cost of keeping them in step. |
-| `Grid` as storage and `RenderGrid` as the interpreter | The storage stays simple and reusable for both screens. All escape-sequence logic is in one class. |
+| Logical lines, with wrapping worked out at layout time | The stored data does not depend on the width, so resizing can't corrupt it, and wrapped text re-wraps to the new width |
+| Two screen classes behind one `Screen` interface | The main screen needs reflow and scrollback; full-screen programs need a fixed grid. Callers stay the same either way. |
+| Cursor stored logically, shown visually | The cursor follows its text through a reflow |
+| Viewport computed from the bottom | Only the visible lines are visited, however long the scrollback is |
+| `cellAt` returns null instead of throwing | Drawing never depends on the grid and the window having the same size |

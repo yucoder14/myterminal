@@ -1,92 +1,135 @@
 #include "Grid.h"
 
-Cell &Grid::getGridElement(int row, int col) {
-	return grid.at(row).at(col);
-}	
+#include <algorithm>
 
-int Grid::getCaretX() {
-	return caret_x; 
-}	
+Grid::Grid(int rows, int cols)
+: num_rows(std::max(1, rows)), num_cols(std::max(1, cols)) {
+	cells.assign(num_rows, std::vector<Cell>(num_cols));
+}
 
-int Grid::getCaretY() {
-	return caret_y;
-}	
+void Grid::scrollUp() {
+	cells.erase(cells.begin());
+	cells.emplace_back(num_cols);
+}
 
-int Grid::getRowTop() {
-	return row_top;
-}	
+void Grid::clearRow(int row, int begin, int end) {
+	int last = std::min(end, num_cols);
+	for (int col = std::max(0, begin); col < last; col++) {
+		cells[row][col] = Cell{};
+	}
+}
 
-int Grid::getNumRows() {
-	return grid.size();
-}	
+void Grid::putChar(char c) {
+	if (pending_wrap) {
+		pending_wrap = false;
+		cursor_col = 0;
+		lineFeed();
+	}
 
-int Grid::getNumCols() {
-	return grid.at(0).size();
-}	
+	cells[cursor_row][cursor_col].keycode = c;
+	if (cursor_col == num_cols - 1) {
+		pending_wrap = true;
+	} else {
+		cursor_col++;
+	}
+}
 
-std::vector<Cell> &Grid::getRowAtCaret() {
-	return grid.at(caret_y);
-}	
+void Grid::lineFeed() {
+	pending_wrap = false;
+	if (cursor_row == num_rows - 1) {
+		scrollUp();
+	} else {
+		cursor_row++;
+	}
+}
 
-bool Grid::isNull(int row, int col) {
-	return grid.at(row).at(col).keycode == '\0';
-}	
+void Grid::carriageReturn() {
+	pending_wrap = false;
+	cursor_col = 0;
+}
 
-void Grid::setGridElement(char data) {
-	grid.at(caret_y).at(caret_x).keycode = data;	
-}	
+void Grid::backspace() {
+	pending_wrap = false;
+	cursor_col = std::max(0, cursor_col - 1);
+}
 
-void Grid::clearCell(int row, int col) {
-	grid.at(row).at(col).line_break = false;
-	grid.at(row).at(col).keycode = '\0';
-}	
+void Grid::moveCursor(int row, int col) {
+	pending_wrap = false;
+	cursor_row = std::clamp(row, 0, num_rows - 1);
+	cursor_col = std::clamp(col, 0, num_cols - 1);
+}
 
-void Grid::setLineBreak() {
-	grid.at(caret_y).at(caret_x).line_break = true; 
-}	
+void Grid::eraseInLine(int mode) {
+	switch (mode) {
+		case 0:
+			clearRow(cursor_row, cursor_col, num_cols);
+			break;
+		case 1:
+			clearRow(cursor_row, 0, cursor_col + 1);
+			break;
+		case 2:
+			clearRow(cursor_row, 0, num_cols);
+			break;
+		default:
+			break;
+	}
+}
 
-void Grid::zeroCaretX() {
-	caret_x = 0;
-}	
+void Grid::eraseInDisplay(int mode) {
+	switch (mode) {
+		case 0:
+			eraseInLine(0);
+			for (int row = cursor_row + 1; row < num_rows; row++) {
+				clearRow(row, 0, num_cols);
+			}
+			break;
+		case 1:
+			for (int row = 0; row < cursor_row; row++) {
+				clearRow(row, 0, num_cols);
+			}
+			eraseInLine(1);
+			break;
+		case 2:
+		case 3:
+			for (int row = 0; row < num_rows; row++) {
+				clearRow(row, 0, num_cols);
+			}
+			break;
+		default:
+			break;
+	}
+}
 
-void Grid::zeroCaretY() {
-	caret_y = 0;
-}	
+void Grid::deleteChars(int count) {
+	count = std::min(std::max(1, count), num_cols - cursor_col);
+	std::vector<Cell> &row = cells[cursor_row];
+	row.erase(row.begin() + cursor_col, row.begin() + cursor_col + count);
+	row.insert(row.end(), count, Cell{});
+}
 
-void Grid::incCaretX(int inc) {
-	caret_x += inc;
-}	
+const Cell *Grid::cellAt(int row, int col) const {
+	if (row < 0 || row >= num_rows || col < 0 || col >= num_cols) {
+		return nullptr;
+	}
+	const Cell &cell = cells[row][col];
+	return cell.keycode == 0 ? nullptr : &cell;
+}
 
-void Grid::incCaretY(int inc) {
-	caret_y += inc;
-}	
+void Grid::cursor(int &row, int &col) const {
+	row = cursor_row;
+	col = cursor_col;
+}
 
-void Grid::decCaretX(int dec) {
-	caret_x -= dec;
-}	
+void Grid::resize(int rows, int cols) {
+	num_rows = std::max(1, rows);
+	num_cols = std::max(1, cols);
 
-void Grid::decCaretY(int dec) {
-	caret_y -= dec;
-}	
+	cells.resize(num_rows);
+	for (std::vector<Cell> &row : cells) {
+		row.resize(num_cols);
+	}
 
-void Grid::moveCaret(int row, int col) {
-	caret_x = col;
-	caret_y = row + row_top;
-}	
-
-void Grid::incRowTop(int num_rows) {
-	row_top += num_rows;
-}	
-
-void Grid::addNewLine(bool add_top) {
-	std::vector<Cell> newline;
-	newline.resize(getNumCols());
-	grid.push_back(newline);
-	if (add_top) {
-		row_top++;
-	}	
-}	
-
-void Grid::resizeGrid(int rows, int cols) {
-	grid.resize(rows, std::vector<Cell>(cols));
-}	
+	cursor_row = std::min(cursor_row, num_rows - 1);
+	cursor_col = std::min(cursor_col, num_cols - 1);
+	pending_wrap = false;
+}

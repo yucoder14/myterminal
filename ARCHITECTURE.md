@@ -13,7 +13,7 @@ The program has four layers. Each layer depends only on the layers below it.
 | **GUI shell** | `MyApp`, `MyFrame` | wxWidgets | Start the app, create the window, lay out the widget |
 | **Controller / view** | `Terminal` (a `wxWindow`) | wx, POSIX, model | Own the pty and the shell process, read output when the pty is readable, send keystrokes, paint cells |
 | **Parsing** | `getPtyData`, `parseAnsiString` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
-| **Model** | `Grid`, `RenderGrid`, `Cell` | parsing types, standard library | Hold the screen contents, the caret, the scrollback and the alternate screen |
+| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 The parsing and model layers do not include any wxWidgets header. What the screen should contain is decided apart from how it is drawn and how events arrive. That keeps the terminal core testable on its own and leaves the GUI toolkit replaceable.
 
@@ -29,7 +29,7 @@ flowchart LR
     RW --> TOK[getPtyData tokenizer]
     TOK --> Q[(deque&lt;PtyData&gt;)]
     Q --> RG[RenderGrid]
-    RG --> G[(Grid: main / alt)]
+    RG --> G[(Screen: LineBuffer main / Grid alt)]
     RG -->|ANSI tokens| PA[parseAnsiString]
     G --> R[Terminal::render]
 ```
@@ -40,11 +40,11 @@ flowchart LR
 
 ## Key architectural decisions
 
-- The model is kept separate from the view (`Cell`, `Grid` and `RenderGrid` have no dependency on wx).
+- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx).
 - Pty reads are event-driven: the fd is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type is dispatched with a `switch`.
-- Scrollback and the visible screen are one growing buffer, with an offset (`row_top`) to the first visible row.
-- The alternate screen is a second `Grid`, chosen by swapping a pointer.
+- The main screen stores logical lines of any length, and wrapping is worked out from the current width when the screen is laid out, so resizing reflows the text instead of corrupting it.
+- The main screen and the alternate screen (a fixed grid) implement one `Screen` interface; `RenderGrid` switches between them by repointing `Screen *active`.
 - Every visible cell is redrawn on each paint (immediate-mode rendering).
 
 ## Documentation index
@@ -54,7 +54,7 @@ flowchart LR
 | [docs/project-layout.md](docs/project-layout.md) | Directory structure, what each file holds, build setup |
 | [docs/data-flow.md](docs/data-flow.md) | Step-by-step traces of startup, output, input and resize |
 | [docs/ansi-handling.md](docs/ansi-handling.md) | Byte tokenizer state machine and supported CSI sequences |
-| [docs/screen-model.md](docs/screen-model.md) | `Cell`, `Grid` and `RenderGrid` internals, coordinate systems, scrollback |
+| [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap), `Grid` (alternate screen) |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |
