@@ -31,6 +31,7 @@
 
 - Use `enum class`, not plain `enum`, so the values stay scoped and do not leak into the global namespace.
 - Values are `UPPER_SNAKE` and are always written qualified: `PtyDataType::ANSI`.
+- **No magic numbers in a `switch`.** When the cases of a `switch` are a closed set of numeric codes, give them names in an `enum class` and switch on that (`case EraseMode::TO_START:`, not `case 1:`), and pass the enum, not an `int`, to the function that switches. When the numbers come from a protocol, set each enum value to its wire value, so that converting at the boundary is a single `static_cast` (`static_cast<EraseMode>(csi.arg(0, 0))`). Unknown values then fall into `default:`.
 
 ## Headers
 
