@@ -4,3 +4,9 @@ a.out
 *.o
 **/.*
 !.gitignore
+/CMakeCache.txt
+/CMakeFiles/
+/Makefile
+/cmake_install.cmake
+/compile_commands.json
+/myterminal
