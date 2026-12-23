@@ -46,7 +46,9 @@ The stored data does not depend on the window width.
 
 The viewport is the **last `height` visual rows**. `layout()` walks the logical lines backwards from the last one and collects `(line, segment)` pairs until `height` rows are filled, so it only visits the visible lines. If there is less content than the screen holds, the content sits at the top with blank rows below it.
 
-The result is cached in `visible_rows` and rebuilt only after a change (`layout_dirty`).
+The result is a `std::vector<std::optional<Row>>`, one entry per visual row, where `Row` is `std::pair<std::size_t, std::size_t>` (line, segment) and `std::nullopt` marks a blank row below the content. It is cached in `visible_rows` and rebuilt only after a change (`layout_dirty`).
+
+- **Index types:** inside `LineBuffer`, sizes and indices (`width`, `height`, `cursor_line`, `cursor_offset`, layout entries, loop counters) are `std::size_t`, matching `std::vector::size()`, so no casts are needed. The `Screen` interface stays `int`, because CSI moves such as `cursorUp` can compute a negative row before clamping. `moveCursor` and `cellAt` reject or clamp negative values once at entry, and `cursor()` hands the position back as `int`.
 
 ### Cursor
 

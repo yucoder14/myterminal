@@ -10,63 +10,61 @@ bool LineBuffer::pendingWrapActive() const {
 	return pending_wrap && cursor_offset > 0 && cursor_offset % width == 0;
 }
 
-int LineBuffer::cursorSegment() const {
+std::size_t LineBuffer::cursorSegment() const {
 	if (pendingWrapActive()) {
 		return (cursor_offset - 1) / width;
 	}
 	return cursor_offset / width;
 }
 
-int LineBuffer::cursorColumn() const {
+std::size_t LineBuffer::cursorColumn() const {
 	if (pendingWrapActive()) {
 		return width - 1;
 	}
 	return cursor_offset % width;
 }
 
-int LineBuffer::contentRows(int line) const {
-	int length = static_cast<int>(lines[line].size());
-	return std::max(1, (length + width - 1) / width);
+std::size_t LineBuffer::contentRows(std::size_t line) const {
+	std::size_t length = lines[line].size();
+	return std::max<std::size_t>(1, (length + width - 1) / width);
 }
 
-int LineBuffer::lineRows(int line) const {
-	int rows = contentRows(line);
+std::size_t LineBuffer::lineRows(std::size_t line) const {
+	std::size_t rows = contentRows(line);
 	if (line == cursor_line) {
 		rows = std::max(rows, cursorSegment() + 1);
 	}
 	return rows;
 }
 
-const std::vector<std::pair<int, int>> &LineBuffer::layout() const {
+const std::vector<std::optional<LineBuffer::Row>> &LineBuffer::layout() const {
 	if (!layout_dirty) {
 		return visible_rows;
 	}
 
-	std::vector<std::pair<int, int>> bottom_up;
-	for (int line = static_cast<int>(lines.size()) - 1;
-			line >= 0 && static_cast<int>(bottom_up.size()) < height; line--) {
-		for (int segment = lineRows(line) - 1;
-				segment >= 0 && static_cast<int>(bottom_up.size()) < height; segment--) {
+	std::vector<Row> bottom_up;
+	for (std::size_t line = lines.size(); line-- > 0 && bottom_up.size() < height;) {
+		for (std::size_t segment = lineRows(line); segment-- > 0 && bottom_up.size() < height;) {
 			bottom_up.emplace_back(line, segment);
 		}
 	}
 
-	visible_rows.assign(height, {-1, 0});
+	visible_rows.assign(height, std::nullopt);
 	std::reverse_copy(bottom_up.begin(), bottom_up.end(), visible_rows.begin());
 	layout_dirty = false;
 	return visible_rows;
 }
 
-void LineBuffer::blankRange(int line, int begin, int end) {
+void LineBuffer::blankRange(std::size_t line, std::size_t begin, std::size_t end) {
 	std::vector<Cell> &cells = lines[line];
-	int last = std::min(end, static_cast<int>(cells.size()));
-	for (int i = std::max(0, begin); i < last; i++) {
+	std::size_t last = std::min(end, cells.size());
+	for (std::size_t i = begin; i < last; i++) {
 		cells[i] = Cell{};
 	}
 }
 
-void LineBuffer::appendEmptyLines(int count) {
-	for (int i = 0; i < count; i++) {
+void LineBuffer::appendEmptyLines(std::size_t count) {
+	for (std::size_t i = 0; i < count; i++) {
 		lines.emplace_back();
 	}
 	layout_dirty = true;
@@ -76,7 +74,7 @@ void LineBuffer::putChar(char c) {
 	pending_wrap = false;
 
 	std::vector<Cell> &line = lines[cursor_line];
-	if (static_cast<int>(line.size()) <= cursor_offset) {
+	if (line.size() <= cursor_offset) {
 		line.resize(cursor_offset + 1);
 	}
 	line[cursor_offset].keycode = c;
@@ -87,14 +85,14 @@ void LineBuffer::putChar(char c) {
 }
 
 void LineBuffer::lineFeed() {
-	int segment = cursorSegment();
-	int column = cursorColumn();
+	std::size_t segment = cursorSegment();
+	std::size_t column = cursorColumn();
 	pending_wrap = false;
 
 	if (segment + 1 < contentRows(cursor_line)) {
 		cursor_offset = (segment + 1) * width + column;
 	} else {
-		if (cursor_line + 1 >= static_cast<int>(lines.size())) {
+		if (cursor_line + 1 >= lines.size()) {
 			lines.emplace_back();
 		}
 		cursor_line++;
@@ -110,36 +108,38 @@ void LineBuffer::carriageReturn() {
 }
 
 void LineBuffer::backspace() {
-	int segment = cursorSegment();
-	int column = cursorColumn();
+	std::size_t segment = cursorSegment();
+	std::size_t column = cursorColumn();
 	pending_wrap = false;
 
-	cursor_offset = segment * width + std::max(0, column - 1);
+	cursor_offset = segment * width + (column > 0 ? column - 1 : 0);
 	layout_dirty = true;
 }
 
 void LineBuffer::moveCursor(int row, int col) {
-	row = std::clamp(row, 0, height - 1);
-	col = std::clamp(col, 0, width - 1);
+	std::size_t target_row = std::min<std::size_t>(std::max(row, 0), height - 1);
+	std::size_t target_col = std::min<std::size_t>(std::max(col, 0), width - 1);
 
-	const std::vector<std::pair<int, int>> &rows = layout();
-	if (rows[row].first < 0) {
-		int filled = static_cast<int>(std::count_if(rows.begin(), rows.end(),
-				[](const std::pair<int, int> &entry) { return entry.first >= 0; }));
-		appendEmptyLines(row - filled + 1);
+	const std::vector<std::optional<Row>> &rows = layout();
+	if (!rows[target_row]) {
+		std::size_t filled = 0;
+		while (filled < rows.size() && rows[filled]) {
+			filled++;
+		}
+		appendEmptyLines(target_row - filled + 1);
 	}
 
-	std::pair<int, int> target = layout()[row];
+	Row target = *layout()[target_row];
 	cursor_line = target.first;
-	cursor_offset = target.second * width + col;
+	cursor_offset = target.second * width + target_col;
 	pending_wrap = false;
 	layout_dirty = true;
 }
 
 void LineBuffer::eraseInLine(int mode) {
-	int row_begin = cursorSegment() * width;
-	int at = row_begin + cursorColumn();
-	int begin, end;
+	std::size_t row_begin = cursorSegment() * width;
+	std::size_t at = row_begin + cursorColumn();
+	std::size_t begin, end;
 
 	switch (mode) {
 		case 0:
@@ -159,7 +159,7 @@ void LineBuffer::eraseInLine(int mode) {
 	}
 
 	std::vector<Cell> &line = lines[cursor_line];
-	int length = static_cast<int>(line.size());
+	std::size_t length = line.size();
 	if (begin >= length) {
 		return;
 	}
@@ -174,15 +174,15 @@ void LineBuffer::eraseInLine(int mode) {
 void LineBuffer::eraseInDisplay(int mode) {
 	switch (mode) {
 		case 0: {
-			int segment = cursorSegment();
-			int at = segment * width + cursorColumn();
-			int freed_rows = lineRows(cursor_line) - (segment + 1);
-			for (int line = cursor_line + 1; line < static_cast<int>(lines.size()); line++) {
+			std::size_t segment = cursorSegment();
+			std::size_t at = segment * width + cursorColumn();
+			std::size_t freed_rows = lineRows(cursor_line) - (segment + 1);
+			for (std::size_t line = cursor_line + 1; line < lines.size(); line++) {
 				freed_rows += lineRows(line);
 			}
 
 			std::vector<Cell> &line = lines[cursor_line];
-			if (static_cast<int>(line.size()) > at) {
+			if (line.size() > at) {
 				line.resize(at);
 			}
 			lines.erase(lines.begin() + cursor_line + 1, lines.end());
@@ -190,13 +190,13 @@ void LineBuffer::eraseInDisplay(int mode) {
 			break;
 		}
 		case 1: {
-			std::vector<std::pair<int, int>> rows = layout();
+			std::vector<std::optional<Row>> rows = layout();
 			int cursor_row, cursor_col;
 			cursor(cursor_row, cursor_col);
 			for (int row = 0; row < cursor_row; row++) {
-				if (rows[row].first >= 0) {
-					int begin = rows[row].second * width;
-					blankRange(rows[row].first, begin, begin + width);
+				if (rows[row]) {
+					std::size_t begin = rows[row]->second * width;
+					blankRange(rows[row]->first, begin, begin + width);
 				}
 			}
 			eraseInLine(1);
@@ -210,8 +210,9 @@ void LineBuffer::eraseInDisplay(int mode) {
 			break;
 		}
 		case 3: {
-			int first_visible = layout()[0].first;
-			if (first_visible > 0) {
+			const std::optional<Row> &top = layout()[0];
+			if (top && top->first > 0) {
+				std::size_t first_visible = top->first;
 				lines.erase(lines.begin(), lines.begin() + first_visible);
 				cursor_line -= first_visible;
 				layout_dirty = true;
@@ -224,51 +225,56 @@ void LineBuffer::eraseInDisplay(int mode) {
 }
 
 void LineBuffer::deleteChars(int count) {
-	count = std::max(1, count);
-	int segment = cursorSegment();
-	int at = segment * width + cursorColumn();
+	std::size_t remove = std::max(1, count);
+	std::size_t segment = cursorSegment();
+	std::size_t at = segment * width + cursorColumn();
 
 	std::vector<Cell> &line = lines[cursor_line];
-	int length = static_cast<int>(line.size());
+	std::size_t length = line.size();
 	if (at >= length) {
 		return;
 	}
 
-	int segment_end = std::min((segment + 1) * width, length);
-	count = std::min(count, segment_end - at);
-	line.erase(line.begin() + at, line.begin() + at + count);
+	std::size_t segment_end = std::min((segment + 1) * width, length);
+	remove = std::min(remove, segment_end - at);
+	line.erase(line.begin() + at, line.begin() + at + remove);
 	if ((segment + 1) * width < length) {
-		line.insert(line.begin() + (segment_end - count), count, Cell{});
+		line.insert(line.begin() + (segment_end - remove), remove, Cell{});
 	}
 	layout_dirty = true;
 }
 
 const Cell *LineBuffer::cellAt(int row, int col) const {
-	if (row < 0 || row >= height || col < 0 || col >= width) {
+	if (row < 0 || col < 0) {
+		return nullptr;
+	}
+	std::size_t visual_row = row;
+	std::size_t visual_col = col;
+	if (visual_row >= height || visual_col >= width) {
 		return nullptr;
 	}
 
-	const std::pair<int, int> &entry = layout()[row];
-	if (entry.first < 0) {
+	const std::optional<Row> &entry = layout()[visual_row];
+	if (!entry) {
 		return nullptr;
 	}
 
-	const std::vector<Cell> &line = lines[entry.first];
-	int index = entry.second * width + col;
-	if (index >= static_cast<int>(line.size()) || line[index].keycode == 0) {
+	const std::vector<Cell> &line = lines[entry->first];
+	std::size_t index = entry->second * width + visual_col;
+	if (index >= line.size() || line[index].keycode == 0) {
 		return nullptr;
 	}
 	return &line[index];
 }
 
 void LineBuffer::cursor(int &row, int &col) const {
-	const std::vector<std::pair<int, int>> &rows = layout();
-	std::pair<int, int> position(cursor_line, cursorSegment());
+	const std::vector<std::optional<Row>> &rows = layout();
+	Row position(cursor_line, cursorSegment());
 
 	row = 0;
-	for (int r = 0; r < height; r++) {
-		if (rows[r] == position) {
-			row = r;
+	for (std::size_t visual_row = 0; visual_row < height; visual_row++) {
+		if (rows[visual_row] == position) {
+			row = visual_row;
 			break;
 		}
 	}

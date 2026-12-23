@@ -1,6 +1,8 @@
 #ifndef MYTERMINAL_LINEBUFFER_H
 #define MYTERMINAL_LINEBUFFER_H
 
+#include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -25,24 +27,26 @@ public:
 	void resize(int rows, int cols) override;
 
 private:
+	using Row = std::pair<std::size_t, std::size_t>;
+
 	bool pendingWrapActive() const;
-	int cursorSegment() const;
-	int cursorColumn() const;
-	int contentRows(int line) const;
-	int lineRows(int line) const;
-	const std::vector<std::pair<int, int>> &layout() const;
-	void blankRange(int line, int begin, int end);
-	void appendEmptyLines(int count);
+	std::size_t cursorSegment() const;
+	std::size_t cursorColumn() const;
+	std::size_t contentRows(std::size_t line) const;
+	std::size_t lineRows(std::size_t line) const;
+	const std::vector<std::optional<Row>> &layout() const;
+	void blankRange(std::size_t line, std::size_t begin, std::size_t end);
+	void appendEmptyLines(std::size_t count);
 
 	std::vector<std::vector<Cell>> lines;
-	int width;
-	int height;
+	std::size_t width;
+	std::size_t height;
 
-	int cursor_line = 0;
-	int cursor_offset = 0;
+	std::size_t cursor_line = 0;
+	std::size_t cursor_offset = 0;
 	bool pending_wrap = false;
 
-	mutable std::vector<std::pair<int, int>> visible_rows;
+	mutable std::vector<std::optional<Row>> visible_rows;
 	mutable bool layout_dirty = true;
 };
 
