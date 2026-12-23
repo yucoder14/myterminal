@@ -13,10 +13,10 @@ IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
                  ├─ font: 15 pt teletype → font_width, font_height in pixels
                  ├─ rows = max(1, window_height / font_height), cols likewise
                  ├─ grid.resize(rows, cols)
-                 ├─ spawnShell("/bin/bash", {"bash"}): forkpty(); the child calls execvp
-                 ├─ make pty_master non-blocking (fcntl O_NONBLOCK)
-                 ├─ AddSourceForFD(pty_master, this, INPUT | EXCEPTION)
-                 ├─ sendWindowSize(): ioctl(TIOCSWINSZ) so the shell knows rows × cols
+                 ├─ shell.spawn("/bin/bash", {"bash"})  src/Shell.cpp
+                 │    forkpty(); the child calls execvp; the master fd is made non-blocking
+                 ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
+                 ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
                  ├─ Bind(wxEVT_PAINT → render)
                  ├─ Bind(wxEVT_CHAR  → processKeyPress)
                  └─ Bind(wxEVT_SIZE  → onResize)
@@ -28,7 +28,7 @@ IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
 
 ```mermaid
 flowchart LR
-    SH[bash, on the pty slave] -->|bytes| PM[pty_master fd]
+    SH[bash, on the pty slave] -->|bytes| PM[Shell: pty master fd]
     PM -->|fd becomes readable| EL[wx event loop / CFRunLoop + kqueue]
     EL --> RW[Terminal::OnReadWaiting]
     RW -->|"read() until EAGAIN"| TOK[AnsiParser::parse]
@@ -43,9 +43,9 @@ flowchart LR
     PAINT -->|cellAt for each visible cell| G
 ```
 
-1. **Wake** (`Terminal::OnReadWaiting`). `pty_master` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
-2. **Read**. The fd is non-blocking, so `OnReadWaiting` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes the `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and shrinks it to the number of bytes actually read. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
-3. **Tokenize** (`parser.parse(read_buffer)`). `AnsiParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `AnsiParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
+1. **Wake** (`Terminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
+2. **Read** (`Shell::read`). `OnReadWaiting` calls `shell.read(bytes)`. The fd is non-blocking, so `Shell::read` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes its `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and appends the bytes actually read to `bytes`. Once the shell side has closed (EOF or `EIO`), `shell.exited()` becomes true. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
+3. **Tokenize** (`parser.parse(bytes)`). `AnsiParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `OnReadWaiting` appends to `raw_data`. The tokenizer state is private to the `AnsiParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
 4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
    - `PRINTABLE` → `onPrintable` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
    - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.
@@ -57,7 +57,7 @@ flowchart LR
 
 ## Input path: from the keyboard to the shell
 
-`Terminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and `write()`s them to `pty_master`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`Terminal::processKeyPress` (`wxEVT_CHAR`) builds the bytes for each key event in a `std::string` and passes them to `shell.write`. If a key produces no bytes, nothing is written. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
@@ -71,14 +71,13 @@ flowchart LR
 `Terminal::onResize` (`wxEVT_SIZE`) works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the cell size has not changed it only calls `event.Skip()`. Otherwise it:
 
 1. calls `grid.resize(rows, cols)`. On the main screen this only stores the new size, and the next layout reflows the text. On the alternate screen it pads or truncates the grid and clamps the cursor.
-2. calls `sendWindowSize()`, which uses `ioctl(pty_master, TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
+2. calls `shell.setWindowSize(rows, cols)`, which uses `ioctl(TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
 3. calls `Refresh()` and `event.Skip()`.
 
 ## Shell exit and shutdown
 
-- **The shell exits** (for example the user types `exit`). On macOS, `read()` on the master side then returns `0` or fails with `EIO`, and `OnReadWaiting` sets `shell_exited`. `OnExceptionWaiting` does the same if the event loop reports an exception on the fd. `onShellExit` is scheduled with `CallAfter`, so the event source is never deleted from inside its own callback. `onShellExit` then:
+- **The shell exits** (for example the user types `exit`). On macOS, `read()` on the master side then returns `0` or fails with `EIO`, so `shell.read` marks the shell as exited and `OnReadWaiting`, seeing `shell.exited()`, schedules `onShellExit`. `OnExceptionWaiting` just calls `OnReadWaiting`, so an exception on the fd goes through the same read and the same single exit path; a spurious exception drains nothing and changes nothing. Later wake-ups return early because `shell.exited()` is already true, so `onShellExit` is scheduled once. `onShellExit` is scheduled with `CallAfter`, so the event source is never deleted from inside its own callback. `onShellExit` then:
   1. deletes the event source;
-  2. reaps the shell with `waitpid`, so no zombie process is left;
-  3. closes `pty_master`;
-  4. closes the frame, which ends the app.
-- **The window is closed** while the shell is still running. `Terminal::~Terminal` deletes the event source before the handler goes away, sends `SIGHUP` to the shell, reaps it and closes the fd.
+  2. calls `shell.close()`, which sends `SIGHUP` (harmless if the shell is already gone), reaps it with `waitpid` so no zombie is left, and closes the pty fd;
+  3. closes the frame, which ends the app.
+- **The window is closed** while the shell is still running. `Terminal::~Terminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.

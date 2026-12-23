@@ -9,14 +9,14 @@
 | Classes, structs, enums | `PascalCase` | `RenderGrid`, `ParsedAnsi`, `PtyDataType` |
 | Functions and methods | `camelCase` | `parseAnsiString`, `lineFeed`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
-| Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `pty_master` |
+| Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `master_fd` |
 | Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
 | Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
 
 - **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `Terminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
 - **Event handlers** are named `on<Event>` (`onResize`, `onShellExit`). `render` and `processKeyPress` say what they do instead.
-- **Parameters** should not shadow members. Give them a distinct name (`master_fd`, not `pty_master`).
+- **Parameters** should not shadow members. Give them a distinct name (`bytes` for the buffer passed to `Shell::read`, not `read_buffer`).
 
 ## Files
 

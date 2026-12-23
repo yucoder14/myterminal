@@ -13,7 +13,8 @@ docs/                 detailed design documentation
 include/              all headers, one type per file, named after the type
   MyApp.h             MyApp: the wxApp entry point
   MyFrame.h           MyFrame: the top-level window
-  Terminal.h          Terminal: the widget (pty, input, event-driven reads, painting)
+  Terminal.h          Terminal: the widget (fd event source, input, painting, resize)
+  Shell.h             Shell: the shell process on a pty (spawn, read, write, window size, close)
   Cell.h              Cell: one character cell (header only)
   Screen.h            Screen: screen interface (virtual primitives, shared token and CSI handlers)
   LineBuffer.h        LineBuffer: main screen, logical lines, reflow, scrollback
@@ -28,7 +29,8 @@ include/              all headers, one type per file, named after the type
 src/                  one .cpp per header that has out-of-line definitions
   MyApp.cpp           IMPLEMENT_APP, MyApp::OnInit
   MyFrame.cpp         MyFrame constructor
-  Terminal.cpp        Terminal: shell spawn, fd event source, read, key input, render, resize, shell exit
+  Terminal.cpp        Terminal: fd event source, key input, render, resize, shell exit
+  Shell.cpp           Shell: forkpty, non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
   LineBuffer.cpp      LineBuffer
   Grid.cpp            Grid
   Screen.cpp          Screen: token and CSI handlers built on the primitives
