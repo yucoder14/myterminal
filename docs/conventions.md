@@ -23,7 +23,7 @@
 - At most one struct or class per file. The header and the `.cpp` are named after it in PascalCase.
 - An enum may share a file with the struct it belongs to. A free function may share a file with the struct it produces.
 - Each class has a single `.cpp` file. Do not split a class across several sources.
-- Header-only files are fine for plain structs (`Cell.h`) and constants (`Constants.h`).
+- Header-only files are fine for plain structs (`Cell.h`) and constants (`Constants.h`). A constant table such as a dispatch map gets its own header, named after it (`TOKEN_HANDLERS` in `TokenHandlers.h`), and is defined there as `inline const`.
 
 ## Enums
 
@@ -41,6 +41,7 @@
 ## Source files
 
 - Source files also write `std::` in full instead of using `using namespace`.
+- **No anonymous (private) namespaces.** File-local helpers, types and tables go in their own header instead.
 - Methods are defined outside the class body with the class name (`void RenderGrid::applyAnsi(...)`). Only constructors are defined inline in the header.
 
 ## Pointers and references

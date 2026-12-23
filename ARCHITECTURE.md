@@ -42,7 +42,7 @@ flowchart LR
 
 - The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx).
 - Pty reads are event-driven: the fd is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
-- Bytes are recognized by a state-machine tokenizer, and each token type is dispatched with a `switch`.
+- Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.
 - The main screen stores logical lines of any length, and wrapping is worked out from the current width when the screen is laid out, so resizing reflows the text instead of corrupting it.
 - The main screen and the alternate screen (a fixed grid) implement one `Screen` interface; `RenderGrid` switches between them by repointing `Screen *active`.
 - Every visible cell is redrawn on each paint (immediate-mode rendering).

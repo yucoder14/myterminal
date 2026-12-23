@@ -1,10 +1,11 @@
 #include "RenderGrid.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <string>
 
+#include "CsiHandlers.h"
 #include "ParsedAnsi.h"
+#include "TokenHandlers.h"
 
 RenderGrid::RenderGrid(int rows, int cols)
 : main_screen(rows, cols), alt_screen(rows, cols), active(&main_screen),
@@ -39,45 +40,20 @@ void RenderGrid::resize(int rows, int cols) {
 }
 
 void RenderGrid::applyToken(const PtyData &data) {
-	switch (data.type) {
-		case PtyDataType::PRINTABLE:
-			active->putChar(data.keycode);
-			break;
-		case PtyDataType::BACKSPACE:
-			active->backspace();
-			break;
-		case PtyDataType::TAB:
-			tab();
-			break;
-		case PtyDataType::BELL:
-			break;
-		case PtyDataType::CARRIAGE:
-			active->carriageReturn();
-			break;
-		case PtyDataType::NEWLINE:
-			active->lineFeed();
-			break;
-		case PtyDataType::ESCAPE:
-			break;
-		case PtyDataType::ANSI:
-			applyAnsi(data);
-			break;
+	if (data.type == PtyDataType::ANSI) {
+		applyAnsi(data);
+		return;
 	}
-}
 
-void RenderGrid::tab() {
-	int row, col;
-	active->cursor(row, col);
-	active->moveCursor(row, std::min(width - 1, (col / 8 + 1) * 8));
+	auto handler = TOKEN_HANDLERS.find(data.type);
+	if (handler != TOKEN_HANDLERS.end()) {
+		(active->*(handler->second))(data);
+	}
 }
 
 void RenderGrid::applyAnsi(const PtyData &ansi) {
 	std::string str(ansi.ansicode.begin(), ansi.ansicode.end());
 	ParsedAnsi parsed_ansi = parseAnsiString(str);
-
-	auto arg = [&parsed_ansi](std::size_t index, int fallback) {
-		return index < parsed_ansi.args.size() ? parsed_ansi.args[index] : fallback;
-	};
 
 	if (parsed_ansi.private_mode) {
 		for (int mode_arg : parsed_ansi.args) {
@@ -90,44 +66,9 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 		return;
 	}
 
-	int count = std::max(1, arg(0, 1));
-	int row, col;
-	active->cursor(row, col);
-
-	switch (parsed_ansi.mode) {
-		case 'A':
-			active->moveCursor(row - count, col);
-			break;
-		case 'B':
-			active->moveCursor(row + count, col);
-			break;
-		case 'C':
-			active->moveCursor(row, col + count);
-			break;
-		case 'D':
-			active->moveCursor(row, col - count);
-			break;
-		case 'G':
-			active->moveCursor(row, std::max(1, arg(0, 1)) - 1);
-			break;
-		case 'd':
-			active->moveCursor(std::max(1, arg(0, 1)) - 1, col);
-			break;
-		case 'H':
-		case 'f':
-			active->moveCursor(std::max(1, arg(0, 1)) - 1, std::max(1, arg(1, 1)) - 1);
-			break;
-		case 'J':
-			active->eraseInDisplay(arg(0, 0));
-			break;
-		case 'K':
-			active->eraseInLine(arg(0, 0));
-			break;
-		case 'P':
-			active->deleteChars(count);
-			break;
-		default:
-			break;
+	auto handler = CSI_HANDLERS.find(parsed_ansi.mode);
+	if (handler != CSI_HANDLERS.end()) {
+		(active->*(handler->second))(parsed_ansi);
 	}
 }
 

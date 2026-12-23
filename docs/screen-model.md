@@ -12,12 +12,22 @@
 
 ## The `Screen` interface
 
-Every operation is in **visual** coordinates, meaning screen rows and columns at the current size:
+`Screen` has two layers.
+
+**Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing:** `eraseInLine(mode)`, `eraseInDisplay(mode)`, `deleteChars(count)`
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`
 - **Sizing:** `resize(rows, cols)`
+
+**Non-virtual handlers**, written once in `src/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
+
+- **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`
+- **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`
+- **Argument helpers** (protected, static): `argOr(csi, index, fallback)`, `count(csi)`, `position(csi, index)`
+
+The handlers are deliberately named differently from the primitives (`eraseDisplay` versus `eraseInDisplay`), so no overload hides another.
 
 `RenderGrid` and `Terminal::render` only ever use this interface, so neither needs to know which screen is active. Each screen owns its own cursor. Switching screens therefore keeps the main screen's cursor without any explicit save or restore.
 

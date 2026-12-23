@@ -15,19 +15,22 @@ include/              all headers, one type per file, named after the type
   MyFrame.h           MyFrame: the top-level window
   Terminal.h          Terminal: the widget (pty, input, event-driven reads, painting)
   Cell.h              Cell: one character cell (header only)
-  Screen.h            Screen: abstract interface for a screen (header only)
+  Screen.h            Screen: screen interface (virtual primitives, shared token and CSI handlers)
   LineBuffer.h        LineBuffer: main screen, logical lines, reflow, scrollback
   Grid.h              Grid: alternate screen, fixed rows × cols
   RenderGrid.h        RenderGrid: owns both screens, dispatches tokens and CSI commands
   PtyData.h           PtyData, enum class PtyDataType, byte constants, getPtyData
   ParsedAnsi.h        ParsedAnsi and parseAnsiString: the CSI sequence parser
   Constants.h         escape sequences sent for the arrow keys (header only)
+  TokenHandlers.h     TOKEN_HANDLERS: token type → Screen handler table (header only)
+  CsiHandlers.h       CSI_HANDLERS: CSI final letter → Screen handler table (header only)
 src/                  one .cpp per header that has out-of-line definitions
   MyApp.cpp           IMPLEMENT_APP, MyApp::OnInit
   MyFrame.cpp         MyFrame constructor
   Terminal.cpp        Terminal: shell spawn, fd event source, read, key input, render, resize, shell exit
   LineBuffer.cpp      LineBuffer
   Grid.cpp            Grid
+  Screen.cpp          Screen: token and CSI handlers built on the primitives
   RenderGrid.cpp      RenderGrid: token dispatch, CSI dispatch, screen switching
   PtyData.cpp         getPtyData: byte-level tokenizer
   ParsedAnsi.cpp      parseAnsiString
@@ -40,7 +43,7 @@ build/                ignored by git: CMake build tree
 - Declarations go in `include/` and definitions in `src/`.
 - **One type per file.** A header declares at most one struct or class, and the file is named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). An enum may sit next to the struct it describes (`PtyDataType` in `PtyData.h`), and so may the free function that produces the struct (`getPtyData`, `parseAnsiString`).
 - A class has exactly one `.cpp` file.
-- Plain data structs (`Cell`), interfaces (`Screen`) and constant-only headers (`Constants.h`) have no `.cpp`.
+- Plain data structs (`Cell`) and constant-only headers (`Constants.h`, `TokenHandlers.h`, `CsiHandlers.h`) have no `.cpp`. Each constant table gets its own header, named after it.
 - Sources include headers by bare name (`#include "RenderGrid.h"`). CMake puts `include/` on the include path, so no relative paths are needed.
 
 ## Build

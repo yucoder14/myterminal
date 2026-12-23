@@ -47,14 +47,13 @@ flowchart LR
 1. **Wake** (`Terminal::OnReadWaiting`). `pty_master` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read**. The fd is non-blocking, so `OnReadWaiting` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes the `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and shrinks it to the number of bytes actually read. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
 3. **Tokenize** (`Terminal::tokenizeBytes` → `getPtyData`). Each byte is turned into a `PtyData` token, and complete tokens are pushed onto `raw_data`. The tokenizer state is kept in `Terminal` members, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
-4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` dispatches each token on its `type` to the active `Screen` (see [screen-model.md](screen-model.md)):
-   - `PRINTABLE` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
-   - `BACKSPACE` → `backspace`: moves one column left.
-   - `TAB` → moves to the next multiple of 8 columns.
-   - `CARRIAGE` → `carriageReturn`: moves to the start of the visual row.
-   - `NEWLINE` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
-   - `ANSI` → `applyAnsi`. See [ansi-handling.md](ansi-handling.md).
-   - `BELL` and `ESCAPE` are recognized and ignored.
+4. **Apply** (`RenderGrid::formatRawData`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/TokenHandlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
+   - `PRINTABLE` → `onPrintable` → `putChar`: writes the character and advances the cursor. On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
+   - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.
+   - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
+   - `CARRIAGE` → `onCarriageReturn` → `carriageReturn`: moves to the start of the visual row.
+   - `NEWLINE` → `onNewline` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
+   - `BELL` and `ESCAPE` have no entry in the table, so they are ignored.
 5. **Paint** (`Terminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor.
 
 ## Input path: from the keyboard to the shell

@@ -24,7 +24,6 @@ public:
 private:
 	void applyToken(const PtyData &data);
 	void applyAnsi(const PtyData &ansi);
-	void tab();
 	void setPrivateMode(int arg);
 	void unsetPrivateMode(int arg);
 

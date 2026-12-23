@@ -39,23 +39,30 @@ stateDiagram-v2
 
 ## Supported sequences
 
-`RenderGrid::applyAnsi` reads the cursor from the active `Screen`, then dispatches on `mode` with a `switch`. Missing or zero counts default to 1, and every move is clamped to the screen by `moveCursor`.
+`RenderGrid::applyAnsi` sends private modes to `setPrivateMode`/`unsetPrivateMode`. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
-| Sequence | Screen call | Effect |
-|---|---|---|
-| `CSI n A` / `B` | `moveCursor(row ∓ n, col)` | cursor up / down n rows |
-| `CSI n C` / `D` | `moveCursor(row, col ± n)` | cursor right / left n columns |
-| `CSI n G` | `moveCursor(row, n-1)` | cursor to column n |
-| `CSI n d` | `moveCursor(n-1, col)` | cursor to row n |
-| `CSI r;c H` / `f` | `moveCursor(r-1, c-1)` | cursor to row r, column c (1-based) |
-| `CSI n J` | `eraseInDisplay(n)` | 0 = cursor to end of screen, 1 = start of screen to cursor, 2 = whole screen, 3 = scrollback |
-| `CSI n K` | `eraseInLine(n)` | 0 = cursor to end of row, 1 = start of row to cursor, 2 = whole row |
-| `CSI n P` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
-| `CSI ?1049 h` / `l` (also `47`, `1047`) | `setPrivateMode` / `unsetPrivateMode` | switch to the alternate screen (cleared, cursor homed) and back |
+Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults are handled by the shared helpers `argOr`, `count` (a missing or zero count means 1) and `position` (1-based to 0-based). Every move is clamped to the screen by `moveCursor`.
+
+| Sequence | `Screen` handler | Built on | Effect |
+|---|---|---|---|
+| `CSI n A` / `B` | `cursorUp` / `cursorDown` | `moveCursor(row ∓ n, col)` | cursor up / down n rows |
+| `CSI n C` / `D` | `cursorForward` / `cursorBackward` | `moveCursor(row, col ± n)` | cursor right / left n columns |
+| `CSI n G` | `cursorToColumn` | `moveCursor(row, n-1)` | cursor to column n |
+| `CSI n d` | `cursorToRow` | `moveCursor(n-1, col)` | cursor to row n |
+| `CSI r;c H` / `f` | `cursorToPosition` | `moveCursor(r-1, c-1)` | cursor to row r, column c (1-based) |
+| `CSI n J` | `eraseDisplay` | `eraseInDisplay(n)` | 0 = cursor to end of screen, 1 = start of screen to cursor, 2 = whole screen, 3 = scrollback |
+| `CSI n K` | `eraseLine` | `eraseInLine(n)` | 0 = cursor to end of row, 1 = start of row to cursor, 2 = whole row |
+| `CSI n P` | `deleteCharacters` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
+| `CSI ?1049 h` / `l` (also `47`, `1047`) | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
+
+Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do.
 
 Any other final letter is tokenized and parsed but then ignored.
 
 ## Adding a sequence
 
-1. Add a `case` for the final letter in `RenderGrid::applyAnsi`, or for the private-mode number in `setPrivateMode`/`unsetPrivateMode`.
-2. If the effect is cursor movement, express it with `moveCursor`. If it needs a new screen operation, add a pure virtual method to `Screen` and implement it in both `LineBuffer` (in visual coordinates, mapped through the layout) and `Grid`. See [screen-model.md](screen-model.md).
+1. Add a non-virtual method to `Screen` that takes `const ParsedAnsi &` and is built on the existing primitives (`moveCursor`, `eraseInLine`, …), using `argOr`/`count`/`position` for the arguments.
+2. Add one entry mapping the final letter to it in `CSI_HANDLERS`.
+3. Only if the effect needs a new screen operation, add a pure virtual primitive to `Screen` and implement it in both `LineBuffer` (in visual coordinates, mapped through the layout) and `Grid`. See [screen-model.md](screen-model.md).
+
+A new private mode is a `case` in `setPrivateMode`/`unsetPrivateMode`.
