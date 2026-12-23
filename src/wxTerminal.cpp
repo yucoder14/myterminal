@@ -29,16 +29,16 @@ wxTerminal::wxTerminal(
 	font_height = std::max(1, dim.GetHeight());
 	font_width = std::max(1, dim.GetWidth());
 
-	grid_height = std::max(1, window_height / font_height);
-	grid_width = std::max(1, window_width / font_width);
-	grid.resize(grid_height, grid_width);
+	int rows = std::max(1, window_height / font_height);
+	int cols = std::max(1, window_width / font_width);
+	grid.resize(rows, cols);
 
 	if (!shell.spawn("/bin/bash", {"bash"})) {
 		Close(true);
 	} else {
 		pty_source = wxEventLoopBase::AddSourceForFD(
 				shell.fd(), this, wxEVENT_SOURCE_INPUT | wxEVENT_SOURCE_EXCEPTION);
-		shell.setWindowSize(grid_height, grid_width);
+		shell.setWindowSize(grid.getHeight(), grid.getWidth());
 	}
 
 	this->Bind(wxEVT_PAINT, &wxTerminal::render, this);
@@ -157,14 +157,12 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 void wxTerminal::onResize(wxSizeEvent &event) {
 	GetSize(&window_width, &window_height);
 
-	int new_height = std::max(1, window_height / font_height);
-	int new_width = std::max(1, window_width / font_width);
+	int rows = std::max(1, window_height / font_height);
+	int cols = std::max(1, window_width / font_width);
 
-	if (new_height != grid_height || new_width != grid_width) {
-		grid_height = new_height;
-		grid_width = new_width;
-		grid.resize(grid_height, grid_width);
-		shell.setWindowSize(grid_height, grid_width);
+	if (rows != grid.getHeight() || cols != grid.getWidth()) {
+		grid.resize(rows, cols);
+		shell.setWindowSize(grid.getHeight(), grid.getWidth());
 		Refresh();
 	}
 

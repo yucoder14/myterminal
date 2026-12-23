@@ -34,15 +34,12 @@ private:
 	wxEventLoopSource *pty_source = nullptr;
 
 	RenderGrid grid{1, 1};
-	int grid_height = 0, grid_width = 0;
 
 	wxCaret *caret = nullptr;
 
 	int font_size;
 	int font_x, font_y;
 	int font_height, font_width;
-
-	bool alt_screen = false;
 
 	std::deque<PtyData> raw_data;
 	AnsiParser parser;
