@@ -24,7 +24,8 @@
 - At most one struct or class per file. The header and the `.cpp` are named after it in PascalCase.
 - An enum may share a file with the struct it belongs to. A free function may share a file with the struct it produces.
 - Each class has a single `.cpp` file. Do not split a class across several sources.
-- Header-only files are fine for plain structs (`Cell.h`) and constants (`Constants.h`). A constant table such as a dispatch map gets its own header, named after it (`TOKEN_HANDLERS` in `TokenHandlers.h`), and is defined there as `inline const`.
+- A struct may group related fields into nested structs (`Setting::Background`, `Setting::Fonts`, read as `settings.background` and `settings.fonts`). Nested structs belong to their outer type and do not count against "one type per file".
+- Header-only files are fine for plain structs (`Cell.h`, `Setting.h`) and constants (`Constants.h`). A constant table such as a dispatch map gets its own header, named after it (`TOKEN_HANDLERS` in `TokenHandlers.h`), and is defined there as `inline const`.
 
 ## Enums
 

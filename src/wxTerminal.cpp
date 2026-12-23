@@ -11,27 +11,13 @@
 #include "Constants.h"
 
 wxTerminal::wxTerminal(
-		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size)
+		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,
+		const Setting &settings)
 : wxWindow(parent, id, pos, size) {
 
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
-	SetBackgroundColour(*wxBLACK);
-	GetSize(&window_width, &window_height);
-
-	font_size = 15;
-	SetFont(wxFont(
-		font_size,
-		wxFONTFAMILY_TELETYPE,
-		wxFONTSTYLE_NORMAL,
-		wxFONTWEIGHT_NORMAL
-	));
-	wxSize dim = GetFont().GetPixelSize();
-	font_height = std::max(1, dim.GetHeight());
-	font_width = std::max(1, dim.GetWidth());
-
-	int rows = std::max(1, window_height / font_height);
-	int cols = std::max(1, window_width / font_width);
-	grid.resize(rows, cols);
+	setBackground(settings);
+	setFont(settings);
 
 	if (!shell.spawn("/bin/bash", {"bash"})) {
 		Close(true);
@@ -155,6 +141,37 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 }
 
 void wxTerminal::onResize(wxSizeEvent &event) {
+	fitGridToWindow();
+	event.Skip();
+}
+
+void wxTerminal::setBackground(const Setting &settings) {
+	SetBackgroundColour(wxColour(
+		settings.background.red,
+		settings.background.green,
+		settings.background.blue
+	));
+	Refresh();
+}
+
+void wxTerminal::setFont(const Setting &settings) {
+	SetFont(wxFont(
+		settings.fonts.size,
+		wxFONTFAMILY_TELETYPE,
+		wxFONTSTYLE_NORMAL,
+		wxFONTWEIGHT_NORMAL,
+		false,
+		settings.fonts.face_name
+	));
+	wxSize dim = GetFont().GetPixelSize();
+	font_height = std::max(1, dim.GetHeight());
+	font_width = std::max(1, dim.GetWidth());
+
+	fitGridToWindow();
+	Refresh();
+}
+
+void wxTerminal::fitGridToWindow() {
 	GetSize(&window_width, &window_height);
 
 	int rows = std::max(1, window_height / font_height);
@@ -165,6 +182,4 @@ void wxTerminal::onResize(wxSizeEvent &event) {
 		shell.setWindowSize(grid.getHeight(), grid.getWidth());
 		Refresh();
 	}
-
-	event.Skip();
 }

@@ -10,11 +10,12 @@
 #include "AnsiParser.h"
 #include "PtyData.h"
 #include "RenderGrid.h"
+#include "Setting.h"
 #include "Shell.h"
 
 class wxTerminal : public wxWindow, public wxEventLoopSourceHandler {
 public:
-	wxTerminal(wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size);
+	wxTerminal(wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size, const Setting &settings = Setting{});
 	~wxTerminal() override;
 
 	void OnReadWaiting() override;
@@ -25,8 +26,12 @@ public:
 	void processKeyPress(wxKeyEvent &event);
 	void onResize(wxSizeEvent &event);
 
+	void setBackground(const Setting &settings);
+	void setFont(const Setting &settings);
+
 private:
 	void onShellExit();
+	void fitGridToWindow();
 
 	int window_height, window_width;
 
@@ -37,7 +42,6 @@ private:
 
 	wxCaret *caret = nullptr;
 
-	int font_size;
 	int font_x, font_y;
 	int font_height, font_width;
 

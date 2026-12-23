@@ -14,7 +14,7 @@ The program has five layers. Each layer depends only on the layers below it.
 | **Controller / view** | `wxTerminal` (a `wxWindow`) | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, handle resize, paint cells |
 | **Shell** | `Shell` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
 | **Parsing** | `AnsiParser`, `parseAnsiString` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
-| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
+| **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 The shell, parsing and model layers do not include any wxWidgets header. What the screen should contain is decided apart from how it is drawn and how events arrive. That keeps the terminal core testable on its own and leaves the GUI toolkit replaceable.
 
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Key architectural decisions
 
-- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx).
+- The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid` and `RenderGrid` have no dependency on wx). `Setting` (background colour, font size and face) is wx-free plain data too; only `wxTerminal` turns it into wx colours and fonts.
 - The pty and the shell process are owned by `Shell`, which uses POSIX only; `wxTerminal` keeps just the wx side.
 - Pty reads are event-driven: `shell.fd()` is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.

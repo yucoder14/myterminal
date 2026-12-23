@@ -8,11 +8,13 @@
 IMPLEMENT_APP(MyApp)                       src/MyApp.cpp
   └─ MyApp::OnInit()
        └─ new MyFrame("Test")              src/MyFrame.cpp (600×400 wxFrame)
-            └─ new wxTerminal(this, …)     src/wxTerminal.cpp
-                 ├─ black background, wxBG_STYLE_PAINT
-                 ├─ font: 15 pt teletype → font_width, font_height in pixels
-                 ├─ rows = max(1, window_height / font_height), cols likewise
-                 ├─ grid.resize(rows, cols)
+            └─ new wxTerminal(this, …, settings = Setting{})   src/wxTerminal.cpp
+                 ├─ wxBG_STYLE_PAINT
+                 ├─ setBackground(settings): settings.background RGB (default black)
+                 ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype)
+                 │    → font_width, font_height in pixels
+                 │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
+                 │      grid.resize(rows, cols)
                  ├─ shell.spawn("/bin/bash", {"bash"})  src/Shell.cpp
                  │    forkpty(); the child calls execvp; the master fd is made non-blocking
                  ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
@@ -68,11 +70,13 @@ flowchart LR
 
 ## Resize path
 
-`wxTerminal::onResize` (`wxEVT_SIZE`) works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the cell size has not changed it only calls `event.Skip()`. Otherwise it:
+`wxTerminal::onResize` (`wxEVT_SIZE`) calls `fitGridToWindow()` and then `event.Skip()`. `fitGridToWindow` works out the new rows and columns from the window size and the font size, each at least 1. macOS sends many size events while the window is being dragged, so if the number of rows and columns has not changed it does nothing. Otherwise it:
 
 1. calls `grid.resize(rows, cols)`. On the main screen this only stores the new size, and the next layout reflows the text. On the alternate screen it pads or truncates the grid and clamps the cursor.
 2. calls `shell.setWindowSize(rows, cols)`, which uses `ioctl(TIOCSWINSZ)` to tell the shell; the kernel then sends `SIGWINCH` to the shell, and the shell redraws;
-3. calls `Refresh()` and `event.Skip()`.
+3. calls `Refresh()`.
+
+`setFont(settings)` goes through the same `fitGridToWindow` path, so changing the font at runtime resizes the grid and notifies the shell exactly like a window resize. `setBackground(settings)` only changes the colour and repaints.
 
 ## Shell exit and shutdown
 
