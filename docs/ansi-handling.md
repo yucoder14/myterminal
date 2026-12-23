@@ -48,7 +48,7 @@ The argument defaults also live in `ParsedAnsi`:
 
 ## Supported sequences
 
-`RenderGrid::applyAnsi` sends private modes to `setPrivateMode`/`unsetPrivateMode`. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
+`RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/PrivateMode.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
 Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
 
@@ -62,7 +62,7 @@ Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` 
 | `CSI n J` | `eraseDisplay` | `eraseInDisplay(EraseMode(n))` | 0 `TO_END` = cursor to end of screen, 1 `TO_START` = start of screen to cursor, 2 `ALL` = whole screen, 3 `SCROLLBACK` = scrollback |
 | `CSI n K` | `eraseLine` | `eraseInLine(EraseMode(n))` | 0 `TO_END` = cursor to end of row, 1 `TO_START` = start of row to cursor, 2 `ALL` = whole row |
 | `CSI n P` | `deleteCharacters` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
-| `CSI ?1049 h` / `l` (also `47`, `1047`) | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
+| `CSI ?1049 h` / `l` (also `47`, `1047`): `PrivateMode::ALT_SCREEN_SAVE_CURSOR`, `ALT_SCREEN`, `ALT_SCREEN_CLEAR` | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
 
 Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do.
 
@@ -74,4 +74,4 @@ Any other final letter is tokenized and parsed but then ignored.
 2. Add one entry mapping the final letter to it in `CSI_HANDLERS`.
 3. Only if the effect needs a new screen operation, add a pure virtual primitive to `Screen` and implement it in both `LineBuffer` (in visual coordinates, mapped through the layout) and `Grid`. See [screen-model.md](screen-model.md).
 
-A new private mode is a `case` in `setPrivateMode`/`unsetPrivateMode`.
+A new private mode is a `PrivateMode` value set to its number, and a `case` in `setPrivateMode`/`unsetPrivateMode`.

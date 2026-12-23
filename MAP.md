@@ -14,6 +14,7 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `include/MyApp.h` | `src/MyApp.cpp` |
 | `include/MyFrame.h` | `src/MyFrame.cpp` |
 | `include/ParsedAnsi.h` | `src/ParsedAnsi.cpp` |
+| `include/PrivateMode.h` | header only |
 | `include/PtyData.h` | header only |
 | `include/PtyParser.h` | `src/PtyParser.cpp` |
 | `include/RenderGrid.h` | `src/RenderGrid.cpp` |
@@ -129,6 +130,12 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `ParsedAnsi::count` | method | `include/ParsedAnsi.h:17` | `src/ParsedAnsi.cpp:48` |
 | `ParsedAnsi::position` | method | `include/ParsedAnsi.h:18` | `src/ParsedAnsi.cpp:52` |
 
+## `include/PrivateMode.h` (header only)
+
+| Symbol | Kind | Declared | Defined |
+|---|---|---|---|
+| `PrivateMode` | enum class | `include/PrivateMode.h:4` | — |
+
 ## `include/PtyData.h` (header only)
 
 | Symbol | Kind | Declared | Defined |
@@ -149,19 +156,19 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
-| `RenderGrid` | class | `include/RenderGrid.h:11` | — |
-| `RenderGrid::RenderGrid(int rows, int cols)` | constructor | `include/RenderGrid.h:13` | `src/RenderGrid.cpp:9` |
-| `RenderGrid::RenderGrid` | copy constructor | `include/RenderGrid.h:14` | deleted |
-| `RenderGrid::operator=` | copy assignment | `include/RenderGrid.h:15` | deleted |
-| `RenderGrid::getHeight` | method | `include/RenderGrid.h:17` | `src/RenderGrid.cpp:14` |
-| `RenderGrid::getWidth` | method | `include/RenderGrid.h:18` | `src/RenderGrid.cpp:18` |
-| `RenderGrid::getActiveScreen` | method | `include/RenderGrid.h:19` | `src/RenderGrid.cpp:22` |
-| `RenderGrid::formatRawData` | method | `include/RenderGrid.h:21` | `src/RenderGrid.cpp:26` |
-| `RenderGrid::resize` | method | `include/RenderGrid.h:22` | `src/RenderGrid.cpp:33` |
-| `RenderGrid::applyToken` | method | `include/RenderGrid.h:25` | `src/RenderGrid.cpp:41` |
-| `RenderGrid::applyAnsi` | method | `include/RenderGrid.h:26` | `src/RenderGrid.cpp:53` |
-| `RenderGrid::setPrivateMode` | method | `include/RenderGrid.h:27` | `src/RenderGrid.cpp:73` |
-| `RenderGrid::unsetPrivateMode` | method | `include/RenderGrid.h:28` | `src/RenderGrid.cpp:89` |
+| `RenderGrid` | class | `include/RenderGrid.h:12` | — |
+| `RenderGrid::RenderGrid(int rows, int cols)` | constructor | `include/RenderGrid.h:14` | `src/RenderGrid.cpp:9` |
+| `RenderGrid::RenderGrid` | copy constructor | `include/RenderGrid.h:15` | deleted |
+| `RenderGrid::operator=` | copy assignment | `include/RenderGrid.h:16` | deleted |
+| `RenderGrid::getHeight` | method | `include/RenderGrid.h:18` | `src/RenderGrid.cpp:14` |
+| `RenderGrid::getWidth` | method | `include/RenderGrid.h:19` | `src/RenderGrid.cpp:18` |
+| `RenderGrid::getActiveScreen` | method | `include/RenderGrid.h:20` | `src/RenderGrid.cpp:22` |
+| `RenderGrid::formatRawData` | method | `include/RenderGrid.h:22` | `src/RenderGrid.cpp:26` |
+| `RenderGrid::resize` | method | `include/RenderGrid.h:23` | `src/RenderGrid.cpp:33` |
+| `RenderGrid::applyToken` | method | `include/RenderGrid.h:26` | `src/RenderGrid.cpp:41` |
+| `RenderGrid::applyAnsi` | method | `include/RenderGrid.h:27` | `src/RenderGrid.cpp:53` |
+| `RenderGrid::setPrivateMode` | method | `include/RenderGrid.h:28` | `src/RenderGrid.cpp:73` |
+| `RenderGrid::unsetPrivateMode` | method | `include/RenderGrid.h:29` | `src/RenderGrid.cpp:89` |
 
 ## `include/Screen.h` / `src/Screen.cpp`
 

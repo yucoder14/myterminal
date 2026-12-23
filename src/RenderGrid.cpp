@@ -56,9 +56,9 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 	if (parsed_ansi.isPrivate()) {
 		for (int mode_arg : parsed_ansi.args()) {
 			if (parsed_ansi.mode() == 'h') {
-				setPrivateMode(mode_arg);
+				setPrivateMode(static_cast<PrivateMode>(mode_arg));
 			} else if (parsed_ansi.mode() == 'l') {
-				unsetPrivateMode(mode_arg);
+				unsetPrivateMode(static_cast<PrivateMode>(mode_arg));
 			}
 		}
 		return;
@@ -70,11 +70,11 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 	}
 }
 
-void RenderGrid::setPrivateMode(int arg) {
-	switch (arg) {
-		case 47:
-		case 1047:
-		case 1049:
+void RenderGrid::setPrivateMode(PrivateMode mode) {
+	switch (mode) {
+		case PrivateMode::ALT_SCREEN:
+		case PrivateMode::ALT_SCREEN_CLEAR:
+		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			if (active != &alt_screen) {
 				active = &alt_screen;
 				alt_screen.eraseInDisplay(EraseMode::ALL);
@@ -86,11 +86,11 @@ void RenderGrid::setPrivateMode(int arg) {
 	}
 }
 
-void RenderGrid::unsetPrivateMode(int arg) {
-	switch (arg) {
-		case 47:
-		case 1047:
-		case 1049:
+void RenderGrid::unsetPrivateMode(PrivateMode mode) {
+	switch (mode) {
+		case PrivateMode::ALT_SCREEN:
+		case PrivateMode::ALT_SCREEN_CLEAR:
+		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
 			active = &main_screen;
 			break;
 		default:

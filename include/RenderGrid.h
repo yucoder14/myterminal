@@ -5,6 +5,7 @@
 
 #include "Grid.h"
 #include "LineBuffer.h"
+#include "PrivateMode.h"
 #include "PtyData.h"
 #include "Screen.h"
 
@@ -24,8 +25,8 @@ public:
 private:
 	void applyToken(const PtyData &data);
 	void applyAnsi(const PtyData &ansi);
-	void setPrivateMode(int arg);
-	void unsetPrivateMode(int arg);
+	void setPrivateMode(PrivateMode mode);
+	void unsetPrivateMode(PrivateMode mode);
 
 	LineBuffer main_screen;
 	Grid alt_screen;
