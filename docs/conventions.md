@@ -10,7 +10,7 @@
 | Functions and methods | `camelCase` | `fitGridToWindow`, `lineFeed`, `onResize` |
 | Local variables and parameters | `snake_case` | `bytes_read`, `master_fd`, `parsed_ansi` |
 | Member variables | `snake_case` | `cursor_offset`, `pending_wrap`, `master_fd` |
-| Constants and enum values | `UPPER_SNAKE` | `ESCAPE_CHAR`, `ARROW_UP`, `CARRIAGE` |
+| Constants and enum values | `UPPER_SNAKE` | `ARROW_UP`, `ControlChar::ESCAPE`, `PtyDataType::CARRIAGE` |
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
 | Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
 

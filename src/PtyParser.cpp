@@ -5,23 +5,23 @@
 std::optional<PtyData> PtyParser::parse(char b) {
 	PtyData data;
 
-	switch (b) {
-		case BELL_CHAR:
+	switch (static_cast<ControlChar>(b)) {
+		case ControlChar::BELL:
 			data.type = PtyDataType::BELL;
 			break;
-		case BACKSPACE_CHAR:
+		case ControlChar::BACKSPACE:
 			data.type = PtyDataType::BACKSPACE;
 			break;
-		case TAB_CHAR:
+		case ControlChar::TAB:
 			data.type = PtyDataType::TAB;
 			break;
-		case NEWLINE_CHAR:
+		case ControlChar::NEWLINE:
 			data.type = PtyDataType::NEWLINE;
 			break;
-		case CARRIAGE_CHAR:
+		case ControlChar::CARRIAGE:
 			data.type = PtyDataType::CARRIAGE;
 			break;
-		case ESCAPE_CHAR:
+		case ControlChar::ESCAPE:
 			esc = true;
 			break;
 		default:

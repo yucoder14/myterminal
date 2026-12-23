@@ -3,12 +3,14 @@
 
 #include <string>
 
-constexpr char BELL_CHAR = 7;
-constexpr char BACKSPACE_CHAR = 8;
-constexpr char TAB_CHAR = 9;
-constexpr char NEWLINE_CHAR = 10;
-constexpr char CARRIAGE_CHAR = 13;
-constexpr char ESCAPE_CHAR = 27;
+enum class ControlChar : char {
+	BELL = 7,
+	BACKSPACE = 8,
+	TAB = 9,
+	NEWLINE = 10,
+	CARRIAGE = 13,
+	ESCAPE = 27
+};
 
 enum class PtyDataType {
 	PRINTABLE,

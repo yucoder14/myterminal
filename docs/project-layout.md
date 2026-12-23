@@ -21,7 +21,7 @@ include/              all headers, one type per file, named after the type
   LineBuffer.h        LineBuffer: main screen, logical lines, reflow, scrollback
   Grid.h              Grid: alternate screen, fixed rows × cols
   RenderGrid.h        RenderGrid: owns both screens, dispatches tokens and CSI commands
-  PtyData.h           PtyData, enum class PtyDataType, byte constants (header only)
+  PtyData.h           PtyData, enum class PtyDataType, enum class ControlChar (header only)
   PtyParser.h         PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
   ParsedAnsi.h        ParsedAnsi: one CSI sequence, parsed in its constructor
   Constants.h         escape sequences sent for the arrow keys (header only)
