@@ -7,6 +7,7 @@ Things that are part of the current wiring and that anyone changing the code sho
 ## Input and output
 
 - **The return value of `write()` is not checked** in `processKeyPress`, so a partial or failed write to the pty is silently dropped.
+- **Held keys without accent variants do not repeat.** With macOS press-and-hold on (`ApplePressAndHoldEnabled`, the default), holding `j`, `m`, `b`, `x`, `v`, `q` or a digit sends one character instead of a stream. wxOSX passes keys through Cocoa's text input (`interpretKeyEvents`), so held keys go to the press-and-hold input method (InputMethodKit). myterminal runs as an unbundled executable and cannot reach that service reliably (the console logs `error messaging the mach port for IMKCFRunLoopWakeUpReliable`), so the repeats never arrive as `wxEVT_CHAR`. Workaround: launch with `./build/myterminal -ApplePressAndHoldEnabled NO`. Possible fixes: turn the setting off for the app at startup (`CFPreferencesSetAppValue` from C++, or `NSUserDefaults registerDefaults:` from Objective-C++); resend the first press's bytes on `wxEVT_KEY_DOWN` auto-repeats (`wxKeyEvent::IsAutoRepeat()`) so Cocoa never sees them; or package the app as a `.app` bundle.
 
 ## Screen model
 
