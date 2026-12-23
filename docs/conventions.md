@@ -14,7 +14,7 @@
 | Header guards | `MYTERMINAL_<FILE>_H` | `MYTERMINAL_RENDERGRID_H` |
 | Files | `PascalCase`, named after the type they declare | `RenderGrid.h`, `RenderGrid.cpp` |
 
-- **`wxTerminal`** is the one type not in PascalCase. Its `wx` prefix marks it as the wxWidgets widget, apart from the wx-free core (`Shell`, `AnsiParser`, `RenderGrid`). Its files are named after it (`wxTerminal.h`, `wxTerminal.cpp`).
+- **`wxTerminal`** is the one type not in PascalCase. Its `wx` prefix marks it as the wxWidgets widget, apart from the wx-free core (`Shell`, `PtyParser`, `RenderGrid`). Its files are named after it (`wxTerminal.h`, `wxTerminal.cpp`).
 - **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `wxTerminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
 - **Event handlers** are named `on<Event>` (`onResize`, `onShellExit`). `render` and `processKeyPress` say what they do instead.
 - **Parameters** should not shadow members. Give them a distinct name (`bytes` for the buffer passed to `Shell::read`, not `read_buffer`).

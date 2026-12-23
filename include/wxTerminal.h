@@ -7,7 +7,7 @@
 #include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
-#include "AnsiParser.h"
+#include "PtyParser.h"
 #include "PtyData.h"
 #include "RenderGrid.h"
 #include "Setting.h"
@@ -45,7 +45,7 @@ private:
 	int font_height, font_width;
 
 	std::deque<PtyData> raw_data;
-	AnsiParser parser;
+	PtyParser parser;
 };
 
 #endif

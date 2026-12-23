@@ -1,5 +1,5 @@
-#ifndef MYTERMINAL_ANSIPARSER_H
-#define MYTERMINAL_ANSIPARSER_H
+#ifndef MYTERMINAL_PTYPARSER_H
+#define MYTERMINAL_PTYPARSER_H
 
 #include <optional>
 #include <string>
@@ -7,7 +7,7 @@
 
 #include "PtyData.h"
 
-class AnsiParser {
+class PtyParser {
 public:
 	std::optional<PtyData> parse(char b);
 	std::vector<PtyData> parse(const std::vector<char> &bytes);

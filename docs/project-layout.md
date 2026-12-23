@@ -22,7 +22,7 @@ include/              all headers, one type per file, named after the type
   Grid.h              Grid: alternate screen, fixed rows × cols
   RenderGrid.h        RenderGrid: owns both screens, dispatches tokens and CSI commands
   PtyData.h           PtyData, enum class PtyDataType, byte constants (header only)
-  AnsiParser.h        AnsiParser: byte tokenizer that turns pty bytes into PtyData tokens
+  PtyParser.h         PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
   ParsedAnsi.h        ParsedAnsi: one CSI sequence, parsed in its constructor
   Constants.h         escape sequences sent for the arrow keys (header only)
   TokenHandlers.h     TOKEN_HANDLERS: token type → Screen handler table (header only)
@@ -36,7 +36,7 @@ src/                  one .cpp per header that has out-of-line definitions
   Grid.cpp            Grid
   Screen.cpp          Screen: token and CSI handlers built on the primitives
   RenderGrid.cpp      RenderGrid: token dispatch, CSI dispatch, screen switching
-  AnsiParser.cpp      AnsiParser: tokenizer state machine
+  PtyParser.cpp       PtyParser: tokenizer state machine
   ParsedAnsi.cpp      ParsedAnsi: constructor (regex parsing), argument accessors
 misc/                 ignored by git: experiments and scratch files
 build/                ignored by git: CMake build tree

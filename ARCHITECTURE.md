@@ -13,7 +13,7 @@ The program has five layers. Each layer depends only on the layers below it.
 | **GUI shell** | `MyApp`, `MyFrame` | wxWidgets | Start the app, create the window, lay out the widget |
 | **Controller / view** | `wxTerminal` (a `wxWindow`) | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, handle resize, paint cells |
 | **Shell** | `Shell` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
-| **Parsing** | `AnsiParser`, `ParsedAnsi` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
+| **Parsing** | `PtyParser`, `ParsedAnsi` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
 | **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |
 
 The shell, parsing and model layers do not include any wxWidgets header. What the screen should contain is decided apart from how it is drawn and how events arrive. That keeps the terminal core testable on its own and leaves the GUI toolkit replaceable.
@@ -27,7 +27,7 @@ flowchart LR
     SHELL <--> SH[bash]
     EL[wx event loop: kqueue watches the fd] -->|readable| RW[wxTerminal::OnReadWaiting]
     RW -->|"shell.read"| SHELL
-    RW --> TOK[AnsiParser tokenizer]
+    RW --> TOK[PtyParser tokenizer]
     TOK --> Q[(deque&lt;PtyData&gt;)]
     Q --> RG[RenderGrid]
     RG --> G[(Screen: LineBuffer main / Grid alt)]

@@ -1,8 +1,8 @@
-#include "AnsiParser.h"
+#include "PtyParser.h"
 
 #include <cctype>
 
-std::optional<PtyData> AnsiParser::parse(char b) {
+std::optional<PtyData> PtyParser::parse(char b) {
 	PtyData data;
 
 	switch (b) {
@@ -55,7 +55,7 @@ std::optional<PtyData> AnsiParser::parse(char b) {
 	return data;
 }
 
-std::vector<PtyData> AnsiParser::parse(const std::vector<char> &bytes) {
+std::vector<PtyData> PtyParser::parse(const std::vector<char> &bytes) {
 	std::vector<PtyData> tokens;
 	for (char b : bytes) {
 		std::optional<PtyData> token = parse(b);
