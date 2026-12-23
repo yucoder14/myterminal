@@ -18,7 +18,7 @@
 
 - **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
-- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read what is drawn: on the main screen that is the scrolled view, and `cursor` gives row `-1` when the cursor is not in it.
+- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read what is drawn: on the main screen that is the scrolled view, and `cursor` gives row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
 - **Sizing:** `resize(rows, cols)`
 
 **Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
@@ -48,15 +48,11 @@ The viewport is the **last `height` visual rows**. `layout()` walks the logical 
 
 The result is a `std::vector<std::optional<Row>>`, one entry per visual row, where `Row` is `std::pair<std::size_t, std::size_t>` (line, segment) and `std::nullopt` marks a blank row below the content. It is cached in `visible_rows` and rebuilt only after a change (`layout_dirty`).
 
+- **Index types:** inside `LineBuffer`, sizes and indices (`width`, `height`, `cursor_line`, `cursor_offset`, layout entries, loop counters) are `std::size_t`, matching `std::vector::size()`, so no casts are needed. The `Screen` interface stays `int`, because CSI moves such as `cursorUp` can compute a negative row before clamping. `moveCursor` and `cellAt` reject or clamp negative values once at entry, and `cursor()` hands the position back as `int`.
+
 ### Scrolling the view
 
-The **screen** (the bottom `height` rows from `layout()`) is what the shell addresses: `moveCursor`, the erases and `screenCursor` work on it. The **view** is what `cellAt` and `cursor` show. `view_top`, a `std::optional<Row>`, anchors the view by its top row. When it is empty, the view *follows the bottom* and `viewport()` simply returns `layout()`. Otherwise `viewport()` walks forward from `view_top` for `height` rows, caching the result in `view_rows` until `view_dirty` is set. `markDirty()` sets both `layout_dirty` and `view_dirty`, and every change to the buffer calls it.
-
-- `scrollView(rows)` moves the anchor one visual row at a time: up to the previous segment or the last row of the previous line, stopping at `(0, 0)`; down to the next segment or line. If the anchor ends at or below the screen's top row (`followsBottom()`), it is cleared and the view follows the bottom again. When there is no history, scrolling up lands on the screen's top row, so nothing changes.
-- **New output does not move a scrolled view.** Output only appends below the anchor, so the same lines stay on screen. Typing a key calls `scrollViewToBottom()` (from `wxTerminal::processKeyPress`).
-- `resize` clamps the anchor's segment to the line's new row count, then checks `followsBottom()`. `eraseInDisplay(SCROLLBACK)` removes lines in front of the anchor, so it returns to the bottom. `RenderGrid` also returns the main screen to the bottom when switching to the alternate screen.
-
-- **Index types:** inside `LineBuffer`, sizes and indices (`width`, `height`, `cursor_line`, `cursor_offset`, layout entries, loop counters) are `std::size_t`, matching `std::vector::size()`, so no casts are needed. The `Screen` interface stays `int`, because CSI moves such as `cursorUp` can compute a negative row before clamping. `moveCursor` and `cellAt` reject or clamp negative values once at entry, and `cursor()` hands the position back as `int`.
+The main screen keeps the **screen** that the shell addresses (`layout()`, the bottom `height` rows) apart from the **view** that is drawn (`viewport()`). When the user scrolls back, the view is anchored by its top row in `view_top`. The event flow, the state, and when the view returns to the bottom are in [feats/scroll.md](feats/scroll.md).
 
 ### Cursor
 

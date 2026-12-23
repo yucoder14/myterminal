@@ -10,6 +10,7 @@ ARCHITECTURE.md       high-level architecture
 README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
+  feats/              one write-up per feature, tracing it end to end (scroll.md)
 include/              all headers, one type per file, named after the type, grouped by role
   values/             enums, constants and plain structs; header only, depends on no other directory
     Cell.h            Cell: one character cell

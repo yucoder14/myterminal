@@ -22,6 +22,7 @@ Only files in `gui/` (`MyApp`, `MyFrame`, `wxTerminal`) may include wxWidgets he
 
 - After any change that adds, removes, renames or moves a class, function, enum or constant, update `MAP.md`. Line numbers shift whenever code above them changes, so re-check the line numbers of the files you edited.
 - When a design or convention changes, update the matching file in `docs/` and, if the change affects the layers or key decisions, `ARCHITECTURE.md`.
+- A feature that spans several layers gets its own `docs/feats/<feature>.md` tracing it end to end (see `docs/feats/scroll.md`). Update it when that feature's code changes.
 - When you fix something listed in `docs/known-issues.md`, remove it from that file.
 
 ## Build and run

@@ -58,7 +58,8 @@ flowchart LR
 | [docs/project-layout.md](docs/project-layout.md) | Directory structure, what each file holds, build setup |
 | [docs/data-flow.md](docs/data-flow.md) | Step-by-step traces of startup, output, input and resize |
 | [docs/ansi-handling.md](docs/ansi-handling.md) | Byte tokenizer state machine and supported CSI sequences |
-| [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap), `Grid` (alternate screen) |
+| [docs/screen-model.md](docs/screen-model.md) | `Screen` interface, `LineBuffer` (logical lines, reflow, pending wrap, screen vs. view), `Grid` (alternate screen) |
+| [docs/feats/scroll.md](docs/feats/scroll.md) | Mouse-wheel scrolling: the event flow from the wheel to the viewport |
 | [docs/design-paradigms.md](docs/design-paradigms.md) | The paradigms used, where, and why |
 | [docs/conventions.md](docs/conventions.md) | Naming, formatting and header conventions |
 | [docs/known-issues.md](docs/known-issues.md) | Known gaps and sharp edges in the current code |

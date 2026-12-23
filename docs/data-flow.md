@@ -70,7 +70,7 @@ flowchart LR
 
 ## Scroll path
 
-`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) ignores horizontal wheel events. It adds `GetWheelRotation()` to `wheel_remainder`, turns each whole `GetWheelDelta()` into `GetLinesPerAction()` rows, and keeps what is left over, so small trackpad steps add up. For a non-zero row count it calls `grid.scrollView(rows)` (positive is up into the history) and `Refresh()`. `RenderGrid` passes the call to the main screen only while the main screen is active; on the alternate screen the wheel does nothing. Nothing is sent to the shell. See [screen-model.md](screen-model.md#scrolling-the-view).
+`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows and calls `grid.scrollView(rows)`, which moves the main screen's view through its history, then `Refresh()`. Nothing is sent to the shell. The full trace is in [feats/scroll.md](feats/scroll.md).
 
 ## Resize path
 
