@@ -59,8 +59,8 @@ Each handler is a non-virtual `Screen` method, written once in `src/Screen.cpp` 
 | `CSI n G` | `cursorToColumn` | `moveCursor(row, n-1)` | cursor to column n |
 | `CSI n d` | `cursorToRow` | `moveCursor(n-1, col)` | cursor to row n |
 | `CSI r;c H` / `f` | `cursorToPosition` | `moveCursor(r-1, c-1)` | cursor to row r, column c (1-based) |
-| `CSI n J` | `eraseDisplay` | `eraseInDisplay(n)` | 0 = cursor to end of screen, 1 = start of screen to cursor, 2 = whole screen, 3 = scrollback |
-| `CSI n K` | `eraseLine` | `eraseInLine(n)` | 0 = cursor to end of row, 1 = start of row to cursor, 2 = whole row |
+| `CSI n J` | `eraseDisplay` | `eraseInDisplay(EraseMode(n))` | 0 `TO_END` = cursor to end of screen, 1 `TO_START` = start of screen to cursor, 2 `ALL` = whole screen, 3 `SCROLLBACK` = scrollback |
+| `CSI n K` | `eraseLine` | `eraseInLine(EraseMode(n))` | 0 `TO_END` = cursor to end of row, 1 `TO_START` = start of row to cursor, 2 `ALL` = whole row |
 | `CSI n P` | `deleteCharacters` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
 | `CSI ?1049 h` / `l` (also `47`, `1047`) | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
 

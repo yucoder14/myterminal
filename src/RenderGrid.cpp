@@ -77,7 +77,7 @@ void RenderGrid::setPrivateMode(int arg) {
 		case 1049:
 			if (active != &alt_screen) {
 				active = &alt_screen;
-				alt_screen.eraseInDisplay(2);
+				alt_screen.eraseInDisplay(EraseMode::ALL);
 				alt_screen.moveCursor(0, 0);
 			}
 			break;

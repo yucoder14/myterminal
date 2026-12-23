@@ -59,15 +59,15 @@ void Grid::moveCursor(int row, int col) {
 	cursor_col = std::clamp(col, 0, num_cols - 1);
 }
 
-void Grid::eraseInLine(int mode) {
+void Grid::eraseInLine(EraseMode mode) {
 	switch (mode) {
-		case 0:
+		case EraseMode::TO_END:
 			clearRow(cursor_row, cursor_col, num_cols);
 			break;
-		case 1:
+		case EraseMode::TO_START:
 			clearRow(cursor_row, 0, cursor_col + 1);
 			break;
-		case 2:
+		case EraseMode::ALL:
 			clearRow(cursor_row, 0, num_cols);
 			break;
 		default:
@@ -75,22 +75,22 @@ void Grid::eraseInLine(int mode) {
 	}
 }
 
-void Grid::eraseInDisplay(int mode) {
+void Grid::eraseInDisplay(EraseMode mode) {
 	switch (mode) {
-		case 0:
-			eraseInLine(0);
+		case EraseMode::TO_END:
+			eraseInLine(EraseMode::TO_END);
 			for (int row = cursor_row + 1; row < num_rows; row++) {
 				clearRow(row, 0, num_cols);
 			}
 			break;
-		case 1:
+		case EraseMode::TO_START:
 			for (int row = 0; row < cursor_row; row++) {
 				clearRow(row, 0, num_cols);
 			}
-			eraseInLine(1);
+			eraseInLine(EraseMode::TO_START);
 			break;
-		case 2:
-		case 3:
+		case EraseMode::ALL:
+		case EraseMode::SCROLLBACK:
 			for (int row = 0; row < num_rows; row++) {
 				clearRow(row, 0, num_cols);
 			}
@@ -100,8 +100,8 @@ void Grid::eraseInDisplay(int mode) {
 	}
 }
 
-void Grid::deleteChars(int count) {
-	count = std::min(std::max(1, count), num_cols - cursor_col);
+void Grid::deleteChars(std::size_t count) {
+	count = std::min(count, static_cast<std::size_t>(num_cols - cursor_col));
 	std::vector<Cell> &row = cells[cursor_row];
 	row.erase(row.begin() + cursor_col, row.begin() + cursor_col + count);
 	row.insert(row.end(), count, Cell{});

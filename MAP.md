@@ -8,6 +8,7 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `include/Cell.h` | header only |
 | `include/Constants.h` | header only |
 | `include/CsiHandlers.h` | header only |
+| `include/EraseMode.h` | header only |
 | `include/Grid.h` | `src/Grid.cpp` |
 | `include/LineBuffer.h` | `src/LineBuffer.cpp` |
 | `include/MyApp.h` | `src/MyApp.cpp` |
@@ -45,25 +46,31 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `CsiHandler` | type alias | `include/CsiHandlers.h:9` | — |
 | `CSI_HANDLERS` | constant | `include/CsiHandlers.h:11` | in header |
 
+## `include/EraseMode.h` (header only)
+
+| Symbol | Kind | Declared | Defined |
+|---|---|---|---|
+| `EraseMode` | enum class | `include/EraseMode.h:4` | — |
+
 ## `include/Grid.h` / `src/Grid.cpp`
 
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
-| `Grid` | class | `include/Grid.h:9` | — |
-| `Grid::Grid` | constructor | `include/Grid.h:11` | `src/Grid.cpp:5` |
-| `Grid::putChar` | override | `include/Grid.h:13` | `src/Grid.cpp:22` |
-| `Grid::lineFeed` | override | `include/Grid.h:14` | `src/Grid.cpp:37` |
-| `Grid::carriageReturn` | override | `include/Grid.h:15` | `src/Grid.cpp:46` |
-| `Grid::backspace` | override | `include/Grid.h:16` | `src/Grid.cpp:51` |
-| `Grid::moveCursor` | override | `include/Grid.h:17` | `src/Grid.cpp:56` |
-| `Grid::eraseInLine` | override | `include/Grid.h:18` | `src/Grid.cpp:62` |
-| `Grid::eraseInDisplay` | override | `include/Grid.h:19` | `src/Grid.cpp:78` |
-| `Grid::deleteChars` | override | `include/Grid.h:20` | `src/Grid.cpp:103` |
-| `Grid::cellAt` | override | `include/Grid.h:22` | `src/Grid.cpp:110` |
-| `Grid::cursor` | override | `include/Grid.h:23` | `src/Grid.cpp:118` |
-| `Grid::resize` | override | `include/Grid.h:24` | `src/Grid.cpp:123` |
-| `Grid::scrollUp` | method | `include/Grid.h:27` | `src/Grid.cpp:10` |
-| `Grid::clearRow` | method | `include/Grid.h:28` | `src/Grid.cpp:15` |
+| `Grid` | class | `include/Grid.h:10` | — |
+| `Grid::Grid` | constructor | `include/Grid.h:12` | `src/Grid.cpp:5` |
+| `Grid::putChar` | override | `include/Grid.h:14` | `src/Grid.cpp:22` |
+| `Grid::lineFeed` | override | `include/Grid.h:15` | `src/Grid.cpp:37` |
+| `Grid::carriageReturn` | override | `include/Grid.h:16` | `src/Grid.cpp:46` |
+| `Grid::backspace` | override | `include/Grid.h:17` | `src/Grid.cpp:51` |
+| `Grid::moveCursor` | override | `include/Grid.h:18` | `src/Grid.cpp:56` |
+| `Grid::eraseInLine` | override | `include/Grid.h:19` | `src/Grid.cpp:62` |
+| `Grid::eraseInDisplay` | override | `include/Grid.h:20` | `src/Grid.cpp:78` |
+| `Grid::deleteChars` | override | `include/Grid.h:21` | `src/Grid.cpp:103` |
+| `Grid::cellAt` | override | `include/Grid.h:23` | `src/Grid.cpp:110` |
+| `Grid::cursor` | override | `include/Grid.h:24` | `src/Grid.cpp:118` |
+| `Grid::resize` | override | `include/Grid.h:25` | `src/Grid.cpp:123` |
+| `Grid::scrollUp` | method | `include/Grid.h:28` | `src/Grid.cpp:10` |
+| `Grid::clearRow` | method | `include/Grid.h:29` | `src/Grid.cpp:15` |
 
 ## `include/LineBuffer.h` / `src/LineBuffer.cpp`
 
@@ -79,9 +86,9 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 | `LineBuffer::eraseInLine` | override | `include/LineBuffer.h:21` | `src/LineBuffer.cpp:139` |
 | `LineBuffer::eraseInDisplay` | override | `include/LineBuffer.h:22` | `src/LineBuffer.cpp:174` |
 | `LineBuffer::deleteChars` | override | `include/LineBuffer.h:23` | `src/LineBuffer.cpp:227` |
-| `LineBuffer::cellAt` | override | `include/LineBuffer.h:25` | `src/LineBuffer.cpp:247` |
-| `LineBuffer::cursor` | override | `include/LineBuffer.h:26` | `src/LineBuffer.cpp:270` |
-| `LineBuffer::resize` | override | `include/LineBuffer.h:27` | `src/LineBuffer.cpp:284` |
+| `LineBuffer::cellAt` | override | `include/LineBuffer.h:25` | `src/LineBuffer.cpp:246` |
+| `LineBuffer::cursor` | override | `include/LineBuffer.h:26` | `src/LineBuffer.cpp:269` |
+| `LineBuffer::resize` | override | `include/LineBuffer.h:27` | `src/LineBuffer.cpp:283` |
 | `LineBuffer::Row` | type alias | `include/LineBuffer.h:30` | — |
 | `LineBuffer::pendingWrapActive` | method | `include/LineBuffer.h:32` | `src/LineBuffer.cpp:9` |
 | `LineBuffer::cursorSegment` | method | `include/LineBuffer.h:33` | `src/LineBuffer.cpp:13` |
@@ -160,34 +167,34 @@ Line numbers are a snapshot: update this file whenever code moves (see `CLAUDE.m
 
 | Symbol | Kind | Declared | Defined |
 |---|---|---|---|
-| `Screen` | class | `include/Screen.h:8` | — |
-| `Screen::~Screen` | destructor | `include/Screen.h:10` | defaulted |
-| `Screen::putChar` | pure virtual | `include/Screen.h:12` | overridden in `LineBuffer`, `Grid` |
-| `Screen::lineFeed` | pure virtual | `include/Screen.h:13` | overridden in `LineBuffer`, `Grid` |
-| `Screen::carriageReturn` | pure virtual | `include/Screen.h:14` | overridden in `LineBuffer`, `Grid` |
-| `Screen::backspace` | pure virtual | `include/Screen.h:15` | overridden in `LineBuffer`, `Grid` |
-| `Screen::moveCursor` | pure virtual | `include/Screen.h:16` | overridden in `LineBuffer`, `Grid` |
-| `Screen::eraseInLine` | pure virtual | `include/Screen.h:17` | overridden in `LineBuffer`, `Grid` |
-| `Screen::eraseInDisplay` | pure virtual | `include/Screen.h:18` | overridden in `LineBuffer`, `Grid` |
-| `Screen::deleteChars` | pure virtual | `include/Screen.h:19` | overridden in `LineBuffer`, `Grid` |
-| `Screen::cellAt` | pure virtual | `include/Screen.h:21` | overridden in `LineBuffer`, `Grid` |
-| `Screen::cursor` | pure virtual | `include/Screen.h:22` | overridden in `LineBuffer`, `Grid` |
-| `Screen::resize` | pure virtual | `include/Screen.h:23` | overridden in `LineBuffer`, `Grid` |
-| `Screen::onPrintable` | method | `include/Screen.h:25` | `src/Screen.cpp:3` |
-| `Screen::onBackspace` | method | `include/Screen.h:26` | `src/Screen.cpp:7` |
-| `Screen::onTab` | method | `include/Screen.h:27` | `src/Screen.cpp:11` |
-| `Screen::onCarriageReturn` | method | `include/Screen.h:28` | `src/Screen.cpp:17` |
-| `Screen::onNewline` | method | `include/Screen.h:29` | `src/Screen.cpp:21` |
-| `Screen::cursorUp` | method | `include/Screen.h:31` | `src/Screen.cpp:25` |
-| `Screen::cursorDown` | method | `include/Screen.h:32` | `src/Screen.cpp:31` |
-| `Screen::cursorForward` | method | `include/Screen.h:33` | `src/Screen.cpp:37` |
-| `Screen::cursorBackward` | method | `include/Screen.h:34` | `src/Screen.cpp:43` |
-| `Screen::cursorToColumn` | method | `include/Screen.h:35` | `src/Screen.cpp:49` |
-| `Screen::cursorToRow` | method | `include/Screen.h:36` | `src/Screen.cpp:55` |
-| `Screen::cursorToPosition` | method | `include/Screen.h:37` | `src/Screen.cpp:61` |
-| `Screen::eraseDisplay` | method | `include/Screen.h:38` | `src/Screen.cpp:65` |
-| `Screen::eraseLine` | method | `include/Screen.h:39` | `src/Screen.cpp:69` |
-| `Screen::deleteCharacters` | method | `include/Screen.h:40` | `src/Screen.cpp:73` |
+| `Screen` | class | `include/Screen.h:11` | — |
+| `Screen::~Screen` | destructor | `include/Screen.h:13` | defaulted |
+| `Screen::putChar` | pure virtual | `include/Screen.h:15` | overridden in `LineBuffer`, `Grid` |
+| `Screen::lineFeed` | pure virtual | `include/Screen.h:16` | overridden in `LineBuffer`, `Grid` |
+| `Screen::carriageReturn` | pure virtual | `include/Screen.h:17` | overridden in `LineBuffer`, `Grid` |
+| `Screen::backspace` | pure virtual | `include/Screen.h:18` | overridden in `LineBuffer`, `Grid` |
+| `Screen::moveCursor` | pure virtual | `include/Screen.h:19` | overridden in `LineBuffer`, `Grid` |
+| `Screen::eraseInLine` | pure virtual | `include/Screen.h:20` | overridden in `LineBuffer`, `Grid` |
+| `Screen::eraseInDisplay` | pure virtual | `include/Screen.h:21` | overridden in `LineBuffer`, `Grid` |
+| `Screen::deleteChars` | pure virtual | `include/Screen.h:22` | overridden in `LineBuffer`, `Grid` |
+| `Screen::cellAt` | pure virtual | `include/Screen.h:24` | overridden in `LineBuffer`, `Grid` |
+| `Screen::cursor` | pure virtual | `include/Screen.h:25` | overridden in `LineBuffer`, `Grid` |
+| `Screen::resize` | pure virtual | `include/Screen.h:26` | overridden in `LineBuffer`, `Grid` |
+| `Screen::onPrintable` | method | `include/Screen.h:28` | `src/Screen.cpp:3` |
+| `Screen::onBackspace` | method | `include/Screen.h:29` | `src/Screen.cpp:7` |
+| `Screen::onTab` | method | `include/Screen.h:30` | `src/Screen.cpp:11` |
+| `Screen::onCarriageReturn` | method | `include/Screen.h:31` | `src/Screen.cpp:17` |
+| `Screen::onNewline` | method | `include/Screen.h:32` | `src/Screen.cpp:21` |
+| `Screen::cursorUp` | method | `include/Screen.h:34` | `src/Screen.cpp:25` |
+| `Screen::cursorDown` | method | `include/Screen.h:35` | `src/Screen.cpp:31` |
+| `Screen::cursorForward` | method | `include/Screen.h:36` | `src/Screen.cpp:37` |
+| `Screen::cursorBackward` | method | `include/Screen.h:37` | `src/Screen.cpp:43` |
+| `Screen::cursorToColumn` | method | `include/Screen.h:38` | `src/Screen.cpp:49` |
+| `Screen::cursorToRow` | method | `include/Screen.h:39` | `src/Screen.cpp:55` |
+| `Screen::cursorToPosition` | method | `include/Screen.h:40` | `src/Screen.cpp:61` |
+| `Screen::eraseDisplay` | method | `include/Screen.h:41` | `src/Screen.cpp:65` |
+| `Screen::eraseLine` | method | `include/Screen.h:42` | `src/Screen.cpp:69` |
+| `Screen::deleteCharacters` | method | `include/Screen.h:43` | `src/Screen.cpp:73` |
 
 ## `include/Setting.h` (header only)
 

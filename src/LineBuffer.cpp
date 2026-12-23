@@ -136,21 +136,21 @@ void LineBuffer::moveCursor(int row, int col) {
 	layout_dirty = true;
 }
 
-void LineBuffer::eraseInLine(int mode) {
+void LineBuffer::eraseInLine(EraseMode mode) {
 	std::size_t row_begin = cursorSegment() * width;
 	std::size_t at = row_begin + cursorColumn();
 	std::size_t begin, end;
 
 	switch (mode) {
-		case 0:
+		case EraseMode::TO_END:
 			begin = at;
 			end = row_begin + width;
 			break;
-		case 1:
+		case EraseMode::TO_START:
 			begin = row_begin;
 			end = at + 1;
 			break;
-		case 2:
+		case EraseMode::ALL:
 			begin = row_begin;
 			end = row_begin + width;
 			break;
@@ -171,9 +171,9 @@ void LineBuffer::eraseInLine(int mode) {
 	layout_dirty = true;
 }
 
-void LineBuffer::eraseInDisplay(int mode) {
+void LineBuffer::eraseInDisplay(EraseMode mode) {
 	switch (mode) {
-		case 0: {
+		case EraseMode::TO_END: {
 			std::size_t segment = cursorSegment();
 			std::size_t at = segment * width + cursorColumn();
 			std::size_t freed_rows = lineRows(cursor_line) - (segment + 1);
@@ -189,7 +189,7 @@ void LineBuffer::eraseInDisplay(int mode) {
 			appendEmptyLines(freed_rows);
 			break;
 		}
-		case 1: {
+		case EraseMode::TO_START: {
 			std::vector<std::optional<Row>> rows = layout();
 			int cursor_row, cursor_col;
 			cursor(cursor_row, cursor_col);
@@ -199,17 +199,17 @@ void LineBuffer::eraseInDisplay(int mode) {
 					blankRange(rows[row]->first, begin, begin + width);
 				}
 			}
-			eraseInLine(1);
+			eraseInLine(EraseMode::TO_START);
 			break;
 		}
-		case 2: {
+		case EraseMode::ALL: {
 			int cursor_row, cursor_col;
 			cursor(cursor_row, cursor_col);
 			appendEmptyLines(height);
 			moveCursor(cursor_row, cursor_col);
 			break;
 		}
-		case 3: {
+		case EraseMode::SCROLLBACK: {
 			const std::optional<Row> &top = layout()[0];
 			if (top && top->first > 0) {
 				std::size_t first_visible = top->first;
@@ -224,8 +224,7 @@ void LineBuffer::eraseInDisplay(int mode) {
 	}
 }
 
-void LineBuffer::deleteChars(int count) {
-	std::size_t remove = std::max(1, count);
+void LineBuffer::deleteChars(std::size_t count) {
 	std::size_t segment = cursorSegment();
 	std::size_t at = segment * width + cursorColumn();
 
@@ -236,10 +235,10 @@ void LineBuffer::deleteChars(int count) {
 	}
 
 	std::size_t segment_end = std::min((segment + 1) * width, length);
-	remove = std::min(remove, segment_end - at);
-	line.erase(line.begin() + at, line.begin() + at + remove);
+	count = std::min(count, segment_end - at);
+	line.erase(line.begin() + at, line.begin() + at + count);
 	if ((segment + 1) * width < length) {
-		line.insert(line.begin() + (segment_end - remove), remove, Cell{});
+		line.insert(line.begin() + (segment_end - count), count, Cell{});
 	}
 	layout_dirty = true;
 }

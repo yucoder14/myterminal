@@ -18,6 +18,7 @@ include/              all headers, one type per file, named after the type
   Cell.h              Cell: one character cell (header only)
   Setting.h           Setting: appearance settings, settings.background and settings.fonts (header only)
   Screen.h            Screen: screen interface (virtual primitives, shared token and CSI handlers)
+  EraseMode.h         enum class EraseMode: what an erase covers, valued as the CSI J/K parameter (header only)
   LineBuffer.h        LineBuffer: main screen, logical lines, reflow, scrollback
   Grid.h              Grid: alternate screen, fixed rows × cols
   RenderGrid.h        RenderGrid: owns both screens, dispatches tokens and CSI commands
@@ -47,7 +48,7 @@ build/                ignored by git: CMake build tree
 - Declarations go in `include/` and definitions in `src/`.
 - **One type per file.** A header declares at most one struct or class, and the file is named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). An enum may sit next to the struct it describes (`PtyDataType` in `PtyData.h`).
 - A class has exactly one `.cpp` file.
-- Plain data structs (`Cell`, `PtyData`, `Setting`) and constant-only headers (`Constants.h`, `TokenHandlers.h`, `CsiHandlers.h`) have no `.cpp`. Each constant table gets its own header, named after it.
+- Plain data structs (`Cell`, `PtyData`, `Setting`), the `EraseMode` enum, and constant-only headers (`Constants.h`, `TokenHandlers.h`, `CsiHandlers.h`) have no `.cpp`. Each constant table gets its own header, named after it.
 - Sources include headers by bare name (`#include "RenderGrid.h"`). CMake puts `include/` on the include path, so no relative paths are needed.
 
 ## Build

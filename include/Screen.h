@@ -1,7 +1,10 @@
 #ifndef MYTERMINAL_SCREEN_H
 #define MYTERMINAL_SCREEN_H
 
+#include <cstddef>
+
 #include "Cell.h"
+#include "EraseMode.h"
 #include "ParsedAnsi.h"
 #include "PtyData.h"
 
@@ -14,9 +17,9 @@ public:
 	virtual void carriageReturn() = 0;
 	virtual void backspace() = 0;
 	virtual void moveCursor(int row, int col) = 0;
-	virtual void eraseInLine(int mode) = 0;
-	virtual void eraseInDisplay(int mode) = 0;
-	virtual void deleteChars(int count) = 0;
+	virtual void eraseInLine(EraseMode mode) = 0;
+	virtual void eraseInDisplay(EraseMode mode) = 0;
+	virtual void deleteChars(std::size_t count) = 0;
 
 	virtual const Cell *cellAt(int row, int col) const = 0;
 	virtual void cursor(int &row, int &col) const = 0;

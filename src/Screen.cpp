@@ -63,13 +63,13 @@ void Screen::cursorToPosition(const ParsedAnsi &csi) {
 }
 
 void Screen::eraseDisplay(const ParsedAnsi &csi) {
-	eraseInDisplay(csi.arg(0, 0));
+	eraseInDisplay(static_cast<EraseMode>(csi.arg(0, 0)));
 }
 
 void Screen::eraseLine(const ParsedAnsi &csi) {
-	eraseInLine(csi.arg(0, 0));
+	eraseInLine(static_cast<EraseMode>(csi.arg(0, 0)));
 }
 
 void Screen::deleteCharacters(const ParsedAnsi &csi) {
-	deleteChars(csi.count());
+	deleteChars(static_cast<std::size_t>(csi.count()));
 }

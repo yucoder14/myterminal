@@ -18,9 +18,9 @@ public:
 	void carriageReturn() override;
 	void backspace() override;
 	void moveCursor(int row, int col) override;
-	void eraseInLine(int mode) override;
-	void eraseInDisplay(int mode) override;
-	void deleteChars(int count) override;
+	void eraseInLine(EraseMode mode) override;
+	void eraseInDisplay(EraseMode mode) override;
+	void deleteChars(std::size_t count) override;
 
 	const Cell *cellAt(int row, int col) const override;
 	void cursor(int &row, int &col) const override;

@@ -17,7 +17,7 @@
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
-- **Erasing:** `eraseInLine(mode)`, `eraseInDisplay(mode)`, `deleteChars(count)`
+- **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`
 - **Sizing:** `resize(rows, cols)`
 
@@ -66,7 +66,7 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 | `backspace` | Moves one column left within the visual row |
 | `moveCursor(r, c)` | Maps the visual position to a logical one through the viewport. If row `r` is below the content, empty lines are appended. |
 | `eraseInLine` | Truncates the line if the erased range reaches its end; otherwise blanks the cells |
-| `eraseInDisplay` | 0: truncates from the cursor and replaces everything below with as many empty rows as it occupied, so nothing visible moves. 1: blanks from the top of the screen to the cursor. 2 (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. 3: removes the scrollback above the viewport. |
+| `eraseInDisplay` | `TO_END`: truncates from the cursor and replaces everything below with as many empty rows as it occupied, so nothing visible moves. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
 | `deleteChars(n)` | Deletes `n` cells within the visual row. If more segments follow in the same line, blanks are inserted at the end of the row so they don't shift. |
 
 ## `Grid`: the fixed alternate screen
