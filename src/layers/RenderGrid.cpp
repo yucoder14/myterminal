@@ -23,6 +23,22 @@ const Screen &RenderGrid::getActiveScreen() const {
 	return *active;
 }
 
+void RenderGrid::viewCursor(int &row, int &col) const {
+	if (active == &main_screen) {
+		main_screen.viewCursor(row, col);
+	} else {
+		active->cursor(row, col);
+	}
+}
+
+bool RenderGrid::altScreenActive() const {
+	return active == &alt_screen;
+}
+
+bool RenderGrid::appCursorKeys() const {
+	return app_cursor_keys;
+}
+
 void RenderGrid::formatRawData(std::deque<PtyData> &queue) {
 	while (!queue.empty()) {
 		applyToken(queue.front());
@@ -84,6 +100,9 @@ void RenderGrid::applyAnsi(const PtyData &ansi) {
 
 void RenderGrid::setPrivateMode(PrivateMode mode) {
 	switch (mode) {
+		case PrivateMode::APP_CURSOR_KEYS:
+			app_cursor_keys = true;
+			break;
 		case PrivateMode::ALT_SCREEN:
 		case PrivateMode::ALT_SCREEN_CLEAR:
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:
@@ -101,6 +120,9 @@ void RenderGrid::setPrivateMode(PrivateMode mode) {
 
 void RenderGrid::unsetPrivateMode(PrivateMode mode) {
 	switch (mode) {
+		case PrivateMode::APP_CURSOR_KEYS:
+			app_cursor_keys = false;
+			break;
 		case PrivateMode::ALT_SCREEN:
 		case PrivateMode::ALT_SCREEN_CLEAR:
 		case PrivateMode::ALT_SCREEN_SAVE_CURSOR:

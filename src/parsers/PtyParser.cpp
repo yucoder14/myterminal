@@ -2,6 +2,8 @@
 
 #include <cctype>
 
+#include "values/Constants.h"
+
 std::optional<PtyData> PtyParser::parse(char b) {
 	PtyData data;
 
@@ -23,16 +25,21 @@ std::optional<PtyData> PtyParser::parse(char b) {
 			break;
 		case ControlChar::ESCAPE:
 			esc = true;
+			pending_escape.clear();
 			break;
 		default:
 			if (esc) {
-				if (b == '[') {
+				if (b == '[' && pending_escape.empty()) {
 					csi = true;
 					esc = false;
+				} else if (b >= ESC_INTERMEDIATE_FIRST && b <= ESC_INTERMEDIATE_LAST) {
+					pending_escape.push_back(b);
 				} else {
 					esc = false;
 					data.type = PtyDataType::ESCAPE;
-					data.ansicode.push_back(b);
+					pending_escape.push_back(b);
+					data.ansicode.swap(pending_escape);
+					pending_escape.clear();
 				}
 			} else if (csi) {
 				pending_ansi.push_back(b);

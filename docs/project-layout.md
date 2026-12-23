@@ -14,8 +14,9 @@ docs/                 detailed design documentation
 include/              all headers, one type per file, named after the type, grouped by role
   values/             enums, constants and plain structs; header only, depends on no other directory
     Cell.h            Cell: one character cell
-    Constants.h       escape sequences sent for the arrow keys
+    Constants.h       escape sequences sent for the arrow keys (normal and application mode), TERM_TYPE
     EraseMode.h       enum class EraseMode: what an erase covers, valued as the CSI J/K parameter
+    EscapeCommand.h   enum class EscapeCommand: ESC sequences Screen acts on, valued as the byte after ESC
     PrivateMode.h     enum class PrivateMode: DEC private modes RenderGrid acts on, valued as their CSI ? number
     PtyData.h         PtyData, enum class PtyDataType, enum class ControlChar
     Setting.h         Setting: appearance settings, settings.background and settings.fonts
@@ -45,7 +46,7 @@ src/                  one .cpp per header that has out-of-line definitions, in t
     Grid.cpp          Grid
     RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching
   core/
-    Shell.cpp         Shell: forkpty, non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
+    Shell.cpp         Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
   gui/
     MyApp.cpp         IMPLEMENT_APP, MyApp::OnInit
     MyFrame.cpp       MyFrame constructor

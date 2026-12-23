@@ -140,6 +140,30 @@ theorem lineFeed_wf {g : Grid} (h : g.WF) : g.lineFeed.WF := by
     have := h.row_lt
     exact { h with row_lt := by simp at hne ⊢; omega }
 
+theorem scrollDown_wf {g : Grid} (h : g.WF) : g.scrollDown.WF where
+  rows_pos := h.rows_pos
+  cols_pos := h.cols_pos
+  length := by
+    have := h.length
+    have := h.rows_pos
+    simp [scrollDown]
+    omega
+  row_length := by
+    intro row hrow
+    simp only [scrollDown, List.mem_cons] at hrow
+    rcases hrow with rfl | hrow
+    · simp [blankRow, scrollDown]
+    · exact h.row_length _ (List.dropLast_subset _ hrow)
+  row_lt := h.row_lt
+  col_lt := h.col_lt
+
+theorem reverseIndex_wf {g : Grid} (h : g.WF) : g.reverseIndex.WF := by
+  dsimp only [reverseIndex]
+  split
+  · exact scrollDown_wf { h with }
+  · have := h.row_lt
+    exact { h with row_lt := by simp; omega }
+
 theorem takeWrap_wf {g : Grid} (h : g.WF) : g.takeWrap.WF := by
   unfold takeWrap
   split
@@ -211,6 +235,7 @@ theorem step_wf {g : Grid} (h : g.WF) (op : Op) : (g.step op).WF := by
   cases op with
   | put c => exact putChar_wf h c
   | lf => exact lineFeed_wf h
+  | ri => exact reverseIndex_wf h
   | cr => exact carriageReturn_wf h
   | bs => exact backspace_wf h
   | move r c => exact moveCursor_wf h r c
@@ -363,6 +388,28 @@ theorem putChar_writes {g : Grid} (h : g.WF) (hw : g.pendingWrap = false) (ch : 
   simp only [writeAtCursor, getElem?_mapRowsWhere, List.getElem?_eq_getElem hrow_lt, Option.map_some,
     beq_self_eq_true, ite_true, Option.bind_some]
   exact List.getElem?_set_self (by rw [hl]; exact h.col_lt)
+
+/-- `ESC M` on the top row: the new top row is blank and every other row is the old row above it. -/
+theorem reverseIndex_top_cells (g : Grid) (hr : g.cursorRow = 0) :
+    g.reverseIndex.cells = blankRow g.cols :: g.cells.dropLast ∧ g.reverseIndex.cursorRow = 0 := by
+  simp [reverseIndex, scrollDown, hr]
+
+/-- `ESC M` below the top row moves the cursor up one and leaves the cells alone. -/
+theorem reverseIndex_not_top (g : Grid) (hr : g.cursorRow ≠ 0) :
+    g.reverseIndex.cells = g.cells ∧ g.reverseIndex.cursorRow = g.cursorRow - 1 := by
+  simp [reverseIndex, hr]
+
+/-- `ESC M` on the top row, cell by cell: row `r + 1` holds what row `r` held, for every row that
+stays on the grid. -/
+theorem reverseIndex_top_shift {g : Grid} (h : g.WF) (hr : g.cursorRow = 0) {r : Nat}
+    (hlt : r + 1 < g.rows) (c : Nat) : g.reverseIndex.cell (r + 1) c = g.cell r c := by
+  have hl := h.length
+  unfold cell
+  rw [(reverseIndex_top_cells g hr).1]
+  simp only [List.getElem?_cons_succ]
+  rw [List.getElem?_dropLast]
+  have : r < g.cells.length - 1 := by omega
+  simp [this]
 
 end Grid
 

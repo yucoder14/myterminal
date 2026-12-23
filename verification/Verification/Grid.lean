@@ -84,6 +84,15 @@ def lineFeed (g : Grid) : Grid :=
   let g := { g with pendingWrap := false }
   if g.cursorRow == g.rows - 1 then g.scrollUp else { g with cursorRow := g.cursorRow + 1 }
 
+/-- `cells.pop_back()` then a blank row inserted at the front. -/
+def scrollDown (g : Grid) : Grid :=
+  { g with cells := blankRow g.cols :: g.cells.dropLast }
+
+/-- `ESC M`: on the top row the rows move down one; otherwise the cursor moves up one. -/
+def reverseIndex (g : Grid) : Grid :=
+  let g := { g with pendingWrap := false }
+  if g.cursorRow == 0 then g.scrollDown else { g with cursorRow := g.cursorRow - 1 }
+
 /-- The first step of `putChar`: a pending wrap moves to the start of the next row. -/
 def takeWrap (g : Grid) : Grid :=
   if g.pendingWrap then ({ g with pendingWrap := false, cursorCol := 0 }).lineFeed else g
@@ -148,6 +157,7 @@ end Grid
 inductive Op where
   | put (c : Char)
   | lf
+  | ri
   | cr
   | bs
   | move (row col : Int)
@@ -160,6 +170,7 @@ inductive Op where
 def Grid.step (g : Grid) : Op → Grid
   | .put c => g.putChar c
   | .lf => g.lineFeed
+  | .ri => g.reverseIndex
   | .cr => g.carriageReturn
   | .bs => g.backspace
   | .move r c => g.moveCursor r c

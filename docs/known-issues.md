@@ -17,7 +17,10 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Escape sequences
 
-- **CSI coverage is partial.** SGR (`m`, colors and attributes), insert characters (`@`), scroll regions (`r`), insert and delete lines (`L`, `M`), and saving and restoring the cursor (`s`/`u`, `ESC 7`/`ESC 8`) are not handled. They are tokenized correctly but then ignored. See [ansi-handling.md](ansi-handling.md) for what is supported.
+- **Reverse index (`ESC M`) on the main screen's top row does nothing.** On the alternate screen it scrolls the grid down, which is what `less` needs. On the main screen it would mean pushing the bottom row out of a screen that is laid out from the bottom, so it is left out; elsewhere on the main screen it moves the cursor up one row.
+
+- **CSI coverage is partial.** SGR (`m`, colors and attributes), insert characters (`@`), scroll regions (`r`), insert and delete lines (`L`, `M`), and saving and restoring the cursor with `CSI s`/`u` are not handled (`ESC 7`/`ESC 8` are). They are tokenized correctly but then ignored. See [ansi-handling.md](ansi-handling.md) for what is supported.
+- **Character sets, the keypad mode and reset are ignored.** `ESC ( 0` (line-drawing characters) is parsed but not applied, so box-drawing shows as plain letters such as `q` and `x`. `ESC =`/`ESC >` and the full reset `ESC c` are ignored. OSC sequences (`ESC ]`, such as window titles) are not recognized by the tokenizer.
 
 ## Rendering
 

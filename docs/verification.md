@@ -16,7 +16,7 @@ Lean cannot read C++, so there are two separate pieces of evidence:
 | `Cell` | `Cell`, with keycode `'\x00'` for empty |
 | `EraseMode` | `EraseMode`, plus `other` for any parameter without a name (`EraseMode.ofInt` is the `static_cast`) |
 | `Grid` members | `structure Grid`: `rows`, `cols`, `cells : List (List Cell)`, `cursorRow`, `cursorCol`, `pendingWrap` |
-| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `moveCursor`, `eraseInLine`, `deleteChars`, `resize`, …) |
+| each method | one function `Grid → Grid` (`putChar`, `lineFeed`, `reverseIndex`, `moveCursor`, `eraseInLine`, `deleteChars`, `resize`, …) |
 | a call to a public method | `Op`, applied by `Grid.step`; `Grid.run` applies a list of them |
 
 Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int` and clamp it the same way: `clampTo` is `std::clamp(x, 0, n - 1)`, and `atLeastOne` is `std::max(1, n)`. `putChar` is split into its three steps (`takeWrap`, `writeAtCursor`, `advance`) so each can be reasoned about on its own.
@@ -40,6 +40,9 @@ Sizes and the cursor are `Nat`. Arguments that the C++ code clamps take an `Int`
 | `deleteChars_row_length` | after `DCH n`, every row is still `cols` long |
 | `moveCursor_spec` | `moveCursor` sets the cursor to the clamped target and leaves the cells alone; `clampTo_of_lt`, `clampTo_of_neg` and `clampTo_of_ge` give the three cases |
 | `putChar_writes` | without a pending wrap, `putChar` writes the character under the cursor |
+| `reverseIndex_top_cells` | `ESC M` on the top row makes the cells `blank row :: cells.dropLast` and keeps the cursor on row 0 |
+| `reverseIndex_top_shift` | `ESC M` on the top row, cell by cell: row `r + 1` holds what row `r` held, for every `r + 1 < rows` |
+| `reverseIndex_not_top` | `ESC M` below the top row moves the cursor up one row and leaves the cells unchanged |
 
 The theorems depend only on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`). None uses `sorry`.
 

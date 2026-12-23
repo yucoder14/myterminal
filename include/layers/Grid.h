@@ -13,6 +13,7 @@ public:
 
 	void putChar(char c) override;
 	void lineFeed() override;
+	void reverseIndex() override;
 	void carriageReturn() override;
 	void backspace() override;
 	void moveCursor(int row, int col) override;
@@ -26,6 +27,7 @@ public:
 
 private:
 	void scrollUp();
+	void scrollDown();
 	void clearRow(int row, int begin, int end);
 
 	std::vector<std::vector<Cell>> cells;

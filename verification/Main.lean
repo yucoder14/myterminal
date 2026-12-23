@@ -11,6 +11,7 @@ def parseOp (line : String) : Except String Op := do
   match line.splitOn " " |>.filter (· ≠ "") with
   | ["put", b] => return .put (Char.ofNat (← parseInt b).toNat)
   | ["lf"] => return .lf
+  | ["ri"] => return .ri
   | ["cr"] => return .cr
   | ["bs"] => return .bs
   | ["move", r, c] => return .move (← parseInt r) (← parseInt c)

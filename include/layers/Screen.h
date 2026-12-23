@@ -14,6 +14,7 @@ public:
 
 	virtual void putChar(char c) = 0;
 	virtual void lineFeed() = 0;
+	virtual void reverseIndex() = 0;
 	virtual void carriageReturn() = 0;
 	virtual void backspace() = 0;
 	virtual void moveCursor(int row, int col) = 0;
@@ -30,6 +31,7 @@ public:
 	void onTab(const PtyData &token);
 	void onCarriageReturn(const PtyData &token);
 	void onNewline(const PtyData &token);
+	void onEscape(const PtyData &token);
 
 	void cursorUp(const ParsedAnsi &csi);
 	void cursorDown(const ParsedAnsi &csi);
@@ -41,6 +43,10 @@ public:
 	void eraseDisplay(const ParsedAnsi &csi);
 	void eraseLine(const ParsedAnsi &csi);
 	void deleteCharacters(const ParsedAnsi &csi);
+
+private:
+	int saved_row = 0;
+	int saved_col = 0;
 };
 
 #endif

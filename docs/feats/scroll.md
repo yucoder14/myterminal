@@ -1,8 +1,8 @@
-# Scrolling back through the history
+# Mouse-wheel scrolling
 
 [← Architecture](../../ARCHITECTURE.md)
 
-The mouse wheel or trackpad moves the main screen's **view** through its history. Nothing is sent to the shell. On the alternate screen (vim, less, top) the wheel does nothing.
+On the main screen, the mouse wheel or trackpad moves the **view** through its history, and nothing is sent to the shell. On the alternate screen (vim, less, man, top), which has no history, each wheel row is sent to the program as an Up or Down arrow key, so the program scrolls its own content.
 
 ## Event flow
 
@@ -16,26 +16,36 @@ sequenceDiagram
     OS->>WX: scroll gesture
     WX->>T: onMouseWheel(wxMouseEvent)
     T->>T: wheel_remainder += rotation, rows = whole deltas x lines per action
-    T->>RG: scrollView(rows)
-    RG->>LB: scrollView(rows), only if the main screen is active
-    LB->>LB: move view_top, view_dirty = true
-    T->>WX: Refresh()
-    WX->>T: render(wxPaintEvent)
-    T->>LB: cellAt(row, col) and cursor(row, col)
-    LB->>LB: viewport() rebuilds view_rows from view_top
-    LB-->>T: cells and cursor row (-1 if off the view)
+    T->>RG: altScreenActive()
+    alt alternate screen
+        T->>RG: appCursorKeys()
+        T->>T: shell.write(Up or Down arrow, once per row)
+    else main screen
+        T->>RG: scrollView(rows)
+        RG->>LB: scrollView(rows)
+        LB->>LB: move view_top, view_dirty = true
+        T->>WX: Refresh()
+        WX->>T: render(wxPaintEvent)
+        T->>LB: cellAt(row, col)
+        LB->>LB: viewport() rebuilds view_rows from view_top
+        T->>RG: viewCursor(row, col)
+        RG->>LB: viewCursor(row, col)
+        LB-->>T: cells and cursor row (-1 if off the view)
+    end
 ```
 
 ## Step by step
 
-1. **The wheel event** (`wxTerminal::onMouseWheel`, `src/gui/wxTerminal.cpp`, bound to `wxEVT_MOUSEWHEEL`). Horizontal events (`GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL`) are dropped. `GetWheelRotation()` is added to `wheel_remainder`. Each whole `GetWheelDelta()` becomes `GetLinesPerAction()` rows, and the rest stays in `wheel_remainder`. A trackpad sends many small rotations, so without the remainder they would round to zero and be lost. A positive count scrolls up into the history. A count of zero stops here.
-2. **Forwarding** (`RenderGrid::scrollView`, `src/layers/RenderGrid.cpp`). The call goes to `main_screen` only while `active == &main_screen`. The alternate screen has no history, and `Grid` has no scroll methods.
+1. **The wheel event** (`wxTerminal::onMouseWheel`, `src/gui/wxTerminal.cpp`, bound to `wxEVT_MOUSEWHEEL`). Horizontal events (`GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL`) are dropped. `GetWheelRotation()` is added to `wheel_remainder`. Each whole `GetWheelDelta()` becomes `GetLinesPerAction()` rows, and the rest stays in `wheel_remainder`. A trackpad sends many small rotations, so without the remainder they would round to zero and be lost. A positive count scrolls up. A count of zero stops here.
+2. **Choosing the screen.** `wxTerminal` asks `RenderGrid::altScreenActive()` (`src/layers/RenderGrid.cpp`).
+   - **Alternate screen:** it writes an Up arrow (positive count) or a Down arrow (negative count) to the shell once per row, the same bytes as a typed arrow key. That is `ESC O A` / `ESC O B` (`APP_ARROW_UP`, `APP_ARROW_DOWN`) while the program has turned on application cursor keys (`CSI ? 1 h`, read through `RenderGrid::appCursorKeys()`), and `ESC [ A` / `ESC [ B` (`ARROW_UP`, `ARROW_DOWN`) otherwise. `less`, and so `man`, turns that mode on and ignores the `ESC [` form while it is on. The program scrolls and redraws, and the output path paints the result. To scroll forward, `less` writes the next line on the bottom row (a line feed there scrolls the `Grid` up). To scroll back, it moves to the top row and sends `ESC M` (reverse index), which scrolls the `Grid` down by one row, then writes the earlier line there. The steps below do not apply.
+   - **Main screen:** it calls `RenderGrid::scrollView(rows)`, which forwards to `main_screen` (it also checks `active == &main_screen`).
 3. **Moving the anchor** (`LineBuffer::scrollView`, `src/layers/LineBuffer.cpp`). The anchor starts at `view_top`, or at the top row of the screen (`layout()[0]`) if the view follows the bottom. If `layout()[0]` is empty, there is less than a screen of content and nothing happens. The anchor then moves one visual row per step:
    - **up:** the previous segment of the same line, otherwise the last row (`lineRows - 1`) of the previous line; it stops at `(0, 0)`;
    - **down:** the next segment, otherwise segment 0 of the next line; it stops at the last line.
 
    The result becomes `view_top`. If it is at or below the screen's top row (`followsBottom()`), it is cleared, so the view follows the bottom again. `view_dirty` is set.
-4. **Repaint.** `onMouseWheel` calls `Refresh()`. `wxTerminal::render` asks the active screen for `cellAt(row, col)` and `cursor(row, col)`, which read `LineBuffer::viewport()`. If `view_top` is empty, `viewport()` returns `layout()`. Otherwise it walks forward from `view_top` for `height` visual rows, padding with `std::nullopt`, and caches them in `view_rows` until `view_dirty` is set again. `cursor` returns row `-1` when the cursor's row is not in the view, and `render` then skips drawing it.
+4. **Repaint.** `onMouseWheel` calls `Refresh()`. `wxTerminal::render` asks the active screen for `cellAt(row, col)`, and `RenderGrid::viewCursor(row, col)` for the cursor, which on the main screen goes to `LineBuffer::viewCursor`. Both read `LineBuffer::viewport()`. If `view_top` is empty, `viewport()` returns `layout()`. Otherwise it walks forward from `view_top` for `height` visual rows, padding with `std::nullopt`, and caches them in `view_rows` until `view_dirty` is set again. `viewCursor` returns row `-1` when the cursor's row is not in the view, and `render` then skips drawing it.
 
 ## State
 
@@ -51,7 +61,7 @@ sequenceDiagram
 
 `LineBuffer` keeps two sets of rows:
 
-- the **screen**, `layout()`: the bottom `height` visual rows. This is what the shell addresses. `moveCursor`, `eraseInDisplay` and `screenCursor` work on it, whether or not the user has scrolled.
+- the **screen**, `layout()`: the bottom `height` visual rows. This is what the shell addresses. `moveCursor`, `eraseInDisplay` and `cursor` work on it, whether or not the user has scrolled, so the CSI handlers in `Screen` (`cursorUp` and the others, built on `cursor`) move the cursor correctly while the user is scrolled back.
 - the **view**, `viewport()`: what is drawn. `cellAt` and `cursor` read it.
 
 The view is anchored by its **top** row, not by a distance from the bottom. Output only adds rows below the anchor, so while the user is scrolled back, new output leaves the visible lines where they are.
@@ -75,5 +85,6 @@ A resize changes how lines wrap, so the anchor's segment may no longer exist. `L
 
 - The history is never trimmed.
 - There is no scrollbar and no key binding for scrolling.
+- On the alternate screen the wheel sends arrow keys, so a program that reads them as cursor movement (vim) moves the cursor rather than scrolling the window.
 
 See [known-issues.md](../known-issues.md).

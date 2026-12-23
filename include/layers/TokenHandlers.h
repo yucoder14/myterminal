@@ -14,6 +14,7 @@ inline const std::unordered_map<PtyDataType, TokenHandler> TOKEN_HANDLERS = {
 	{PtyDataType::TAB, &Screen::onTab},
 	{PtyDataType::CARRIAGE, &Screen::onCarriageReturn},
 	{PtyDataType::NEWLINE, &Screen::onNewline},
+	{PtyDataType::ESCAPE, &Screen::onEscape},
 };
 
 #endif

@@ -3,12 +3,15 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
+#include <cstdlib>
 
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <util.h>
+
+#include "values/Constants.h"
 
 Shell::~Shell() {
 	close();
@@ -30,6 +33,7 @@ bool Shell::spawn(const std::string &path, const std::vector<std::string> &args)
 		}
 		argv.push_back(nullptr);
 
+		setenv("TERM", std::string(TERM_TYPE).c_str(), 1);
 		execvp(path.c_str(), argv.data());
 		_exit(127);
 	}

@@ -18,6 +18,9 @@ public:
 	int getHeight() const;
 	int getWidth() const;
 	const Screen &getActiveScreen() const;
+	void viewCursor(int &row, int &col) const;
+	bool altScreenActive() const;
+	bool appCursorKeys() const;
 
 	void formatRawData(std::deque<PtyData> &queue);
 	void resize(int rows, int cols);
@@ -36,6 +39,7 @@ private:
 
 	int height;
 	int width;
+	bool app_cursor_keys = false;
 };
 
 #endif

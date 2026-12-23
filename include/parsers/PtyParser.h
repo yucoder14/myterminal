@@ -16,6 +16,7 @@ private:
 	bool esc = false;
 	bool csi = false;
 	std::string pending_ansi;
+	std::string pending_escape;
 };
 
 #endif

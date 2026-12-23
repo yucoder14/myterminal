@@ -1,8 +1,10 @@
 #include "gui/wxTerminal.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <wx/dcbuffer.h>
@@ -93,7 +95,7 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 		}
 
 		int cursor_row, cursor_col;
-		screen.cursor(cursor_row, cursor_col);
+		grid.viewCursor(cursor_row, cursor_col);
 		if (cursor_row >= 0 && cursor_row < grid.getHeight()) {
 			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, font_width, font_height);
 		}
@@ -113,18 +115,19 @@ void wxTerminal::processKeyPress(wxKeyEvent &event) {
 			out.push_back(static_cast<char>(unicode));
 		}
 	} else {
+		bool application = grid.appCursorKeys();
 		switch (event.GetKeyCode()) {
 			case WXK_UP:
-				out += ARROW_UP;
+				out += application ? APP_ARROW_UP : ARROW_UP;
 				break;
 			case WXK_DOWN:
-				out += ARROW_DOWN;
+				out += application ? APP_ARROW_DOWN : ARROW_DOWN;
 				break;
 			case WXK_RIGHT:
-				out += ARROW_RIGHT;
+				out += application ? APP_ARROW_RIGHT : ARROW_RIGHT;
 				break;
 			case WXK_LEFT:
-				out += ARROW_LEFT;
+				out += application ? APP_ARROW_LEFT : ARROW_LEFT;
 				break;
 		}
 	}
@@ -152,7 +155,21 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 	wheel_remainder %= event.GetWheelDelta();
 
 	int rows = steps * std::max(1, event.GetLinesPerAction());
-	if (rows != 0) {
+	if (rows == 0) {
+		return;
+	}
+
+	if (grid.altScreenActive()) {
+		std::string out;
+		bool application = grid.appCursorKeys();
+		std::string_view up = application ? APP_ARROW_UP : ARROW_UP;
+		std::string_view down = application ? APP_ARROW_DOWN : ARROW_DOWN;
+		std::string_view arrow = rows > 0 ? up : down;
+		for (int i = 0; i < std::abs(rows); i++) {
+			out += arrow;
+		}
+		shell.write(out);
+	} else {
 		grid.scrollView(rows);
 		Refresh();
 	}

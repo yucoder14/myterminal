@@ -15,13 +15,15 @@ stateDiagram-v2
     Normal --> Normal: control byte → BELL/BACKSPACE/TAB/NEWLINE/CARRIAGE token
     Normal --> Normal: other byte → PRINTABLE token
     Normal --> Esc: 0x1B
-    Esc --> Csi: '['
-    Esc --> Normal: other byte → ESCAPE token
+    Esc --> Csi: '[' (no intermediate byte yet)
+    Esc --> Esc: intermediate byte 0x20–0x2F (appended to pending_escape)
+    Esc --> Normal: final byte → ESCAPE token (ansicode = pending_escape + final byte)
     Csi --> Csi: parameter byte (appended to pending_ansi)
     Csi --> Normal: letter or '@' → ANSI token (ansicode = pending_ansi)
 ```
 
 - The state is two flags, `esc` and `csi`, plus a buffer, `pending_ansi`. All three are private members of `PtyParser`, so `wxTerminal` knows nothing about tokenizing; it only owns an `PtyParser parser`. Because the parser object lasts across reads, an escape sequence split across two `read()` calls is still recognized.
+- An escape sequence without `[` may have intermediate bytes (0x20–0x2F, `ESC_INTERMEDIATE_FIRST` to `ESC_INTERMEDIATE_LAST` in `Constants.h`) before its final byte, as in `ESC ( B` (select the ASCII character set, part of `sgr0`). They are collected in `pending_escape`, so the whole sequence becomes one `ESCAPE` token (`ansicode` = `"(B"`) and no byte of it is drawn. An `ESC` clears `pending_escape`.
 - `parse(char b)` returns the completed token by value, or `std::nullopt` while a sequence is still in progress. `parse(const std::vector<char> &bytes)` runs every byte through it and returns the completed tokens as a `std::vector<PtyData>`.
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - A token is returned only when neither flag is set after the byte, so only complete tokens reach the queue. A control byte arriving inside a sequence is dropped and does not end it.
@@ -50,6 +52,16 @@ The argument defaults also live in `ParsedAnsi`:
 
 `RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/values/PrivateMode.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final letter in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/layers/CsiHandlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
+Escape sequences without `[` arrive as an `ESCAPE` token whose `ansicode` holds the bytes after `ESC`. `TOKEN_HANDLERS` sends them to `Screen::onEscape`. A one-byte sequence is converted to an `EscapeCommand` (`include/values/EscapeCommand.h`, valued as the byte) and switched on; bytes with no enum value fall into `default:` and are ignored. Longer sequences (character set selection such as `ESC ( B` and `ESC ( 0`, `ESC # 8`) are ignored, as are the keypad modes `ESC =` and `ESC >`.
+
+| Sequence | `Screen` handler | Built on | Effect |
+|---|---|---|---|
+| `ESC 7`: `EscapeCommand::SAVE_CURSOR` (DECSC) | `onEscape` | `cursor()` | save the cursor position in the active screen's `saved_row`/`saved_col` |
+| `ESC 8`: `EscapeCommand::RESTORE_CURSOR` (DECRC) | `onEscape` | `moveCursor()` | move the cursor back to the saved position (the top left if none was saved) |
+| `ESC D`: `EscapeCommand::INDEX` (IND) | `onEscape` | `lineFeed()` | down one row in the same column; on the bottom row, scroll the screen up |
+| `ESC E`: `EscapeCommand::NEXT_LINE` (NEL) | `onEscape` | `carriageReturn()`, `lineFeed()` | to the start of the next row, scrolling on the bottom row |
+| `ESC M`: `EscapeCommand::REVERSE_INDEX` (RI) | `onEscape` | `reverseIndex()` | cursor up one row; on the top row, scroll the screen down instead (a blank row appears at the top). `less` uses it to scroll backward. |
+
 Each handler is a non-virtual `Screen` method, written once in `src/layers/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
 
 | Sequence | `Screen` handler | Built on | Effect |
@@ -63,8 +75,9 @@ Each handler is a non-virtual `Screen` method, written once in `src/layers/Scree
 | `CSI n K` | `eraseLine` | `eraseInLine(EraseMode(n))` | 0 `TO_END` = cursor to end of row, 1 `TO_START` = start of row to cursor, 2 `ALL` = whole row |
 | `CSI n P` | `deleteCharacters` | `deleteChars(n)` | delete n characters, shifting the rest of the row left |
 | `CSI ?1049 h` / `l` (also `47`, `1047`): `PrivateMode::ALT_SCREEN_SAVE_CURSOR`, `ALT_SCREEN`, `ALT_SCREEN_CLEAR` | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `active` pointer | switch to the alternate screen (cleared, cursor homed) and back |
+| `CSI ?1 h` / `l`: `PrivateMode::APP_CURSOR_KEYS` (DECCKM) | `RenderGrid::setPrivateMode` / `unsetPrivateMode` | `app_cursor_keys` | arrow keys and alternate-screen wheel rows are sent as `ESC O A`–`D` instead of `ESC [ A`–`D`; `less` and vim turn it on |
 
-Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do.
+Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do. `wxTerminal` reads the cursor-key mode through `RenderGrid::appCursorKeys()` when it builds arrow bytes.
 
 Any other final letter is tokenized and parsed but then ignored.
 

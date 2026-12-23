@@ -12,6 +12,11 @@ void Grid::scrollUp() {
 	cells.emplace_back(num_cols);
 }
 
+void Grid::scrollDown() {
+	cells.pop_back();
+	cells.insert(cells.begin(), std::vector<Cell>(num_cols));
+}
+
 void Grid::clearRow(int row, int begin, int end) {
 	int last = std::min(end, num_cols);
 	for (int col = std::max(0, begin); col < last; col++) {
@@ -40,6 +45,15 @@ void Grid::lineFeed() {
 		scrollUp();
 	} else {
 		cursor_row++;
+	}
+}
+
+void Grid::reverseIndex() {
+	pending_wrap = false;
+	if (cursor_row == 0) {
+		scrollDown();
+	} else {
+		cursor_row--;
 	}
 }
 

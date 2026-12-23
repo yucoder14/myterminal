@@ -11,7 +11,7 @@ The program has five layers. Each layer depends only on the layers below it.
 | Layer | Types and functions | Directory | Depends on | Responsibility |
 |---|---|---|---|---|
 | **GUI shell** | `MyApp`, `MyFrame` | `gui/` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, scroll the main screen on the mouse wheel, handle resize, paint cells |
+| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, parsing, model | Register the shell's fd with the wx event loop, pass output to the parser and model, send keystrokes, scroll the main screen (or send arrow keys on the alternate screen) on the mouse wheel, handle resize, paint cells |
 | **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
 | **Parsing** | `PtyParser`, `ParsedAnsi` | `parsers/` | standard library only | Turn raw bytes into typed tokens, and CSI strings into commands |
 | **Model** | `RenderGrid`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Hold the screen contents, the cursor, the scrollback and the alternate screen |

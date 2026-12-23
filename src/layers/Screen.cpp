@@ -1,5 +1,7 @@
 #include "layers/Screen.h"
 
+#include "values/EscapeCommand.h"
+
 void Screen::onPrintable(const PtyData &token) {
 	putChar(token.keycode);
 }
@@ -20,6 +22,32 @@ void Screen::onCarriageReturn(const PtyData &) {
 
 void Screen::onNewline(const PtyData &) {
 	lineFeed();
+}
+
+void Screen::onEscape(const PtyData &token) {
+	if (token.ansicode.size() != 1) {
+		return;
+	}
+	switch (static_cast<EscapeCommand>(token.ansicode[0])) {
+		case EscapeCommand::SAVE_CURSOR:
+			cursor(saved_row, saved_col);
+			break;
+		case EscapeCommand::RESTORE_CURSOR:
+			moveCursor(saved_row, saved_col);
+			break;
+		case EscapeCommand::INDEX:
+			lineFeed();
+			break;
+		case EscapeCommand::NEXT_LINE:
+			carriageReturn();
+			lineFeed();
+			break;
+		case EscapeCommand::REVERSE_INDEX:
+			reverseIndex();
+			break;
+		default:
+			break;
+	}
 }
 
 void Screen::cursorUp(const ParsedAnsi &csi) {

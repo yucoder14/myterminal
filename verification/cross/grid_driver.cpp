@@ -39,6 +39,8 @@ int main() {
 			grid->putChar(static_cast<char>(byte));
 		} else if (op == "lf") {
 			grid->lineFeed();
+		} else if (op == "ri") {
+			grid->reverseIndex();
 		} else if (op == "cr") {
 			grid->carriageReturn();
 		} else if (op == "bs") {

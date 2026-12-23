@@ -16,17 +16,19 @@
 
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
-- **Writing and moving:** `putChar`, `lineFeed`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
+- **Writing and moving:** `putChar`, `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
 - **Erasing:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`. `EraseMode` (`include/values/EraseMode.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
-- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read what is drawn: on the main screen that is the scrolled view, and `cursor` gives row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
+- **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. `cellAt` reads what is drawn: on the main screen that is the scrolled view. `cursor` is always the position on the screen the shell addresses, because the CSI handlers build their moves on it. To draw the cursor, `wxTerminal` uses `RenderGrid::viewCursor`, which on the main screen gives the position in the view, or row `-1` when the cursor is not in it (see [feats/scroll.md](feats/scroll.md)).
 - **Sizing:** `resize(rows, cols)`
 
 **Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
 
-- **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`
+- **Token handlers**, `void (const PtyData &)`: `onPrintable`, `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`, `onEscape`
 - **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`
 
 The CSI handlers read their arguments through `ParsedAnsi`'s methods (`csi.count()`, `csi.position(0)`, `csi.arg(0, 0)`), so `Screen` holds screen logic only. See [ansi-handling.md](ansi-handling.md).
+
+`Screen` holds one piece of state of its own: the position saved by `ESC 7` (`saved_row`, `saved_col`, private), which `ESC 8` restores. Each screen therefore has its own saved cursor, as in xterm, and the primitives stay the only thing a screen class implements.
 
 The handlers are deliberately named differently from the primitives (`eraseDisplay` versus `eraseInDisplay`), so no overload hides another.
 
@@ -68,6 +70,7 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 | `carriageReturn` | Moves to the start of the cursor's **visual** row, not the start of the logical line |
 | `lineFeed` | Moves down one visual row: to the next segment of the same wrapped line if there is one, otherwise to the next logical line, appending one at the end |
 | `backspace` | Moves one column left within the visual row |
+| `reverseIndex` | Moves up one visual row (through `moveCursor`). On the top row it does nothing; see [known-issues.md](known-issues.md). |
 | `moveCursor(r, c)` | Maps the visual position to a logical one through the viewport. If row `r` is below the content, empty lines are appended. |
 | `eraseInLine` | Truncates the line if the erased range reaches its end; otherwise blanks the cells |
 | `eraseInDisplay` | `TO_END`: truncates from the cursor and replaces everything below with as many empty rows as it occupied, so nothing visible moves. `TO_START`: blanks from the top of the screen to the cursor. `ALL` (`clear`): appends `height` empty lines, which pushes the visible text into scrollback, then puts the cursor back at the same screen position. `SCROLLBACK`: removes the scrollback above the viewport. |
@@ -77,7 +80,7 @@ The cursor is stored **logically**, as `(cursor_line, cursor_offset)`. Its visua
 
 Full-screen programs (vim, less, top) switch to the alternate screen with `CSI ?1049h`. They address absolute cells and redraw everything on `SIGWINCH`, so this screen is a plain `rows × cols` grid with no reflow and no scrollback.
 
-- `putChar` uses the same pending-wrap rule. A line feed on the last row scrolls the grid up by one row.
+- `putChar` uses the same pending-wrap rule. A line feed on the last row scrolls the grid up by one row (`scrollUp`). A reverse index (`ESC M`) on the top row scrolls it down by one row (`scrollDown`: the bottom row is dropped and a blank row is inserted at the top); elsewhere it moves the cursor up one row. Both clear the pending wrap.
 - `resize` pads or truncates every row to the new width and the grid to the new height, then clamps the cursor.
 - Entering the alternate screen clears it and homes the cursor. Leaving it makes the main screen active again, with its contents and cursor exactly as they were.
 

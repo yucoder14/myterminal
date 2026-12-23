@@ -27,8 +27,8 @@ def build():
 
 def random_op(rng):
     kind = rng.choices(
-        ["put", "lf", "cr", "bs", "move", "el", "ed", "dch", "resize"],
-        weights=[30, 6, 6, 6, 12, 8, 6, 10, 4],
+        ["put", "lf", "ri", "cr", "bs", "move", "el", "ed", "dch", "resize"],
+        weights=[30, 6, 6, 6, 6, 12, 8, 6, 10, 4],
     )[0]
     if kind == "put":
         return f"put {rng.randint(32, 126)}"

@@ -15,6 +15,7 @@ public:
 
 	void putChar(char c) override;
 	void lineFeed() override;
+	void reverseIndex() override;
 	void carriageReturn() override;
 	void backspace() override;
 	void moveCursor(int row, int col) override;
@@ -26,6 +27,7 @@ public:
 	void cursor(int &row, int &col) const override;
 	void resize(int rows, int cols) override;
 
+	void viewCursor(int &row, int &col) const;
 	void scrollView(int rows);
 	void scrollViewToBottom();
 
@@ -40,7 +42,6 @@ private:
 	const std::vector<std::optional<Row>> &layout() const;
 	const std::vector<std::optional<Row>> &viewport() const;
 	bool followsBottom() const;
-	void screenCursor(int &row, int &col) const;
 	void markDirty();
 	void blankRange(std::size_t line, std::size_t begin, std::size_t end);
 	void appendEmptyLines(std::size_t count);

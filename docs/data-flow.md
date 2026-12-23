@@ -16,7 +16,7 @@ IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
                  │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
                  │      grid.resize(rows, cols)
                  ├─ shell.spawn("/bin/bash", {"bash"})  src/core/Shell.cpp
-                 │    forkpty(); the child calls execvp; the master fd is made non-blocking
+                 │    forkpty(); the child sets TERM=xterm-256color (TERM_TYPE) and calls execvp; the master fd is made non-blocking
                  ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
                  ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
                  ├─ Bind(wxEVT_PAINT → render)
@@ -54,8 +54,9 @@ flowchart LR
    - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
    - `CARRIAGE` → `onCarriageReturn` → `carriageReturn`: moves to the start of the visual row.
    - `NEWLINE` → `onNewline` → `lineFeed`: moves down one visual row, appending a line at the bottom when needed, which scrolls the screen.
-   - `BELL` and `ESCAPE` have no entry in the table, so they are ignored.
-5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `cursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
+   - `ESCAPE` → `onEscape`: `ESC 7`/`ESC 8` save and restore the cursor, `ESC D` → `lineFeed`, `ESC E` → `carriageReturn` + `lineFeed`, `ESC M` → `reverseIndex` (up one row, or scroll down on the top row); other escape sequences are ignored. See [ansi-handling.md](ansi-handling.md).
+   - `BELL` has no entry in the table, so it is ignored.
+5. **Paint** (`wxTerminal::render`). After the whole batch is applied, `OnReadWaiting` calls `Refresh()` once, which queues a paint event. `render` takes the active screen from `grid.getActiveScreen()` and walks the visible rows and columns. For each position it calls `cellAt(row, col)`; null means empty, otherwise it draws the character with `DrawText` at `(col × font_width, row × font_height)`. Finally it draws a filled rectangle at `grid.viewCursor(row, col)` to show the cursor, unless the row is outside the screen (`-1` while the main screen is scrolled away from the cursor).
 
 ## Input path: from the keyboard to the shell
 
@@ -66,11 +67,11 @@ flowchart LR
 | Printable Unicode (≥ 32) | the character |
 | Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
 | Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Constants.h`) |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Constants.h`). While the program has turned on application cursor keys (`CSI ?1 h`, `grid.appCursorKeys()`), `ESC O A/B/C/D` instead (`APP_ARROW_UP` and so on) |
 
 ## Scroll path
 
-`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows and calls `grid.scrollView(rows)`, which moves the main screen's view through its history, then `Refresh()`. Nothing is sent to the shell. The full trace is in [feats/scroll.md](feats/scroll.md).
+`wxTerminal::onMouseWheel` (`wxEVT_MOUSEWHEEL`) turns the wheel rotation into rows. On the main screen it calls `grid.scrollView(rows)`, which moves the view through the history, then `Refresh()`; nothing is sent to the shell. On the alternate screen it writes one Up or Down arrow per row to the shell instead, in the same form as a typed arrow key. The full trace is in [feats/scroll.md](feats/scroll.md).
 
 ## Resize path
 
