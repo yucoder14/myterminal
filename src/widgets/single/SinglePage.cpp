@@ -2,25 +2,27 @@
 
 #include "widgets/single/SinglePage.h"
 
+#include <memory>
 #include <utility>
 
 template <typename Page>
 template <typename... Args>
-Page &SinglePage<Page>::addPage(const wxString &WXUNUSED(title), Args &&...args) {
+std::unique_ptr<Page> SinglePage<Page>::addPage(const wxString &WXUNUSED(title), Args &&...args) {
 	removePage(false);
-	page = new Page(this, std::forward<Args>(args)...);
+	std::unique_ptr<Page> added = std::make_unique<Page>(this, std::forward<Args>(args)...);
+	page = added.get();
 	GetSizer()->Add(page, 1, wxEXPAND);
 	Layout();
 	page->SetFocus();
-	return *page;
+	return added;
 }
 
 template <typename Page>
 void SinglePage<Page>::closeCurrent() {
 	if (page) {
-		wxCommandEvent *request = new wxCommandEvent(EVT_PAGE_CLOSE_REQUEST);
-		request->SetEventObject(page);
-		QueueEvent(request);
+		wxCommandEvent request(EVT_PAGE_CLOSE_REQUEST);
+		request.SetEventObject(page);
+		wxPostEvent(this, request);
 	}
 }
 

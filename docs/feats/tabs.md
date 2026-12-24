@@ -24,8 +24,9 @@ The members:
 ```cpp
 explicit Container(wxWindow *parent);
 static constexpr bool MULTIPLE_PAGES;   // Books: true, SinglePage: false
-template <typename... Args> Page &addPage(const wxString &title, Args &&...args);   // new Page(this, args...)
-void closeCurrent();                    // queue a close request for the current page
+template <typename... Args>
+std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);   // std::make_unique<Page>(this, args...)
+void closeCurrent();                    // post a close request for the current page
 void closeAll();                        // remove every page now, without EVT_PAGES_EMPTY
 void selectNext(); void selectPrevious(); void select(std::size_t index);   // no-ops in SinglePage
 ```
@@ -44,11 +45,11 @@ wx deletes a window's children along with it, but the terminals belong to the ap
 
 The events need no back-pointers. A `wxCommandEvent` that a window does not handle goes to its parent, and from the top-level frame on to `wxTheApp`. So `EVT_PAGE_REMOVED` sent by the container goes through the frame and reaches the app's handler, which `OnInit` binds once.
 
-Two requests are *queued* (`QueueEvent`) instead of handled at once:
-- `wxTerminal` queues its close request, so it is never destroyed inside one of its own methods.
-- AUI's × is vetoed (`onTabClose`) and turned into a queued request, so no page is removed while AUI is still handling its own event.
+Two requests are *posted* (`wxPostEvent`, which copies the event into the handler's queue) instead of handled at once:
+- `wxTerminal` posts its close request, so it is never destroyed inside one of its own methods.
+- AUI's × is vetoed (`onTabClose`) and turned into a posted request, so no page is removed while AUI is still handling its own event.
 
-A queued request whose page is already gone finds no index (`GetPageIndex`) and does nothing.
+A posted request whose page is already gone finds no index (`GetPageIndex`) and does nothing.
 
 ## Opening
 
@@ -58,7 +59,7 @@ A queued request whose page is already gone finds no index (`GetPageIndex`) and 
   2. stores `AppWindow{frame, pages}`;
   3. binds the frame's menu ids and its `wxEVT_CLOSE_WINDOW` (`bindMenu`);
   4. shows the frame and calls `newTerminal`.
-- **`newTerminal(pages)`.** It calls `pages.addPage("bash", wxID_ANY, wxDefaultPosition, wxDefaultSize)`. The container creates the `wxTerminal` as its own child, adds it, selects it and focuses it. The app keeps it in `terminals`.
+- **`newTerminal(pages)`.** It calls `pages.addPage("bash", wxID_ANY, wxDefaultPosition, wxDefaultSize)`. The container creates the `wxTerminal` with `std::make_unique` as its own child, adds it, selects it and focuses it, and returns the `std::unique_ptr`. The app moves it straight into `terminals`, so ownership is never held by a raw pointer. The `std::unique_ptr<wxTerminal>` converts to `std::unique_ptr<wxTerminal, WindowDestroyer>` because `WindowDestroyer` can be built from a `std::default_delete`.
 - **New Tab (⌘T)** goes to `newTab`. When `Container::MULTIPLE_PAGES` is true (`if constexpr`), it adds a terminal to that frame's container; with `SinglePage` it opens a new window.
 - **New Window (⌘N)** calls `newWindow()`.
 
@@ -83,7 +84,7 @@ sequenceDiagram
     participant F as wxFrame
     participant A as MyTerminalApp
     T->>T: shell exits, onShellExit, requestClose()
-    T-)C: EVT_PAGE_CLOSE_REQUEST (queued)
+    T-)C: EVT_PAGE_CLOSE_REQUEST (posted)
     C->>C: RemovePage / Detach, Hide
     C->>F: EVT_PAGE_REMOVED (page)
     F->>A: propagates to the app
@@ -96,9 +97,9 @@ sequenceDiagram
     end
 ```
 
-- **The shell exits.** `onShellExit` deletes the fd source, closes the shell, and queues `EVT_PAGE_CLOSE_REQUEST` (`requestClose`). The same happens if `spawn` fails in the constructor.
-- **⌘W** calls `closeCurrent()`, which queues the same request for the current page.
-- **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and queues the request.
+- **The shell exits.** `onShellExit` deletes the fd source, closes the shell, and posts `EVT_PAGE_CLOSE_REQUEST` (`requestClose`). The same happens if `spawn` fails in the constructor.
+- **⌘W** calls `closeCurrent()`, which posts the same request for the current page.
+- **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and posts the request.
 - **The last page goes.** The container sends `EVT_PAGES_EMPTY`. `onPagesEmpty` finds the `AppWindow` whose `pages` sent it and closes its frame.
 - **Closing a frame** (its close button, `Close`, or Quit, which closes every frame) calls `closeWindow` from the frame's `wxEVT_CLOSE_WINDOW`:
   1. `closeAll()` removes every page, so the app destroys every terminal. No `EVT_PAGES_EMPTY` is sent, because the frame is already closing.

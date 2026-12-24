@@ -2,6 +2,7 @@
 #define MYTERMINAL_SINGLEPAGE_H
 
 #include <cstddef>
+#include <memory>
 #include <type_traits>
 
 #include <wx/wx.h>
@@ -17,12 +18,12 @@ public:
 
 	explicit SinglePage(wxWindow *parent)
 	: wxPanel(parent, wxID_ANY) {
-		SetSizer(new wxBoxSizer(wxVERTICAL));
+		SetSizer(std::make_unique<wxBoxSizer>(wxVERTICAL).release());
 		Bind(EVT_PAGE_CLOSE_REQUEST, &SinglePage::onCloseRequest, this);
 	}
 
 	template <typename... Args>
-	Page &addPage(const wxString &title, Args &&...args);
+	std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);
 
 	void closeCurrent();
 	void closeAll();

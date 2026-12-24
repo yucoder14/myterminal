@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
+#include <utility>
 
 #include "Menu.h"
 #include "widgets/Events.h"
@@ -21,25 +23,26 @@ bool MyTerminalApp<Container>::OnInit() {
 
 template <typename Container>
 void MyTerminalApp<Container>::newWindow() {
-	wxFrame *frame = new wxFrame(nullptr, wxID_ANY, wxT("myterminal"), wxDefaultPosition, wxSize(600, 400));
-	Container *pages = new Container(frame);
+	std::unique_ptr<wxFrame, WindowDestroyer> frame =
+			std::make_unique<wxFrame>(nullptr, wxID_ANY, wxT("myterminal"), wxDefaultPosition, wxSize(600, 400));
+	std::unique_ptr<Container> owned_pages = std::make_unique<Container>(frame.get());
+	Container &pages = *owned_pages;
 
-	wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
-	sizer->Add(pages, 1, wxEXPAND);
-	frame->SetSizer(sizer);
-	frame->SetMenuBar(makeMenuBar());
+	std::unique_ptr<wxBoxSizer> sizer = std::make_unique<wxBoxSizer>(wxVERTICAL);
+	sizer->Add(owned_pages.release(), 1, wxEXPAND);
+	frame->SetSizer(sizer.release());
+	frame->SetMenuBar(makeMenuBar().release());
 
-	windows.push_back(AppWindow{std::unique_ptr<wxFrame, WindowDestroyer>(frame), pages});
-	bindMenu(*frame, *pages);
-
+	bindMenu(*frame, pages);
 	frame->Show(true);
-	newTerminal(*pages);
+	windows.push_back(AppWindow{std::move(frame), &pages});
+
+	newTerminal(pages);
 }
 
 template <typename Container>
 void MyTerminalApp<Container>::newTerminal(Container &pages) {
-	wxTerminal &terminal = pages.addPage(wxT("bash"), wxID_ANY, wxDefaultPosition, wxDefaultSize);
-	terminals.emplace_back(&terminal);
+	terminals.emplace_back(pages.addPage(wxT("bash"), wxID_ANY, wxDefaultPosition, wxDefaultSize));
 }
 
 template <typename Container>
@@ -88,15 +91,15 @@ void MyTerminalApp<Container>::bindMenu(wxFrame &frame, Container &pages) {
 }
 
 template <typename Container>
-wxMenuBar *MyTerminalApp<Container>::makeMenuBar() const {
-	wxMenu *shell_menu = new wxMenu;
+std::unique_ptr<wxMenuBar> MyTerminalApp<Container>::makeMenuBar() const {
+	std::unique_ptr<wxMenu> shell_menu = std::make_unique<wxMenu>();
 	shell_menu->Append(ID_NEW_TAB, wxT("New Tab\tCtrl+T"));
 	shell_menu->Append(ID_NEW_WINDOW, wxT("New Window\tCtrl+N"));
 	shell_menu->AppendSeparator();
 	shell_menu->Append(ID_CLOSE_TAB, wxT("Close Tab\tCtrl+W"));
 	shell_menu->Append(wxID_EXIT);
 
-	wxMenu *window_menu = new wxMenu;
+	std::unique_ptr<wxMenu> window_menu = std::make_unique<wxMenu>();
 	window_menu->Append(ID_NEXT_TAB, wxT("Next Tab\tCtrl+}"));
 	window_menu->Append(ID_PREV_TAB, wxT("Previous Tab\tCtrl+{"));
 	window_menu->AppendSeparator();
@@ -105,9 +108,9 @@ wxMenuBar *MyTerminalApp<Container>::makeMenuBar() const {
 				wxString::Format(wxT("Tab %zu\tCtrl+%zu"), i + 1, i + 1));
 	}
 
-	wxMenuBar *menu_bar = new wxMenuBar;
-	menu_bar->Append(shell_menu, wxT("&Shell"));
-	menu_bar->Append(window_menu, wxT("&Window"));
+	std::unique_ptr<wxMenuBar> menu_bar = std::make_unique<wxMenuBar>();
+	menu_bar->Append(shell_menu.release(), wxT("&Shell"));
+	menu_bar->Append(window_menu.release(), wxT("&Window"));
 	return menu_bar;
 }
 

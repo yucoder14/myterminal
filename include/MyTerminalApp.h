@@ -9,6 +9,10 @@
 #include "widgets/terminal/wxTerminal.h"
 
 struct WindowDestroyer {
+	WindowDestroyer() = default;
+	template <typename Window>
+	WindowDestroyer(const std::default_delete<Window> &) {}
+
 	void operator()(wxWindow *window) const;
 };
 
@@ -29,7 +33,7 @@ private:
 	void closeWindow(wxFrame &frame);
 	void closeAllWindows();
 	void bindMenu(wxFrame &frame, Container &pages);
-	wxMenuBar *makeMenuBar() const;
+	std::unique_ptr<wxMenuBar> makeMenuBar() const;
 	void onPageRemoved(wxCommandEvent &event);
 	void onPagesEmpty(wxCommandEvent &event);
 

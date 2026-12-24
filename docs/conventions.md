@@ -80,8 +80,9 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 - **Use a pointer only when a reference cannot work:**
   - the value can be null (`wxEventLoopSource *pty_source`, or `const Cell *cellAt(...)`, which returns null for an empty cell);
   - it is reseated (`Screen *active`, which switches between the main and alternate screens);
-  - wxWidgets owns its lifetime (windows and sizers created with `new` and given to a parent);
+  - wxWidgets owns its lifetime (windows and sizers given to a parent; the pointer is a non-owning view after `.release()`);
   - the app owns a wx window: hold it in a `std::unique_ptr<T, WindowDestroyer>`, whose deleter calls `Destroy()` (never `delete`), as `MyTerminalApp` does for its frames and terminals;
+- **No explicit `new`.** Create objects with `std::make_unique` and pass ownership on by moving the `std::unique_ptr` (a container's `addPage` returns one, and the app moves it into `terminals`). `WindowDestroyer` converts from `std::default_delete`, so `std::make_unique<wxFrame>(…)` moves straight into a `std::unique_ptr<wxFrame, WindowDestroyer>`. When wx takes ownership itself (sizers, menus, a menu bar, a container given to its frame), call `.release()` only in the call that hands the object to wx: `frame->SetSizer(sizer.release())`. Events that are queued are posted by value with `wxPostEvent`, not allocated for `QueueEvent`.
   - a C API requires one (`forkpty(&master_fd, …)`, `execvp(…, argv.data())`).
 
 ## Formatting

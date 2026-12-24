@@ -84,9 +84,9 @@ void wxTerminal::onShellExit() {
 }
 
 void wxTerminal::requestClose() {
-	wxCommandEvent *request = new wxCommandEvent(EVT_PAGE_CLOSE_REQUEST);
-	request->SetEventObject(this);
-	QueueEvent(request);
+	wxCommandEvent request(EVT_PAGE_CLOSE_REQUEST);
+	request.SetEventObject(this);
+	wxPostEvent(this, request);
 }
 
 void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {

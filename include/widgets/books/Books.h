@@ -2,6 +2,7 @@
 #define MYTERMINAL_BOOKS_H
 
 #include <cstddef>
+#include <memory>
 #include <type_traits>
 
 #include <wx/wx.h>
@@ -24,7 +25,7 @@ public:
 	}
 
 	template <typename... Args>
-	Page &addPage(const wxString &title, Args &&...args);
+	std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);
 
 	void closeCurrent();
 	void closeAll();

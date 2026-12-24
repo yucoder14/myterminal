@@ -115,3 +115,4 @@ bcdd26f,2026-12-23,38,3482,2982,130104,311592,feat: decode UTF-8 and draw wide c
 c50f42f,2026-12-23,38,3482,2982,130104,311592,docs: fix Mermaid diagrams that fail to render on GitHub
 bbbd810,2026-12-23,38,3482,2982,130104,311592,docs: split the code map into map/ and refresh CLAUDE.md
 454cf1e,2026-12-23,38,3482,2982,130104,311720,refactor: group code by widget under widgets/
+094e561,2026-12-23,43,3913,3335,144388,346200,feat: add tabs and multiple windows with a templated app

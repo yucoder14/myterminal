@@ -2,15 +2,16 @@
 
 #include "widgets/books/Books.h"
 
+#include <memory>
 #include <utility>
 
 template <typename Page>
 template <typename... Args>
-Page &Books<Page>::addPage(const wxString &title, Args &&...args) {
-	Page *page = new Page(this, std::forward<Args>(args)...);
-	AddPage(page, title, true);
+std::unique_ptr<Page> Books<Page>::addPage(const wxString &title, Args &&...args) {
+	std::unique_ptr<Page> page = std::make_unique<Page>(this, std::forward<Args>(args)...);
+	AddPage(page.get(), title, true);
 	page->SetFocus();
-	return *page;
+	return page;
 }
 
 template <typename Page>
@@ -47,9 +48,9 @@ void Books<Page>::select(std::size_t index) {
 
 template <typename Page>
 void Books<Page>::requestClose(wxWindow &page) {
-	wxCommandEvent *request = new wxCommandEvent(EVT_PAGE_CLOSE_REQUEST);
-	request->SetEventObject(&page);
-	QueueEvent(request);
+	wxCommandEvent request(EVT_PAGE_CLOSE_REQUEST);
+	request.SetEventObject(&page);
+	wxPostEvent(this, request);
 }
 
 template <typename Page>
