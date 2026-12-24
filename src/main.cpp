@@ -1,14 +1,21 @@
-#include "main.h"
-#include "frame.h"
+#include <csignal>
+#include <cstdlib>
 
-IMPLEMENT_APP(MyApp)
+#include <wx/app.h>
 
-bool MyApp::OnInit() {
-	MyApp &main_app = wxGetApp();
+#include "MainFrame.h"
 
-	MyFrame *frame = new MyFrame(wxT("Test"));
+class MyApp : public wxApp {
+public:
+	bool OnInit() override {
+		// a write to a pty whose shell has gone must not kill the app
+		signal(SIGPIPE, SIG_IGN);
 
-	frame->Show(true);
+		const char *home = getenv("HOME");
+		auto *frame = new MainFrame(home ? home : "");
+		frame->Show(true);
+		return true;
+	}
+};
 
-	return true;
-}	
+wxIMPLEMENT_APP(MyApp);
