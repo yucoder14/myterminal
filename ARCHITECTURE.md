@@ -77,7 +77,7 @@ flowchart TB
 - The main screen and the alternate screen (a fixed grid) implement one `Screen` interface; `RenderGrid` switches between them by repointing `Screen *active`.
 - `wxTerminal` talks to the core through one facade, `Terminal`, which owns the `PtyParser`, the `RenderGrid` and the `Viewport`. Its calls are intents (`feed`, `typeArrow`, `wheel`, `mouseButton`, `focus`, `resize`, `cellAt`), and the ones that come from the user return the bytes to send. So `wxTerminal` never reaches through one object into another (no `a.b().c()` chains), and everything that is not wx, including the key and mouse encodings, can be driven without a GUI.
 - Scrolling is kept out of the model. `Viewport` is a sibling of `RenderGrid`, not its owner: it reads the grid through a `const RenderGrid &` and keeps the scroll position as a logical-line anchor `(line, segment)` into the main screen, using `LineBuffer`'s const row API. The screens only know about the screen the shell addresses.
-- Every visible cell is redrawn on each paint (immediate-mode rendering).
+- Every visible cell in the rows the paint asks for (the update region) is redrawn on each paint (immediate-mode rendering). `render` changes the font, text colour and brush only when they differ from the last cell's, because on macOS each change rebuilds the graphics context's state.
 
 ## Documentation index
 

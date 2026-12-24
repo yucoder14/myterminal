@@ -37,11 +37,6 @@ Things that are part of the current wiring and that anyone changing the code sho
 - **SGR limits.** The colon form of extended colours (`38:2::r:g:b`) is not parsed, and `ParsedAnsi` drops empty parameters, so `CSI ;31 m` reads as `CSI 31 m`. Bold does not brighten colours 0–7. See [feats/colors.md](feats/colors.md).
 - **Background colour on the main screen is partial.** A line brought in by `lineFeed` keeps the default background, and coloured blanks past the text belong to the line, so they reflow with it on resize.
 
-## Rendering
-
-- **`render` creates a `wxGraphicsContext`** but draws through the `wxPaintDC`. The context is used only as a non-null check and then deleted.
-- **The `wxCaret *caret` member is unused.** The cursor is a rectangle drawn by hand.
-
 ## Shell process
 
 - **Closing a tab leaves the shell's background jobs running.** `Shell::close()` sends `SIGKILL`, so bash cannot run its `SIGHUP` handler: it does not pass `SIGHUP` on to its jobs, and it does not save its history to `~/.bash_history`. A job started with `&` keeps running with no terminal after its tab or window is closed. The foreground job still gets `SIGHUP` from the kernel when the pty is closed. `SIGKILL` is used because a shell that ignores `SIGHUP` (`trap '' HUP`) would otherwise make the blocking `waitpid` freeze the UI. A possible fix: send `SIGHUP`, poll `waitpid(WNOHANG)` for a short grace period, and send `SIGKILL` only if the shell is still alive.

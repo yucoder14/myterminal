@@ -6,7 +6,6 @@
 #include <vector>
 
 #include <wx/dcbuffer.h>
-#include <wx/graphics.h>
 
 #include "widgets/Events.h"
 #include "widgets/terminal/core/values/Cell.h"
@@ -92,69 +91,85 @@ void wxTerminal::requestClose() {
 void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 	wxPaintDC dc(this);
 
-	dc.Clear();
-	wxGraphicsContext *gc = wxGraphicsContext::Create(dc);
+	wxRect box = GetUpdateRegion().GetBox();
+	wxColour default_fill = colour(Color{}, default_background);
+	dc.SetPen(*wxTRANSPARENT_PEN);
+	dc.SetBrush(wxBrush(default_fill));
+	dc.DrawRectangle(box);
 
-	if (gc) {
-		for (int row = 0; row < terminal.rows(); row++) {
-			for (int col = 0; col < terminal.cols(); col++) {
-				const Cell *cell = terminal.cellAt(row, col);
-				if (cell == nullptr || cell->width == CellWidth::SPACER) {
-					continue;
-				}
+	int first_row = std::max(0, box.GetTop() / font_height);
+	int last_row = std::min(terminal.rows() - 1, box.GetBottom() / font_height);
 
-				const Style &style = cell->style;
-				wxColour foreground = colour(style.foreground, default_foreground);
-				wxColour background = colour(style.background, default_background);
-				bool fill = style.background.kind != ColorKind::DEFAULT;
-				if (style.inverse) {
-					std::swap(foreground, background);
-					fill = true;
-				}
-				if (style.dim) {
-					foreground = wxColour(
-						(foreground.Red() + background.Red()) / 2,
-						(foreground.Green() + background.Green()) / 2,
-						(foreground.Blue() + background.Blue()) / 2);
-				}
+	wxColour current_fill = default_fill;
+	wxColour current_text;
+	const wxFont *current_font = nullptr;
 
-				int x = col * font_width;
-				int y = row * font_height;
-				int cell_width = cell->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
-				if (fill) {
-					dc.SetPen(*wxTRANSPARENT_PEN);
+	for (int row = first_row; row <= last_row; row++) {
+		for (int col = 0; col < terminal.cols(); col++) {
+			const Cell *cell = terminal.cellAt(row, col);
+			if (cell == nullptr || cell->width == CellWidth::SPACER) {
+				continue;
+			}
+
+			const Style &style = cell->style;
+			wxColour foreground = colour(style.foreground, default_foreground);
+			wxColour background = colour(style.background, default_background);
+			bool fill = style.background.kind != ColorKind::DEFAULT;
+			if (style.inverse) {
+				std::swap(foreground, background);
+				fill = true;
+			}
+			if (style.dim) {
+				foreground = wxColour(
+					(foreground.Red() + background.Red()) / 2,
+					(foreground.Green() + background.Green()) / 2,
+					(foreground.Blue() + background.Blue()) / 2);
+			}
+
+			int x = col * font_width;
+			int y = row * font_height;
+			int cell_width = cell->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
+			if (fill) {
+				if (background != current_fill) {
 					dc.SetBrush(wxBrush(background));
-					dc.DrawRectangle(x, y, cell_width, font_height);
+					current_fill = background;
 				}
-				if (cell->keycode != 0 && !style.hidden) {
-					dc.SetFont(fontFor(style.bold, style.italic));
+				dc.DrawRectangle(x, y, cell_width, font_height);
+			}
+			bool blank = cell->keycode == ' ' && cell->combining.empty();
+			if (cell->keycode != 0 && !blank && !style.hidden) {
+				const wxFont &font = fontFor(style.bold, style.italic);
+				if (&font != current_font) {
+					dc.SetFont(font);
+					current_font = &font;
+				}
+				if (foreground != current_text) {
 					dc.SetTextForeground(foreground);
-					dc.DrawText(glyph(*cell), x, y);
+					current_text = foreground;
 				}
-				if (style.underline || style.strikethrough) {
-					dc.SetPen(wxPen(foreground));
-					if (style.underline) {
-						int line_y = y + font_height * 9 / 10;
-						dc.DrawLine(x, line_y, x + cell_width, line_y);
-					}
-					if (style.strikethrough) {
-						int line_y = y + font_height / 2;
-						dc.DrawLine(x, line_y, x + cell_width, line_y);
-					}
+				dc.DrawText(glyph(*cell), x, y);
+			}
+			if (style.underline || style.strikethrough) {
+				dc.SetPen(wxPen(foreground));
+				if (style.underline) {
+					int line_y = y + font_height * 9 / 10;
+					dc.DrawLine(x, line_y, x + cell_width, line_y);
 				}
+				if (style.strikethrough) {
+					int line_y = y + font_height / 2;
+					dc.DrawLine(x, line_y, x + cell_width, line_y);
+				}
+				dc.SetPen(*wxTRANSPARENT_PEN);
 			}
 		}
+	}
 
-		int cursor_row, cursor_col;
-		if (terminal.cursor(cursor_row, cursor_col)) {
-			const Cell *under = terminal.cellAt(cursor_row, cursor_col);
-			int cursor_width = under != nullptr && under->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
-			dc.SetPen(*wxTRANSPARENT_PEN);
-			dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
-			dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, cursor_width, font_height);
-		}
-
-		delete gc;
+	int cursor_row, cursor_col;
+	if (terminal.cursor(cursor_row, cursor_col)) {
+		const Cell *under = terminal.cellAt(cursor_row, cursor_col);
+		int cursor_width = under != nullptr && under->width == CellWidth::WIDE ? WIDE_COLUMNS * font_width : font_width;
+		dc.SetBrush(wxBrush(colour(Color{}, default_foreground)));
+		dc.DrawRectangle(cursor_col * font_width, cursor_row * font_height, cursor_width, font_height);
 	}
 }
 

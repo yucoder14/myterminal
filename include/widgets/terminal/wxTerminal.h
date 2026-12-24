@@ -2,7 +2,6 @@
 #define MYTERMINAL_WXTERMINAL_H
 
 #include <wx/wx.h>
-#include <wx/caret.h>
 #include <wx/evtloopsrc.h>
 
 #include "widgets/terminal/core/shell/Shell.h"
@@ -47,8 +46,6 @@ private:
 	wxEventLoopSource *pty_source = nullptr;
 
 	Terminal terminal{1, 1};
-
-	wxCaret *caret = nullptr;
 
 	int font_height, font_width;
 	wxFont regular_font, bold_font, italic_font, bold_italic_font;

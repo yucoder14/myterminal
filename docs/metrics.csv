@@ -123,3 +123,4 @@ b99050b,2026-12-24,45,3969,3379,147560,348888,refactor: share page container cod
 5ae16f4,2026-12-24,45,3970,3380,147560,348888,feat: turn off tab splitting middle-click close and scroll buttons
 b36db23,2026-12-24,51,4081,3469,155660,392728,refactor: add a Pane layer and make MyTerminalApp a plain class
 66cea53,2026-12-24,51,4081,3469,155660,392728,docs: describe the Pane layer and the run-time page container
+de8be81,2026-12-24,51,4081,3469,155660,392728,docs: add an app model diagram to ARCHITECTURE.md
