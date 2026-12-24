@@ -47,6 +47,25 @@ flowchart LR
 - **Input:** keystrokes are translated into bytes and written to the pty. Nothing is drawn until the shell echoes it back.
 - **Concurrency:** a single thread runs everything on the wx event loop. Nothing is shared between threads, so no locks are needed. The app does not wake up while idle.
 
+### App model
+
+How the app holds its windows and terminals, and how closing travels back up:
+
+```mermaid
+flowchart TB
+    APP[MyTerminalApp] -->|"owns, one AppWindow per frame"| FR[wxFrame]
+    FR -->|"sizer, owned by wx"| PG["Pages&lt;Pane&gt;: Books (tabs) or SinglePage (--single)"]
+    PG -->|"shows as pages"| PN[Pane: SinglePane]
+    APP -->|"owns, AppWindow::panes"| PN
+    PN -->|"owns, Pane::terminals"| WT[wxTerminal]
+    WT -.->|"EVT_TERMINAL_CLOSE_REQUEST"| PN
+    PN -.->|"EVT_PAGE_CLOSE_REQUEST, once empty"| PG
+    PG -.->|"EVT_PAGE_REMOVED, EVT_PAGES_EMPTY"| APP
+```
+
+- **Ownership** (solid arrows): the app owns each frame and the panes shown in it, and each pane owns its terminals, all through `std::unique_ptr<…, WindowDestroyer>`. The container belongs to wx, as a child in the frame's sizer. A `SinglePane` holds exactly one terminal.
+- **Closing** (dotted arrows): a terminal whose shell exits asks its pane to close it. A pane left with no terminal asks its container. The container removes the pane and tells the app, which destroys it, and closes the frame when its last page is gone. See [docs/feats/tabs.md](docs/feats/tabs.md).
+
 ## Key architectural decisions
 
 - The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid`, `RenderGrid` and `Viewport` have no dependency on wx). `Setting` (default colours, font size and face) and each cell's `Style` are wx-free plain data too; only `wxTerminal` turns them into wx colours and fonts.
