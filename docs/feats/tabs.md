@@ -8,7 +8,7 @@ The app can open several windows, each holding one or more terminals. Who does w
 |---|---|---|
 | `MyTerminalApp<Container>` | `include/MyTerminalApp.h`, `src/MyTerminalApp.cpp` | Creates the frames and their menu bars. Owns every frame in `windows`, one `AppWindow` per frame. Each `AppWindow` holds its frame, its container and the terminals shown in that frame (`terminals`). The app destroys them all. |
 | `Pages<Page>` | `include/widgets/pages/Pages.h`, `src/widgets/pages/Pages.cpp` | Abstract base of both containers. It creates pages, posts and handles close requests, and sends the removal events. It keeps no list of pages. |
-| `Books<Page>` | `include/widgets/pages/Books.h`, `src/widgets/pages/Books.cpp` | Tabbed container: a `wxAuiNotebook` and a `Pages`. |
+| `Books<Page>` | `include/widgets/pages/Books.h`, `src/widgets/pages/Books.cpp` | Tabbed container: a `wxAuiNotebook` and a `Pages`. Its style is `TAB_STYLE`: tabs on top, reordering by drag, and a × on the active tab. AUI's default also splits the notebook into panes when a tab is dragged to an edge, closes a tab on middle-click and shows scroll buttons when the tabs overflow; those flags are left out. AUI still scrolls the tab bar to keep the selected tab visible. |
 | `SinglePage<Page>` | `include/widgets/pages/SinglePage.h`, `src/widgets/pages/SinglePage.cpp` | One-page container: a `wxPanel` with a sizer and a `Pages`. It is the old single-terminal window, kept for testing. |
 | `wxTerminal` | `src/widgets/terminal/wxTerminal.cpp` | A page. When its shell exits, it asks to be closed. |
 | Events | `include/widgets/Events.h` | `EVT_PAGE_CLOSE_REQUEST`, `EVT_PAGE_REMOVED`, `EVT_PAGES_EMPTY` |

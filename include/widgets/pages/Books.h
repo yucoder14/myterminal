@@ -12,9 +12,10 @@ template <typename Page>
 class Books : public wxAuiNotebook, public Pages<Page> {
 public:
 	static constexpr bool MULTIPLE_PAGES = true;
+	static constexpr long TAB_STYLE = wxAUI_NB_TOP | wxAUI_NB_TAB_MOVE | wxAUI_NB_CLOSE_ON_ACTIVE_TAB;
 
 	explicit Books(wxWindow *parent)
-	: wxAuiNotebook(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxAUI_NB_DEFAULT_STYLE),
+	: wxAuiNotebook(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, TAB_STYLE),
 	  Pages<Page>(static_cast<wxWindow &>(*this)) {
 		Bind(wxEVT_AUINOTEBOOK_PAGE_CLOSE, &Books::onTabClose, this);
 		Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, &Books::onPageChanged, this);

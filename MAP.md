@@ -24,7 +24,7 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 | Map file | Types (and other symbols) |
 |---|---|
 | [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (16 functions) |
-| [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (9 functions, 1 constant) |
+| [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (9 functions, 2 constants) |
 | [`widgets/pages/SinglePage`](map/widgets/pages/SinglePage.md) | `SinglePage<Page>` (4 functions, 1 constant) |
 
 ## `widgets/terminal/`
