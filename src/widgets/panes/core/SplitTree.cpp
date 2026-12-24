@@ -172,6 +172,10 @@ bool SplitTree::resize(int leaf, Direction direction, int pixels, const Rect &ar
 	return step->node->ratio != before;
 }
 
+void SplitTree::normalize(const Rect &area, const std::set<int> &selected) {
+	normalizeNode(*root, area, selected);
+}
+
 bool SplitTree::isLeaf(const Node &node) {
 	return !node.first;
 }
@@ -210,6 +214,85 @@ void SplitTree::setFirstExtent(Node &node, const Rect &rect, int first_extent) {
 	int lowest = std::min(MIN_PANE_PIXELS, available / 2);
 	first_extent = std::clamp(first_extent, lowest, available - lowest);
 	node.ratio = static_cast<double>(first_extent) / available;
+}
+
+std::size_t SplitTree::weight(const Node &node, Orientation orientation) {
+	if (isLeaf(node) || node.orientation != orientation) {
+		return 1;
+	}
+	return weight(*node.first, orientation) + weight(*node.second, orientation);
+}
+
+bool SplitTree::containsAny(const Node &node, const std::set<int> &leaves) {
+	if (isLeaf(node)) {
+		return leaves.count(node.leaf) > 0;
+	}
+	return containsAny(*node.first, leaves) || containsAny(*node.second, leaves);
+}
+
+void SplitTree::segments(Node &node, const Rect &rect, Orientation orientation, std::vector<Segment> &found) {
+	if (isLeaf(node) || node.orientation != orientation) {
+		found.push_back(Segment{&node, rect});
+		return;
+	}
+	Rect first, second, gap;
+	splitRect(node, rect, first, second, gap);
+	segments(*node.first, first, orientation, found);
+	segments(*node.second, second, orientation, found);
+}
+
+void SplitTree::applyExtents(Node &node, const Rect &rect, Orientation orientation, const std::vector<int> &extents, std::size_t &index) {
+	if (isLeaf(node) || node.orientation != orientation) {
+		index++;
+		return;
+	}
+	std::size_t count = weight(*node.first, orientation);
+	int first_extent = SASH_PIXELS * static_cast<int>(count - 1);
+	for (std::size_t i = index; i < index + count; i++) {
+		first_extent += extents[i];
+	}
+	setFirstExtent(node, rect, first_extent);
+
+	Rect first, second, gap;
+	splitRect(node, rect, first, second, gap);
+	applyExtents(*node.first, first, orientation, extents, index);
+	applyExtents(*node.second, second, orientation, extents, index);
+}
+
+void SplitTree::normalizeNode(Node &node, const Rect &rect, const std::set<int> &selected) {
+	if (isLeaf(node)) {
+		return;
+	}
+	Orientation orientation = node.orientation;
+	std::vector<Segment> chain;
+	segments(node, rect, orientation, chain);
+
+	std::vector<int> extents;
+	std::vector<std::size_t> chosen;
+	int total = 0;
+	for (std::size_t i = 0; i < chain.size(); i++) {
+		extents.push_back(extent(node, chain[i].rect));
+		if (selected.empty() || containsAny(*chain[i].node, selected)) {
+			chosen.push_back(i);
+			total += extents[i];
+		}
+	}
+
+	if (chosen.size() >= 2) {
+		int share = total / static_cast<int>(chosen.size());
+		int remainder = total % static_cast<int>(chosen.size());
+		for (std::size_t k = 0; k < chosen.size(); k++) {
+			extents[chosen[k]] = share + (static_cast<int>(k) < remainder ? 1 : 0);
+		}
+		std::size_t index = 0;
+		applyExtents(node, rect, orientation, extents, index);
+		chain.clear();
+		segments(node, rect, orientation, chain);
+	}
+
+	for (const Segment &segment : chain) {
+		normalizeNode(*segment.node, segment.rect, selected);
+	}
 }
 
 void SplitTree::visit(const Node &node, const Rect &rect, std::size_t &index, const Visitor &visitor) const {

@@ -260,6 +260,11 @@ void MultiPane::onCharHook(wxKeyEvent &event) {
 		toggleSync();
 		return;
 	}
+	if (modifiers == wxMOD_ALT && event.GetKeyCode() == NORMALIZE_KEY) {
+		tree.normalize(area(), selected.size() >= 2 ? selected : std::set<int>{});
+		relayout();
+		return;
+	}
 	if (isSplitKey(event, SPLIT_STACKED_KEY, SPLIT_STACKED_UNSHIFTED_KEY)) {
 		split(Orientation::STACKED);
 		return;

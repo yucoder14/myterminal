@@ -40,6 +40,7 @@ constexpr int SPLIT_STACKED_UNSHIFTED_KEY = ';';
 constexpr int SPLIT_SIDE_BY_SIDE_KEY = '"';
 constexpr int SPLIT_SIDE_BY_SIDE_UNSHIFTED_KEY = '\'';
 constexpr int SYNC_KEY = 'S';
+constexpr int NORMALIZE_KEY = 'N';
 
 constexpr Rgb DIVIDER_COLOUR{60, 60, 60};
 constexpr Rgb ACTIVE_COLOUR{110, 110, 110};

@@ -29,7 +29,7 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Panes
 
-- **Pane keys take keys from the shell in tabs.** In a `MultiPane`, Option+:, Option+", Option+arrow (bash's and zsh's word movement in some setups), Ctrl+Option+arrow, Shift+arrow and Option+s never reach the program. `--single` windows keep every key.
+- **Pane keys take keys from the shell in tabs.** In a `MultiPane`, Option+:, Option+", Option+arrow (bash's and zsh's word movement in some setups), Ctrl+Option+arrow, Shift+arrow, Option+s and Option+n never reach the program. `--single` windows keep every key.
 - **The split keys fall back to US key positions.** Option+: and Option+" are matched on the character when wx reports it, else on the `;` and `'` keys with Shift, which is where `:` and `"` sit on a US layout. Option+s is matched on the key code `'S'`, because Option composes a different character (ß) on macOS.
 - **Dragging a divider resizes the shells on every mouse move.** Each `relayout` sets the panes' sizes, and each terminal whose rows or columns change sends `TIOCSWINSZ`, so a full-screen program redraws many times during a drag.
 - **A Shift+click is not reported to the program.** It toggles the pane's selection instead, so the program sees the button's release without its press.

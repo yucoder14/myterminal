@@ -19,7 +19,8 @@ Header only. The panes' values: layout types, sizes, the pane keys and the frame
 | `SPLIT_SIDE_BY_SIDE_KEY` | constant | `include/widgets/panes/core/Panes.h:40` | — |
 | `SPLIT_SIDE_BY_SIDE_UNSHIFTED_KEY` | constant | `include/widgets/panes/core/Panes.h:41` | — |
 | `SYNC_KEY` | constant | `include/widgets/panes/core/Panes.h:42` | — |
-| `DIVIDER_COLOUR` | constant | `include/widgets/panes/core/Panes.h:44` | — |
-| `ACTIVE_COLOUR` | constant | `include/widgets/panes/core/Panes.h:45` | — |
-| `SELECTED_COLOUR` | constant | `include/widgets/panes/core/Panes.h:46` | — |
-| `SYNCED_COLOUR` | constant | `include/widgets/panes/core/Panes.h:47` | — |
+| `NORMALIZE_KEY` | constant | `include/widgets/panes/core/Panes.h:43` | — |
+| `DIVIDER_COLOUR` | constant | `include/widgets/panes/core/Panes.h:45` | — |
+| `ACTIVE_COLOUR` | constant | `include/widgets/panes/core/Panes.h:46` | — |
+| `SELECTED_COLOUR` | constant | `include/widgets/panes/core/Panes.h:47` | — |
+| `SYNCED_COLOUR` | constant | `include/widgets/panes/core/Panes.h:48` | — |

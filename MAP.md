@@ -42,8 +42,8 @@ The wx-free half of the panes: the split layout.
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/panes/core/Panes`](map/widgets/panes/core/Panes.md) | `Orientation`, `Direction`, `Rect`, `Sash` (13 constants) |
-| [`widgets/panes/core/SplitTree`](map/widgets/panes/core/SplitTree.md) | `SplitTree`, `SplitTree::Node`, `SplitTree::Step` (21 functions) |
+| [`widgets/panes/core/Panes`](map/widgets/panes/core/Panes.md) | `Orientation`, `Direction`, `Rect`, `Sash` (14 constants) |
+| [`widgets/panes/core/SplitTree`](map/widgets/panes/core/SplitTree.md) | `SplitTree`, `SplitTree::Node`, `SplitTree::Step`, `SplitTree::Segment` (27 functions) |
 
 ## `widgets/terminal/`
 

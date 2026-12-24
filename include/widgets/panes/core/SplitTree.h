@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -28,6 +29,7 @@ public:
 	void dragSash(std::size_t node, int position, const Rect &area);
 	std::optional<int> neighbor(int leaf, Direction direction, const Rect &area) const;
 	bool resize(int leaf, Direction direction, int pixels, const Rect &area);
+	void normalize(const Rect &area, const std::set<int> &selected);
 
 private:
 	struct Node {
@@ -44,6 +46,11 @@ private:
 		bool in_first = false;
 	};
 
+	struct Segment {
+		Node *node = nullptr;
+		Rect rect;
+	};
+
 	using Visitor = std::function<void(const Node &, const Rect &, std::size_t)>;
 
 	static bool isLeaf(const Node &node);
@@ -51,6 +58,11 @@ private:
 	static int firstExtent(const Node &node, const Rect &rect);
 	static void splitRect(const Node &node, const Rect &rect, Rect &first, Rect &second, Rect &gap);
 	static void setFirstExtent(Node &node, const Rect &rect, int first_extent);
+	static std::size_t weight(const Node &node, Orientation orientation);
+	static bool containsAny(const Node &node, const std::set<int> &leaves);
+	static void segments(Node &node, const Rect &rect, Orientation orientation, std::vector<Segment> &found);
+	static void applyExtents(Node &node, const Rect &rect, Orientation orientation, const std::vector<int> &extents, std::size_t &index);
+	static void normalizeNode(Node &node, const Rect &rect, const std::set<int> &selected);
 
 	void visit(const Node &node, const Rect &rect, std::size_t &index, const Visitor &visitor) const;
 	Node *find(Node &node, int leaf);
