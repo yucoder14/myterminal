@@ -112,3 +112,4 @@ a2e5d1e,2026-12-23,35,2248,1898,102128,265640,feat: render colors and highlights
 d10f556,2026-12-23,35,3039,2584,112000,290824,refactor: put a wx-free Terminal facade between wxTerminal and the model
 3e2b713,2026-12-23,35,3039,2584,112000,290824,docs: note that held keys without accent variants do not repeat
 bcdd26f,2026-12-23,38,3482,2982,130104,311592,feat: decode UTF-8 and draw wide characters and combining marks
+c50f42f,2026-12-23,38,3482,2982,130104,311592,docs: fix Mermaid diagrams that fail to render on GitHub
