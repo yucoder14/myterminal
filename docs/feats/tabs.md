@@ -107,4 +107,4 @@ sequenceDiagram
   3. The handler does not call `Skip()`, so wx does not destroy the frame a second time.
 
   When the last frame is gone, wx ends the main loop.
-- **A shell's teardown.** Destroying a `wxTerminal` deletes its fd source, then `Shell::~Shell` sends `SIGHUP` and reaps the child (see [data-flow.md](../data-flow.md#shell-exit-and-shutdown)), so closing a tab or window leaves no `bash` behind.
+- **A shell's teardown.** Destroying a `wxTerminal` deletes its fd source, then `Shell::~Shell` sends `SIGKILL` and reaps the child (see [data-flow.md](../data-flow.md#shell-exit-and-shutdown)), so closing a tab or window leaves no `bash` behind.

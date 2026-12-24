@@ -92,7 +92,7 @@ void Shell::setWindowSize(int rows, int cols) {
 void Shell::close() {
 	has_exited = true;
 	if (pid > 0) {
-		kill(pid, SIGHUP);
+		kill(pid, SIGKILL);
 		waitpid(pid, nullptr, 0);
 		pid = -1;
 	}

@@ -73,7 +73,7 @@ src/                               one .cpp per header that has out-of-line defi
           Viewport.cpp             Viewport: scrolling, the rows of the view, returning to the bottom
           Terminal.cpp             Terminal: feeding output, arrow keys, wheel routing, mouse and focus reports
         shell/                     the shell process, POSIX only
-          Shell.cpp                Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
+          Shell.cpp                Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGKILL and waitpid
 tools/                developer scripts
   metrics.sh          records code and Release binary size per commit in docs/metrics.csv (see metrics.md)
 verification/         Lean 4 project: a model of Grid and proofs about it (see verification.md)
