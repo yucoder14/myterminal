@@ -34,6 +34,7 @@ public:
 
 private:
 	void onShellExit();
+	void requestClose();
 	void fitGridToWindow();
 	MousePointer pointerAt(const wxMouseEvent &event) const;
 	wxString glyph(const Cell &cell) const;

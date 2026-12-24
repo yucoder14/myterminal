@@ -21,7 +21,7 @@ Before you fix a bug or add a feature, check `docs/known-issues.md`: it may alre
 
 ## Layer rule
 
-Only the app entry point (`MyTerminalApp`) and the wx files of each widget may include wxWidgets headers: `widgets/window/` (`Window`) and the top level of `widgets/terminal/` (`wxTerminal`). Everything under `widgets/terminal/core/` (`shell/`, `parsers/`, `layers/`, `values/`) uses only the standard library and POSIX. Keep it that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/Screen.h"`).
+Only the app (`MyTerminalApp`, `Menu.h`) and the wx files of each widget may include wxWidgets headers: `widgets/Events.h`, `widgets/books/` (`Books`), `widgets/single/` (`SinglePage`) and the top level of `widgets/terminal/` (`wxTerminal`). Everything under `widgets/terminal/core/` (`shell/`, `parsers/`, `layers/`, `values/`) uses only the standard library and POSIX. Keep it that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/Screen.h"`). A class template's header includes its own `.cpp` by its path from `src/`, behind a `MYTERMINAL_<NAME>_TEMPLATE` guard (see the Files section of `docs/conventions.md`).
 
 ## Keep them current
 
@@ -41,6 +41,7 @@ cmake --build build
 ```
 
 - Always build out of source into `build/`. Never commit the generated CMake files or the `myterminal` binary in the repository root.
+- `-DMYTERMINAL_TABS=OFF` builds the app with `SinglePage` (one terminal per window) instead of `Books` (tabs); the default is `ON`. See `docs/feats/tabs.md`.
 - The default build type is Debug. Sources are picked up by a recursive glob over `src/`, so new `.cpp` files need no CMake edit.
 - `build/compile_commands.json` is exported for clangd. Ignore or delete any CMake files in the repo root (`CMakeCache.txt`, `Makefile`, `CMakeFiles/`, `compile_commands.json`, …): they are leftovers from an old in-source configure, and the root `compile_commands.json` is stale.
 - There is no unit test suite and no linter. To verify a change, build it and run the app.

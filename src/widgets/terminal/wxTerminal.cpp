@@ -8,6 +8,7 @@
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
+#include "widgets/Events.h"
 #include "widgets/terminal/core/values/Cell.h"
 #include "widgets/terminal/core/values/Color.h"
 #include "widgets/terminal/core/values/Keys.h"
@@ -17,14 +18,14 @@
 wxTerminal::wxTerminal(
 		wxWindow *parent, wxWindowID id, const wxPoint &pos, const wxSize &size,
 		const Setting &settings)
-: wxWindow(parent, id, pos, size) {
+: wxWindow(parent, id, pos, size, wxWANTS_CHARS) {
 
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
 	setColors(settings);
 	setFont(settings);
 
 	if (!shell.spawn("/bin/bash", {"bash"})) {
-		Close(true);
+		requestClose();
 	} else {
 		pty_source = wxEventLoopBase::AddSourceForFD(
 				shell.fd(), this, wxEVENT_SOURCE_INPUT | wxEVENT_SOURCE_EXCEPTION);
@@ -79,7 +80,13 @@ void wxTerminal::onShellExit() {
 
 	shell.close();
 
-	GetParent()->Close();
+	requestClose();
+}
+
+void wxTerminal::requestClose() {
+	wxCommandEvent *request = new wxCommandEvent(EVT_PAGE_CLOSE_REQUEST);
+	request->SetEventObject(this);
+	QueueEvent(request);
 }
 
 void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {

@@ -24,6 +24,11 @@
 - **Group by topic.** Plain value types, enums and constants that belong together share one header in `widgets/terminal/core/values/`, named after the topic: everything about the mouse is in `Mouse.h` (`MouseButton`, `MouseTracking`, the `MOUSE_*` constants), everything about colour in `Color.h`, and so on. There is no catch-all constants file; a new constant goes in the header for its topic, or a new topic header.
 - **A class with behaviour keeps its own header and `.cpp`**, named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). Its header may also hold small types that only it uses (`PenSlot` in `Pen.h`).
 - Each class has a single `.cpp` file. Do not split a class across several sources.
+- **A class template keeps its header and `.cpp` too** (`MyTerminalApp`, `Books`, `SinglePage`), but the `.cpp` is compiled through the header, not on its own:
+  - The header declares the class, then ends with `#define MYTERMINAL_<NAME>_TEMPLATE` and `#include "<path>/<Name>.cpp"`, the source's path from `src/` (CMake puts both `include/` and `src/` on the include path).
+  - The `.cpp` wraps its template definitions in `#ifdef MYTERMINAL_<NAME>_TEMPLATE … #endif`, so the build's glob compiles it to an empty object.
+  - Non-template definitions that belong to the same header go in an `#else` branch of that guard, which is compiled only in the `.cpp`'s own translation unit (`WindowDestroyer::operator()` in `MyTerminalApp.cpp`).
+  - Includes needed only by the definitions go in the `.cpp`, as for any other class.
 - A struct may group related fields into nested structs (`Setting::Fonts`, read as `settings.fonts`).
 - Constant tables are defined as `inline const` in the header for their topic. A layer's dispatch tables share one header (`TOKEN_HANDLERS` and `CSI_HANDLERS` in `widgets/terminal/core/layers/Handlers.h`). Never hide a table in an anonymous namespace.
 
@@ -33,8 +38,10 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 
 | Directory | Holds | May include |
 |---|---|---|
-| top level | `MyTerminalApp`, the app entry point | `widgets/`, and wx |
-| `widgets/window/` | `Window`, the top-level frame | the widgets it lays out, and wx |
+| top level | `MyTerminalApp` (the app: frames, menu bar, ownership of terminals) and `Menu.h` (menu ids) | `widgets/`, and wx |
+| `widgets/` | `Events.h`: the custom event types the widgets and the app share | wx |
+| `widgets/books/` | `Books`, the tabbed page container (`wxAuiNotebook`) | `widgets/Events.h`, and wx |
+| `widgets/single/` | `SinglePage`, the one-page container | `widgets/Events.h`, and wx |
 | `widgets/terminal/` | the terminal widget's wx half: `wxTerminal` | `widgets/terminal/core/`, and wx |
 | `widgets/terminal/core/values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`, `Unicode.h`); header only | the standard library and other `values/` headers |
 | `widgets/terminal/core/parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`, `Utf8Codec`) | `values/` |
@@ -42,7 +49,7 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 | `widgets/terminal/core/shell/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
 
 - **A widget separates its wx code from its wx-free code.** In `widgets/terminal/`, only the files at the top level (`wxTerminal`) use wx; everything under `core/` uses only the standard library and POSIX. A new widget with a wx-free half follows the same shape (`widgets/<name>/` for the wx class, `widgets/<name>/core/` for the rest).
-- wxWidgets headers are included only in `MyTerminalApp`, `widgets/window/` and the top level of `widgets/terminal/`, never under a `core/` directory.
+- wxWidgets headers are included only in the top-level files, `widgets/Events.h`, `widgets/books/`, `widgets/single/` and the top level of `widgets/terminal/`, never under a `core/` directory.
 - A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `widgets/terminal/core/layers/Handlers.h`), so `values/` never depends on another directory.
 - Include project headers by their full path from `include/`: `#include "widgets/terminal/core/layers/Screen.h"`, not `#include "Screen.h"` or `#include "layers/Screen.h"`.
 
@@ -74,6 +81,7 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
   - the value can be null (`wxEventLoopSource *pty_source`, or `const Cell *cellAt(...)`, which returns null for an empty cell);
   - it is reseated (`Screen *active`, which switches between the main and alternate screens);
   - wxWidgets owns its lifetime (windows and sizers created with `new` and given to a parent);
+  - the app owns a wx window: hold it in a `std::unique_ptr<T, WindowDestroyer>`, whose deleter calls `Destroy()` (never `delete`), as `MyTerminalApp` does for its frames and terminals;
   - a C API requires one (`forkpty(&master_fd, …)`, `execvp(…, argv.data())`).
 
 ## Formatting

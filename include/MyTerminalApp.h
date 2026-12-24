@@ -1,13 +1,43 @@
 #ifndef MYTERMINAL_MYTERMINALAPP_H
 #define MYTERMINAL_MYTERMINALAPP_H
 
+#include <memory>
+#include <vector>
+
 #include <wx/wx.h>
 
-class MyTerminalApp : public wxApp {
-public:
-	virtual bool OnInit();
+#include "widgets/terminal/wxTerminal.h"
+
+struct WindowDestroyer {
+	void operator()(wxWindow *window) const;
 };
 
-DECLARE_APP(MyTerminalApp)
+template <typename Container>
+class MyTerminalApp : public wxApp {
+public:
+	bool OnInit() override;
+
+private:
+	struct AppWindow {
+		std::unique_ptr<wxFrame, WindowDestroyer> frame;
+		Container *pages;
+	};
+
+	void newWindow();
+	void newTerminal(Container &pages);
+	void newTab(Container &pages);
+	void closeWindow(wxFrame &frame);
+	void closeAllWindows();
+	void bindMenu(wxFrame &frame, Container &pages);
+	wxMenuBar *makeMenuBar() const;
+	void onPageRemoved(wxCommandEvent &event);
+	void onPagesEmpty(wxCommandEvent &event);
+
+	std::vector<AppWindow> windows;
+	std::vector<std::unique_ptr<wxTerminal, WindowDestroyer>> terminals;
+};
+
+#define MYTERMINAL_MYTERMINALAPP_TEMPLATE
+#include "MyTerminalApp.cpp"
 
 #endif

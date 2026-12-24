@@ -11,12 +11,16 @@ README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
   metrics.csv         code and binary size at every commit, written by tools/metrics.sh
-  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md)
+  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md, tabs.md)
 include/                           all headers; MyTerminalApp at the top, each widget in its own directory under widgets/
-  MyTerminalApp.h                  MyTerminalApp: the wxApp entry point
+  MyTerminalApp.h                  MyTerminalApp<Container>: the wxApp; frames, menu bar, owns every terminal (class template; definitions in its .cpp)
+  Menu.h                           menu ids (ID_NEW_TAB, ID_CLOSE_TAB, …) and TAB_SHORTCUTS
   widgets/                         one directory per widget
-    window/                        the top-level window
-      Window.h                     Window: the top-level window
+    Events.h                       EVT_PAGE_CLOSE_REQUEST, EVT_PAGE_REMOVED, EVT_PAGES_EMPTY: events shared by the widgets and the app
+    books/                         the tabbed page container
+      Books.h                      Books<Page>: wxAuiNotebook that adds, selects and removes pages (class template; definitions in its .cpp)
+    single/                        the one-page container, for testing
+      SinglePage.h                 SinglePage<Page>: wxPanel holding one page (class template; definitions in its .cpp)
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.h                 wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
       core/                        wx-free: the standard library and POSIX only
@@ -46,10 +50,13 @@ include/                           all headers; MyTerminalApp at the top, each w
         shell/                     the shell process, POSIX only
           Shell.h                  Shell: the shell process on a pty (spawn, read, write, window size, close)
 src/                               one .cpp per header that has out-of-line definitions, in the same sub-directory as its header
-  MyTerminalApp.cpp                IMPLEMENT_APP, MyTerminalApp::OnInit
+  Main.cpp                         picks the container from MYTERMINAL_TABS, wxIMPLEMENT_APP
+  MyTerminalApp.cpp                MyTerminalApp's template definitions (guarded, included by the header), WindowDestroyer
   widgets/                         one directory per widget
-    window/                        the top-level window
-      Window.cpp                   Window constructor
+    books/
+      Books.cpp                    Books' template definitions (guarded, included by Books.h)
+    single/
+      SinglePage.cpp               SinglePage's template definitions (guarded, included by SinglePage.h)
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.cpp               wxTerminal: fd event source, key input, render, resize, shell exit
       core/                        wx-free: the standard library and POSIX only
@@ -81,11 +88,11 @@ build/                ignored by git: CMake build tree
 
 ## Organizing rules
 
-- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` at the top; `widgets/window/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
+- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` and `Menu.h` at the top; `widgets/Events.h`, `widgets/books/`, `widgets/single/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
 - **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `widgets/terminal/core/values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
-- A class has exactly one `.cpp` file.
+- A class has exactly one `.cpp` file. For a class template (`MyTerminalApp`, `Books`, `SinglePage`) the header includes its `.cpp`, whose definitions are guarded by `MYTERMINAL_<NAME>_TEMPLATE` so it compiles to nothing on its own. See [conventions.md](conventions.md#files).
 - The topic headers in `widgets/terminal/core/values/` and `widgets/terminal/core/layers/Handlers.h` have no `.cpp`.
-- Headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/RenderGrid.h"`). CMake puts only `include/` on the include path.
+- Headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/RenderGrid.h"`). CMake puts `include/` and `src/` on the include path; `src/` is there only so a template's header can include its `.cpp`.
 
 ## Build
 
@@ -96,8 +103,9 @@ cmake --build build
 ```
 
 - `CMakeLists.txt` collects every `.cpp` under `src/` with `file(GLOB_RECURSE … CONFIGURE_DEPENDS)`, so a new `.cpp` file, or a new sub-directory, is picked up without editing the build.
-- wxWidgets is found with `find_package(wxWidgets COMPONENTS core base)`, which on macOS goes through `wx-config`. It is installed with `brew install wxwidgets`.
+- wxWidgets is found with `find_package(wxWidgets COMPONENTS aui core base)` (`aui` for the `wxAuiNotebook` behind `Books`), which on macOS goes through `wx-config`. It is installed with `brew install wxwidgets`.
 - `forkpty` comes from `<util.h>` in macOS libSystem, so no extra library is linked. A Linux port would need `<pty.h>` and `-lutil`.
 - `compile_commands.json` is exported to `build/` for clangd and other editor tooling.
 - The default build type is Debug.
+- `option(MYTERMINAL_TABS … ON)` becomes the compile definition `MYTERMINAL_TABS`, which `src/Main.cpp` reads to pick the page container: `Books` (tabs) when on, `SinglePage` (one terminal per window) with `cmake -B build -DMYTERMINAL_TABS=OFF`.
 - Always build out of source, into `build/`. Running `cmake .` in the repository root leaves `CMakeCache.txt`, `CMakeFiles/`, a generated `Makefile` and other files in the root.

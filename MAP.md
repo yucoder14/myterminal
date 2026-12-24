@@ -10,13 +10,26 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp` (3 functions) |
+| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp<Container>`, `MyTerminalApp::AppWindow`, `WindowDestroyer` (12 functions, 1 alias) |
+| [`Menu`](map/Menu.md) | — (7 constants) |
 
-## `widgets/window/`
+## `widgets/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/window/Window`](map/widgets/window/Window.md) | `Window` (1 function) |
+| [`widgets/Events`](map/widgets/Events.md) | — (3 event types) |
+
+## `widgets/books/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/books/Books`](map/widgets/books/Books.md) | `Books<Page>` (12 functions, 1 constant) |
+
+## `widgets/single/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/single/SinglePage`](map/widgets/single/SinglePage.md) | `SinglePage<Page>` (9 functions, 1 constant) |
 
 ## `widgets/terminal/`
 
@@ -24,7 +37,7 @@ The wx half of the terminal widget.
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/terminal/wxTerminal`](map/widgets/terminal/wxTerminal.md) | `wxTerminal` (20 functions) |
+| [`widgets/terminal/wxTerminal`](map/widgets/terminal/wxTerminal.md) | `wxTerminal` (21 functions) |
 
 ## `widgets/terminal/core/shell/`
 

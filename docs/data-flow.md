@@ -5,10 +5,12 @@
 ## Startup
 
 ```
-IMPLEMENT_APP(MyTerminalApp)               src/MyTerminalApp.cpp
-  └─ MyTerminalApp::OnInit()
-       └─ new Window("Test")              src/widgets/window/Window.cpp (600×400 wxFrame)
-            └─ new wxTerminal(this, …, settings = Setting{})   src/widgets/terminal/wxTerminal.cpp
+wxIMPLEMENT_APP(App)                       src/Main.cpp (App = MyTerminalApp<Books<wxTerminal>>, or <SinglePage<…>>)
+  └─ MyTerminalApp::OnInit()                src/MyTerminalApp.cpp
+       ├─ Bind(EVT_PAGE_REMOVED, EVT_PAGES_EMPTY, New Window, Quit)
+       └─ newWindow(): new wxFrame (600×400), new Container(frame) in a sizer, menu bar, bindMenu, Show
+            └─ newTerminal(pages): pages.addPage("bash", …), stored in terminals
+                 └─ new wxTerminal(pages, …, settings = Setting{})   src/widgets/terminal/wxTerminal.cpp
                  ├─ wxBG_STYLE_PAINT
                  ├─ setColors(settings): default_foreground / default_background from settings (white on black)
                  ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
@@ -24,7 +26,7 @@ IMPLEMENT_APP(MyTerminalApp)               src/MyTerminalApp.cpp
                  └─ Bind(wxEVT_SIZE  → onResize)
 ```
 
-`Window` puts the `wxTerminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
+The frame puts the container in a vertical `wxBoxSizer` with `wxEXPAND`, and the container gives its page the whole area (`Books` through the notebook, `SinglePage` through its own sizer), so the terminal fills the frame and receives size events. See [feats/tabs.md](feats/tabs.md).
 
 ## Output path: from the shell to the screen
 
@@ -100,5 +102,5 @@ Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and moti
 - **The shell exits** (for example the user types `exit`). On macOS, `read()` on the master side then returns `0` or fails with `EIO`, so `shell.read` marks the shell as exited and `OnReadWaiting`, seeing `shell.exited()`, schedules `onShellExit`. `OnExceptionWaiting` just calls `OnReadWaiting`, so an exception on the fd goes through the same read and the same single exit path; a spurious exception drains nothing and changes nothing. Later wake-ups return early because `shell.exited()` is already true, so `onShellExit` is scheduled once. `onShellExit` is scheduled with `CallAfter`, so the event source is never deleted from inside its own callback. `onShellExit` then:
   1. deletes the event source;
   2. calls `shell.close()`, which sends `SIGHUP` (harmless if the shell is already gone), reaps it with `waitpid` so no zombie is left, and closes the pty fd;
-  3. closes the frame, which ends the app.
-- **The window is closed** while the shell is still running. `wxTerminal::~wxTerminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.
+  3. queues `EVT_PAGE_CLOSE_REQUEST` (`requestClose`). The container removes the page and the app destroys it; if it was the last page, the frame closes, and closing the last frame ends the app. See [feats/tabs.md](feats/tabs.md).
+- **The tab or window is closed** while the shell is still running. `wxTerminal::~wxTerminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.
