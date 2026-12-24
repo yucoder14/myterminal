@@ -126,3 +126,4 @@ b36db23,2026-12-24,51,4081,3469,155660,392728,refactor: add a Pane layer and mak
 de8be81,2026-12-24,51,4081,3469,155660,392728,docs: add an app model diagram to ARCHITECTURE.md
 6b7cc79,2026-12-24,51,4093,3481,156040,392680,perf: cut redundant wx state changes when painting
 166851b,2026-12-24,56,4970,4261,178212,452664,feat: split a tab into panes with MultiPane
+40a98fc,2026-12-24,56,5071,4351,182320,454552,feat: normalize pane sizes with Option+n
