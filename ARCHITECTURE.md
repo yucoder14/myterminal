@@ -10,7 +10,7 @@ The program has seven layers. Each layer depends only on the layers below it.
 
 | Layer | Types and functions | Directory | Depends on | Responsibility |
 |---|---|---|---|---|
-| **GUI shell** | `MyTerminalApp<Container>`, `Books`, `SinglePage` | top level, `widgets/books/`, `widgets/single/` | wxWidgets | Start the app, own the frames, the menu bar and every terminal; a page container (`Books`: tabs, `SinglePage`: one page) lays the terminals out in each frame |
+| **GUI shell** | `MyTerminalApp<Container>`, `Books`, `SinglePage` | top level, `widgets/books/`, `widgets/single/` | wxWidgets | Start the app, own the frames, the menu bar and each frame's terminals; a page container (`Books`: tabs, `SinglePage`: one page) lays the terminals out in each frame |
 | **Controller / view** | `wxTerminal` (a `wxWindow`) | `widgets/terminal/` | wx, shell, facade | Register the shell's fd with the wx event loop, turn wx events (keys, mouse, focus, resize) into `Terminal` calls and write the bytes they return to the shell, paint cells |
 | **Facade** | `Terminal` | `core/layers/` | parsing, view, model | The wx-free entry point to the terminal core: feed it shell output, ask it what to draw, and turn user input into the bytes to send (arrow keys, wheel, mouse and focus reports) |
 | **View** | `Viewport` | `core/layers/` | model, standard library | Keep the scroll position and give the cells and cursor to draw, reading the `RenderGrid` through a `const` reference |
@@ -50,7 +50,7 @@ flowchart LR
 ## Key architectural decisions
 
 - The model is kept separate from the view (`Cell`, `Screen`, `LineBuffer`, `Grid`, `RenderGrid` and `Viewport` have no dependency on wx). `Setting` (default colours, font size and face) and each cell's `Style` are wx-free plain data too; only `wxTerminal` turns them into wx colours and fonts.
-- `MyTerminalApp` owns the frames and the terminals; the page containers (`Books`, `SinglePage`) only manage pages and keep no list of them. A container never destroys a page: it removes it and sends `EVT_PAGE_REMOVED` up the window chain to the app, which destroys it. Every close (shell exit, ⌘W, a tab's ×, closing a frame) goes through that one path. `MyTerminalApp` is a template over its container, picked at build time with `MYTERMINAL_TABS`. See [docs/feats/tabs.md](docs/feats/tabs.md).
+- `MyTerminalApp` owns the frames, and each frame's terminals in that frame's `AppWindow`; the page containers (`Books`, `SinglePage`) only manage pages and keep no list of them. A container never destroys a page: it removes it and sends `EVT_PAGE_REMOVED` up the window chain to the app, which destroys it. Every close (shell exit, ⌘W, a tab's ×, closing a frame) goes through that one path. `MyTerminalApp` is a template over its container, picked at build time with `MYTERMINAL_TABS`. See [docs/feats/tabs.md](docs/feats/tabs.md).
 - The pty and the shell process are owned by `Shell`, which uses POSIX only; `wxTerminal` keeps just the wx side.
 - Pty reads are event-driven: `shell.fd()` is registered with the GUI event loop (`wxEventLoopBase::AddSourceForFD`). The app neither polls with a timer nor uses a reader thread.
 - Bytes are recognized by a state-machine tokenizer, and each token type and CSI command is dispatched through a table of pointers to `Screen` member functions.

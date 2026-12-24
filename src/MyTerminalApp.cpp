@@ -35,14 +35,17 @@ void MyTerminalApp<Container>::newWindow() {
 
 	bindMenu(*frame, pages);
 	frame->Show(true);
-	windows.push_back(AppWindow{std::move(frame), &pages});
+	windows.push_back(AppWindow{std::move(frame), &pages, {}});
 
 	newTerminal(pages);
 }
 
 template <typename Container>
 void MyTerminalApp<Container>::newTerminal(Container &pages) {
-	terminals.emplace_back(pages.addPage(wxT("bash"), wxID_ANY, wxDefaultPosition, wxDefaultSize));
+	AppWindow *window = findWindow(&pages);
+	if (window) {
+		window->terminals.emplace_back(pages.addPage(wxT("bash"), wxID_ANY, wxDefaultPosition, wxDefaultSize));
+	}
 }
 
 template <typename Container>
@@ -116,22 +119,32 @@ std::unique_ptr<wxMenuBar> MyTerminalApp<Container>::makeMenuBar() const {
 
 template <typename Container>
 void MyTerminalApp<Container>::onPageRemoved(wxCommandEvent &event) {
-	wxObject *page = event.GetEventObject();
-	auto terminal = std::find_if(terminals.begin(), terminals.end(),
+	wxWindow *page = static_cast<wxWindow *>(event.GetEventObject());
+	AppWindow *window = findWindow(page->GetParent());
+	if (!window) {
+		return;
+	}
+
+	auto terminal = std::find_if(window->terminals.begin(), window->terminals.end(),
 			[page](const std::unique_ptr<wxTerminal, WindowDestroyer> &t) { return t.get() == page; });
-	if (terminal != terminals.end()) {
-		terminals.erase(terminal);
+	if (terminal != window->terminals.end()) {
+		window->terminals.erase(terminal);
 	}
 }
 
 template <typename Container>
 void MyTerminalApp<Container>::onPagesEmpty(wxCommandEvent &event) {
-	wxObject *pages = event.GetEventObject();
-	auto window = std::find_if(windows.begin(), windows.end(),
-			[pages](const AppWindow &w) { return w.pages == pages; });
-	if (window != windows.end()) {
+	AppWindow *window = findWindow(event.GetEventObject());
+	if (window) {
 		window->frame->Close(true);
 	}
+}
+
+template <typename Container>
+typename MyTerminalApp<Container>::AppWindow *MyTerminalApp<Container>::findWindow(const wxObject *pages) {
+	auto window = std::find_if(windows.begin(), windows.end(),
+			[pages](const AppWindow &w) { return w.pages == pages; });
+	return window == windows.end() ? nullptr : &*window;
 }
 
 #else

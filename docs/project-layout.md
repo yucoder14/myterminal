@@ -13,7 +13,7 @@ docs/                 detailed design documentation
   metrics.csv         code and binary size at every commit, written by tools/metrics.sh
   feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md, tabs.md)
 include/                           all headers; MyTerminalApp at the top, each widget in its own directory under widgets/
-  MyTerminalApp.h                  MyTerminalApp<Container>: the wxApp; frames, menu bar, owns every terminal (class template; definitions in its .cpp)
+  MyTerminalApp.h                  MyTerminalApp<Container>: the wxApp; frames, menu bar, owns each frame's terminals (class template; definitions in its .cpp)
   Menu.h                           menu ids (ID_NEW_TAB, ID_CLOSE_TAB, …) and TAB_SHORTCUTS
   widgets/                         one directory per widget
     Events.h                       EVT_PAGE_CLOSE_REQUEST, EVT_PAGE_REMOVED, EVT_PAGES_EMPTY: events shared by the widgets and the app

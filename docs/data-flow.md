@@ -9,7 +9,7 @@ wxIMPLEMENT_APP(App)                       src/Main.cpp (App = MyTerminalApp<Boo
   └─ MyTerminalApp::OnInit()                src/MyTerminalApp.cpp
        ├─ Bind(EVT_PAGE_REMOVED, EVT_PAGES_EMPTY, New Window, Quit)
        └─ newWindow(): new wxFrame (600×400), new Container(frame) in a sizer, menu bar, bindMenu, Show
-            └─ newTerminal(pages): pages.addPage("bash", …), stored in terminals
+            └─ newTerminal(pages): pages.addPage("bash", …), stored in that window's terminals
                  └─ new wxTerminal(pages, …, settings = Setting{})   src/widgets/terminal/wxTerminal.cpp
                  ├─ wxBG_STYLE_PAINT
                  ├─ setColors(settings): default_foreground / default_background from settings (white on black)

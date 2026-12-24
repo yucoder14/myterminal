@@ -10,7 +10,7 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp<Container>`, `MyTerminalApp::AppWindow`, `WindowDestroyer` (12 functions, 1 alias) |
+| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp<Container>`, `MyTerminalApp::AppWindow`, `WindowDestroyer` (13 functions, 1 alias) |
 | [`Menu`](map/Menu.md) | — (7 constants) |
 
 ## `widgets/`

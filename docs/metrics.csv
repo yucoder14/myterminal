@@ -116,3 +116,5 @@ c50f42f,2026-12-23,38,3482,2982,130104,311592,docs: fix Mermaid diagrams that fa
 bbbd810,2026-12-23,38,3482,2982,130104,311592,docs: split the code map into map/ and refresh CLAUDE.md
 454cf1e,2026-12-23,38,3482,2982,130104,311720,refactor: group code by widget under widgets/
 094e561,2026-12-23,43,3913,3335,144388,346200,feat: add tabs and multiple windows with a templated app
+c9abe55,2026-12-23,43,3925,3346,144892,346600,refactor: create windows with make_unique and move ownership
+c6e8937,2026-12-24,43,3925,3346,144892,346600,fix: kill the shell with SIGKILL so closing a tab cannot freeze

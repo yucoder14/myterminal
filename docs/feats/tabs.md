@@ -6,7 +6,7 @@ The app can open several windows, each holding one or more terminals. Who does w
 
 | Piece | File | Job |
 |---|---|---|
-| `MyTerminalApp<Container>` | `include/MyTerminalApp.h`, `src/MyTerminalApp.cpp` | Creates the frames and their menu bars. Owns every frame (`windows`) and every terminal (`terminals`), and destroys them. |
+| `MyTerminalApp<Container>` | `include/MyTerminalApp.h`, `src/MyTerminalApp.cpp` | Creates the frames and their menu bars. Owns every frame in `windows`, one `AppWindow` per frame. Each `AppWindow` holds its frame, its container and the terminals shown in that frame (`terminals`). The app destroys them all. |
 | `Books<Page>` | `include/widgets/books/Books.h`, `src/widgets/books/Books.cpp` | Tabbed container, a `wxAuiNotebook`. It adds, selects and removes pages and keeps no list of them. |
 | `SinglePage<Page>` | `include/widgets/single/SinglePage.h`, `src/widgets/single/SinglePage.cpp` | One-page container, a `wxPanel` with a sizer. It is the old single-terminal window, kept for testing. |
 | `wxTerminal` | `src/widgets/terminal/wxTerminal.cpp` | A page. When its shell exits, it asks to be closed. |
@@ -40,8 +40,8 @@ A container handles `EVT_PAGE_CLOSE_REQUEST` (whose event object is the page) as
 
 wx deletes a window's children along with it, but the terminals belong to the app. Two rules keep both true:
 
-1. **A container never destroys a page.** `Books` uses `RemovePage`, not `DeletePage`, and `SinglePage` detaches the page from its sizer. The page is hidden but is still a child of the container. The container then sends `EVT_PAGE_REMOVED` *synchronously* (`ProcessWindowEvent`). The app erases the page from `terminals`, and that `std::unique_ptr`'s `WindowDestroyer` calls `Destroy()`. `Destroy()` deletes a child window at once, so the page is gone before anything else can delete it.
-2. **Every close takes that path.** The shell exiting, ⌘W, the tab's × and closing a frame all end in the container's removal. So `terminals` never holds a window that wx has already deleted, and when the last frame closes both containers are empty.
+1. **A container never destroys a page.** `Books` uses `RemovePage`, not `DeletePage`, and `SinglePage` detaches the page from its sizer. The page is hidden but is still a child of the container. The container then sends `EVT_PAGE_REMOVED` *synchronously* (`ProcessWindowEvent`). The app finds the page's window by its parent (the page is still a child of its container, and `findWindow` matches the container), erases the page from that window's `terminals`, and that `std::unique_ptr`'s `WindowDestroyer` calls `Destroy()`. `Destroy()` deletes a child window at once, so the page is gone before anything else can delete it.
+2. **Every close takes that path.** The shell exiting, ⌘W, the tab's × and closing a frame all end in the container's removal. So no `terminals` list ever holds a window that wx has already deleted, and when the last frame closes both containers are empty.
 
 The events need no back-pointers. A `wxCommandEvent` that a window does not handle goes to its parent, and from the top-level frame on to `wxTheApp`. So `EVT_PAGE_REMOVED` sent by the container goes through the frame and reaches the app's handler, which `OnInit` binds once.
 
@@ -56,10 +56,10 @@ A posted request whose page is already gone finds no index (`GetPageIndex`) and 
 - **Startup.** `OnInit` binds `EVT_PAGE_REMOVED`, `EVT_PAGES_EMPTY`, New Window and Quit on the app, then calls `newWindow()`.
 - **`newWindow()`**:
   1. creates a 600×400 `wxFrame` and a `Container(frame)` in a `wxBoxSizer`, with a new menu bar (`makeMenuBar`);
-  2. stores `AppWindow{frame, pages}`;
+  2. stores `AppWindow{frame, pages, terminals}` with an empty `terminals`;
   3. binds the frame's menu ids and its `wxEVT_CLOSE_WINDOW` (`bindMenu`);
   4. shows the frame and calls `newTerminal`.
-- **`newTerminal(pages)`.** It calls `pages.addPage("bash", wxID_ANY, wxDefaultPosition, wxDefaultSize)`. The container creates the `wxTerminal` with `std::make_unique` as its own child, adds it, selects it and focuses it, and returns the `std::unique_ptr`. The app moves it straight into `terminals`, so ownership is never held by a raw pointer. The `std::unique_ptr<wxTerminal>` converts to `std::unique_ptr<wxTerminal, WindowDestroyer>` because `WindowDestroyer` can be built from a `std::default_delete`.
+- **`newTerminal(pages)`.** It calls `pages.addPage("bash", wxID_ANY, wxDefaultPosition, wxDefaultSize)`. The container creates the `wxTerminal` with `std::make_unique` as its own child, adds it, selects it and focuses it, and returns the `std::unique_ptr`. The app finds the `AppWindow` for `pages` and moves it straight into that window's `terminals`, so ownership is never held by a raw pointer. The `std::unique_ptr<wxTerminal>` converts to `std::unique_ptr<wxTerminal, WindowDestroyer>` because `WindowDestroyer` can be built from a `std::default_delete`.
 - **New Tab (⌘T)** goes to `newTab`. When `Container::MULTIPLE_PAGES` is true (`if constexpr`), it adds a terminal to that frame's container; with `SinglePage` it opens a new window.
 - **New Window (⌘N)** calls `newWindow()`.
 
@@ -88,7 +88,7 @@ sequenceDiagram
     C->>C: RemovePage / Detach, Hide
     C->>F: EVT_PAGE_REMOVED (page)
     F->>A: propagates to the app
-    A->>A: erase from terminals, Destroy() the page
+    A->>A: erase from the window's terminals, Destroy() the page
     opt last page
         C->>A: EVT_PAGES_EMPTY (container)
         A->>F: Close(true)
@@ -102,8 +102,8 @@ sequenceDiagram
 - **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and posts the request.
 - **The last page goes.** The container sends `EVT_PAGES_EMPTY`. `onPagesEmpty` finds the `AppWindow` whose `pages` sent it and closes its frame.
 - **Closing a frame** (its close button, `Close`, or Quit, which closes every frame) calls `closeWindow` from the frame's `wxEVT_CLOSE_WINDOW`:
-  1. `closeAll()` removes every page, so the app destroys every terminal. No `EVT_PAGES_EMPTY` is sent, because the frame is already closing.
-  2. The `AppWindow` is erased, and its deleter calls `Destroy()`. For a top-level window that deletion is deferred until the event loop is idle, so it is safe inside the frame's own handler.
+  1. `closeAll()` removes every page, so the app destroys every terminal of that window and its `terminals` ends empty. No `EVT_PAGES_EMPTY` is sent, because the frame is already closing.
+  2. The `AppWindow` is erased, and its frame's deleter calls `Destroy()`. `closeAll()` must come first: destroying a terminal still in a `wxAuiNotebook` would leave the notebook holding a deleted page. For a top-level window that deletion is deferred until the event loop is idle, so it is safe inside the frame's own handler.
   3. The handler does not call `Skip()`, so wx does not destroy the frame a second time.
 
   When the last frame is gone, wx ends the main loop.

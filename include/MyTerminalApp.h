@@ -25,6 +25,7 @@ private:
 	struct AppWindow {
 		std::unique_ptr<wxFrame, WindowDestroyer> frame;
 		Container *pages;
+		std::vector<std::unique_ptr<wxTerminal, WindowDestroyer>> terminals;
 	};
 
 	void newWindow();
@@ -36,9 +37,9 @@ private:
 	std::unique_ptr<wxMenuBar> makeMenuBar() const;
 	void onPageRemoved(wxCommandEvent &event);
 	void onPagesEmpty(wxCommandEvent &event);
+	AppWindow *findWindow(const wxObject *pages);
 
 	std::vector<AppWindow> windows;
-	std::vector<std::unique_ptr<wxTerminal, WindowDestroyer>> terminals;
 };
 
 #define MYTERMINAL_MYTERMINALAPP_TEMPLATE
