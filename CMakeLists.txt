@@ -18,8 +18,5 @@ add_executable(myterminal ${SOURCES})
 target_include_directories(myterminal PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(myterminal PRIVATE ${wxWidgets_LIBRARIES})
 
-option(MYTERMINAL_TABS "Tabbed windows (off: one terminal per window)" ON)
-target_compile_definitions(myterminal PRIVATE MYTERMINAL_TABS=$<BOOL:${MYTERMINAL_TABS}>)
-
 # forkpty() lives in libSystem on macOS (<util.h>). A Linux port would need
 # <pty.h> instead of <util.h> and: target_link_libraries(myterminal PRIVATE util)

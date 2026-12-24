@@ -1,5 +1,3 @@
-#ifdef MYTERMINAL_MYTERMINALAPP_TEMPLATE
-
 #include "MyTerminalApp.h"
 
 #include <algorithm>
@@ -9,9 +7,17 @@
 
 #include "Menu.h"
 #include "widgets/Events.h"
+#include "widgets/pages/Books.h"
+#include "widgets/pages/SinglePage.h"
+#include "widgets/panes/SinglePane.h"
 
-template <typename Container>
-bool MyTerminalApp<Container>::OnInit() {
+bool MyTerminalApp::OnInit() {
+	for (int i = 1; i < argc; ++i) {
+		if (argv[i].ToStdString() == SINGLE_PAGE_FLAG) {
+			single_page = true;
+		}
+	}
+
 	Bind(EVT_PAGE_REMOVED, &MyTerminalApp::onPageRemoved, this);
 	Bind(EVT_PAGES_EMPTY, &MyTerminalApp::onPagesEmpty, this);
 	Bind(wxEVT_MENU, [this](wxCommandEvent &) { newWindow(); }, ID_NEW_WINDOW);
@@ -21,15 +27,14 @@ bool MyTerminalApp<Container>::OnInit() {
 	return true;
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::newWindow() {
+void MyTerminalApp::newWindow() {
 	std::unique_ptr<wxFrame, WindowDestroyer> frame =
 			std::make_unique<wxFrame>(nullptr, wxID_ANY, wxT("myterminal"), wxDefaultPosition, wxSize(600, 400));
-	std::unique_ptr<Container> owned_pages = std::make_unique<Container>(frame.get());
-	Container &pages = *owned_pages;
+	std::unique_ptr<Pages<Pane>> owned_pages = makePages(*frame);
+	Pages<Pane> &pages = *owned_pages;
 
 	std::unique_ptr<wxBoxSizer> sizer = std::make_unique<wxBoxSizer>(wxVERTICAL);
-	sizer->Add(owned_pages.release(), 1, wxEXPAND);
+	sizer->Add(&owned_pages.release()->window(), 1, wxEXPAND);
 	frame->SetSizer(sizer.release());
 	frame->SetMenuBar(makeMenuBar().release());
 
@@ -37,28 +42,25 @@ void MyTerminalApp<Container>::newWindow() {
 	frame->Show(true);
 	windows.push_back(AppWindow{std::move(frame), &pages, {}});
 
-	newTerminal(pages);
+	newPane(pages);
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::newTerminal(Container &pages) {
-	AppWindow *window = findWindow(&pages);
+void MyTerminalApp::newPane(Pages<Pane> &pages) {
+	AppWindow *window = findWindow(&pages.window());
 	if (window) {
-		window->terminals.emplace_back(pages.addPage(wxT("bash"), wxID_ANY, wxDefaultPosition, wxDefaultSize));
+		window->panes.emplace_back(pages.addPage<SinglePane>(wxT("bash")));
 	}
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::newTab(Container &pages) {
-	if constexpr (Container::MULTIPLE_PAGES) {
-		newTerminal(pages);
+void MyTerminalApp::newTab(Pages<Pane> &pages) {
+	if (pages.multiplePages()) {
+		newPane(pages);
 	} else {
 		newWindow();
 	}
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::closeWindow(wxFrame &frame) {
+void MyTerminalApp::closeWindow(wxFrame &frame) {
 	auto window = std::find_if(windows.begin(), windows.end(),
 			[&frame](const AppWindow &w) { return w.frame.get() == &frame; });
 	if (window == windows.end()) {
@@ -69,8 +71,7 @@ void MyTerminalApp<Container>::closeWindow(wxFrame &frame) {
 	windows.erase(window);
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::closeAllWindows() {
+void MyTerminalApp::closeAllWindows() {
 	std::vector<wxFrame *> frames;
 	for (const AppWindow &window : windows) {
 		frames.push_back(window.frame.get());
@@ -80,8 +81,7 @@ void MyTerminalApp<Container>::closeAllWindows() {
 	}
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::bindMenu(wxFrame &frame, Container &pages) {
+void MyTerminalApp::bindMenu(wxFrame &frame, Pages<Pane> &pages) {
 	frame.Bind(wxEVT_CLOSE_WINDOW, [this, &frame](wxCloseEvent &) { closeWindow(frame); });
 	frame.Bind(wxEVT_MENU, [this, &pages](wxCommandEvent &) { newTab(pages); }, ID_NEW_TAB);
 	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) { pages.closeCurrent(); }, ID_CLOSE_TAB);
@@ -93,8 +93,7 @@ void MyTerminalApp<Container>::bindMenu(wxFrame &frame, Container &pages) {
 	}
 }
 
-template <typename Container>
-std::unique_ptr<wxMenuBar> MyTerminalApp<Container>::makeMenuBar() const {
+std::unique_ptr<wxMenuBar> MyTerminalApp::makeMenuBar() const {
 	std::unique_ptr<wxMenu> shell_menu = std::make_unique<wxMenu>();
 	shell_menu->Append(ID_NEW_TAB, wxT("New Tab\tCtrl+T"));
 	shell_menu->Append(ID_NEW_WINDOW, wxT("New Window\tCtrl+N"));
@@ -117,42 +116,36 @@ std::unique_ptr<wxMenuBar> MyTerminalApp<Container>::makeMenuBar() const {
 	return menu_bar;
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::onPageRemoved(wxCommandEvent &event) {
+std::unique_ptr<Pages<Pane>> MyTerminalApp::makePages(wxWindow &frame) const {
+	if (single_page) {
+		return std::make_unique<SinglePage<Pane>>(&frame);
+	}
+	return std::make_unique<Books<Pane>>(&frame);
+}
+
+void MyTerminalApp::onPageRemoved(wxCommandEvent &event) {
 	wxWindow *page = static_cast<wxWindow *>(event.GetEventObject());
 	AppWindow *window = findWindow(page->GetParent());
 	if (!window) {
 		return;
 	}
 
-	auto terminal = std::find_if(window->terminals.begin(), window->terminals.end(),
-			[page](const std::unique_ptr<wxTerminal, WindowDestroyer> &t) { return t.get() == page; });
-	if (terminal != window->terminals.end()) {
-		window->terminals.erase(terminal);
+	auto pane = std::find_if(window->panes.begin(), window->panes.end(),
+			[page](const std::unique_ptr<Pane, WindowDestroyer> &p) { return p.get() == page; });
+	if (pane != window->panes.end()) {
+		window->panes.erase(pane);
 	}
 }
 
-template <typename Container>
-void MyTerminalApp<Container>::onPagesEmpty(wxCommandEvent &event) {
+void MyTerminalApp::onPagesEmpty(wxCommandEvent &event) {
 	AppWindow *window = findWindow(event.GetEventObject());
 	if (window) {
 		window->frame->Close(true);
 	}
 }
 
-template <typename Container>
-typename MyTerminalApp<Container>::AppWindow *MyTerminalApp<Container>::findWindow(const wxObject *pages) {
+MyTerminalApp::AppWindow *MyTerminalApp::findWindow(const wxObject *pages) {
 	auto window = std::find_if(windows.begin(), windows.end(),
-			[pages](const AppWindow &w) { return w.pages == pages; });
+			[pages](const AppWindow &w) { return &w.pages->window() == pages; });
 	return window == windows.end() ? nullptr : &*window;
 }
-
-#else
-
-#include "MyTerminalApp.h"
-
-void WindowDestroyer::operator()(wxWindow *window) const {
-	window->Destroy();
-}
-
-#endif

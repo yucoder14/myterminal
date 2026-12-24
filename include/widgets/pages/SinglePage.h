@@ -10,13 +10,13 @@
 template <typename Page>
 class SinglePage : public wxPanel, public Pages<Page> {
 public:
-	static constexpr bool MULTIPLE_PAGES = false;
-
 	explicit SinglePage(wxWindow *parent)
 	: wxPanel(parent, wxID_ANY),
 	  Pages<Page>(static_cast<wxWindow &>(*this)) {
 		SetSizer(std::make_unique<wxBoxSizer>(wxVERTICAL).release());
 	}
+
+	bool multiplePages() const override;
 
 protected:
 	void insertPage(Page &added, const wxString &title) override;

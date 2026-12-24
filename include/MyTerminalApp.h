@@ -2,47 +2,42 @@
 #define MYTERMINAL_MYTERMINALAPP_H
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <wx/wx.h>
 
-#include "widgets/terminal/wxTerminal.h"
+#include "widgets/WindowDestroyer.h"
+#include "widgets/pages/Pages.h"
+#include "widgets/panes/Pane.h"
 
-struct WindowDestroyer {
-	WindowDestroyer() = default;
-	template <typename Window>
-	WindowDestroyer(const std::default_delete<Window> &) {}
-
-	void operator()(wxWindow *window) const;
-};
-
-template <typename Container>
 class MyTerminalApp : public wxApp {
 public:
 	bool OnInit() override;
 
+	static constexpr std::string_view SINGLE_PAGE_FLAG = "--single";
+
 private:
 	struct AppWindow {
 		std::unique_ptr<wxFrame, WindowDestroyer> frame;
-		Container *pages;
-		std::vector<std::unique_ptr<wxTerminal, WindowDestroyer>> terminals;
+		Pages<Pane> *pages;
+		std::vector<std::unique_ptr<Pane, WindowDestroyer>> panes;
 	};
 
 	void newWindow();
-	void newTerminal(Container &pages);
-	void newTab(Container &pages);
+	void newPane(Pages<Pane> &pages);
+	void newTab(Pages<Pane> &pages);
 	void closeWindow(wxFrame &frame);
 	void closeAllWindows();
-	void bindMenu(wxFrame &frame, Container &pages);
+	void bindMenu(wxFrame &frame, Pages<Pane> &pages);
 	std::unique_ptr<wxMenuBar> makeMenuBar() const;
+	std::unique_ptr<Pages<Pane>> makePages(wxWindow &frame) const;
 	void onPageRemoved(wxCommandEvent &event);
 	void onPagesEmpty(wxCommandEvent &event);
 	AppWindow *findWindow(const wxObject *pages);
 
 	std::vector<AppWindow> windows;
+	bool single_page = false;
 };
-
-#define MYTERMINAL_MYTERMINALAPP_TEMPLATE
-#include "MyTerminalApp.cpp"
 
 #endif

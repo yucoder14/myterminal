@@ -11,7 +11,6 @@
 template <typename Page>
 class Books : public wxAuiNotebook, public Pages<Page> {
 public:
-	static constexpr bool MULTIPLE_PAGES = true;
 	static constexpr long TAB_STYLE = wxAUI_NB_TOP | wxAUI_NB_TAB_MOVE | wxAUI_NB_CLOSE_ON_ACTIVE_TAB;
 
 	explicit Books(wxWindow *parent)
@@ -21,6 +20,7 @@ public:
 		Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, &Books::onPageChanged, this);
 	}
 
+	bool multiplePages() const override;
 	void selectNext() override;
 	void selectPrevious() override;
 	void select(std::size_t index) override;

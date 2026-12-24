@@ -3,6 +3,11 @@
 #include "widgets/pages/SinglePage.h"
 
 template <typename Page>
+bool SinglePage<Page>::multiplePages() const {
+	return false;
+}
+
+template <typename Page>
 void SinglePage<Page>::insertPage(Page &added, const wxString &WXUNUSED(title)) {
 	if (page) {
 		this->removePage(*page, false);

@@ -3,6 +3,7 @@
 #include "widgets/pages/Pages.h"
 
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 template <typename Page>
@@ -11,12 +12,18 @@ Pages<Page>::~Pages() {
 }
 
 template <typename Page>
-template <typename... Args>
-std::unique_ptr<Page> Pages<Page>::addPage(const wxString &title, Args &&...args) {
-	std::unique_ptr<Page> page = std::make_unique<Page>(&self, std::forward<Args>(args)...);
+template <typename Concrete, typename... Args>
+std::unique_ptr<Concrete> Pages<Page>::addPage(const wxString &title, Args &&...args) {
+	static_assert(std::is_base_of_v<Page, Concrete>, "an added page must derive from the container's page type");
+	std::unique_ptr<Concrete> page = std::make_unique<Concrete>(&self, std::forward<Args>(args)...);
 	insertPage(*page, title);
 	page->SetFocus();
 	return page;
+}
+
+template <typename Page>
+wxWindow &Pages<Page>::window() {
+	return self;
 }
 
 template <typename Page>

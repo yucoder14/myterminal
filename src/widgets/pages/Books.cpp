@@ -3,6 +3,11 @@
 #include "widgets/pages/Books.h"
 
 template <typename Page>
+bool Books<Page>::multiplePages() const {
+	return true;
+}
+
+template <typename Page>
 void Books<Page>::selectNext() {
 	AdvanceSelection(true);
 }

@@ -22,9 +22,11 @@ public:
 	Pages(const Pages &) = delete;
 	Pages &operator=(const Pages &) = delete;
 
-	template <typename... Args>
-	std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);
+	template <typename Concrete, typename... Args>
+	std::unique_ptr<Concrete> addPage(const wxString &title, Args &&...args);
 
+	wxWindow &window();
+	virtual bool multiplePages() const = 0;
 	void closeCurrent();
 	void closeAll();
 	virtual void selectNext();
