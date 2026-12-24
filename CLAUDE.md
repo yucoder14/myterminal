@@ -21,7 +21,7 @@ Before you fix a bug or add a feature, check `docs/known-issues.md`: it may alre
 
 ## Layer rule
 
-Only the app (`MyTerminalApp`, `Menu.h`) and the wx files of each widget may include wxWidgets headers: `widgets/Events.h`, `widgets/books/` (`Books`), `widgets/single/` (`SinglePage`) and the top level of `widgets/terminal/` (`wxTerminal`). Everything under `widgets/terminal/core/` (`shell/`, `parsers/`, `layers/`, `values/`) uses only the standard library and POSIX. Keep it that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/Screen.h"`). A class template's header includes its own `.cpp` by its path from `src/`, behind a `MYTERMINAL_<NAME>_TEMPLATE` guard (see the Files section of `docs/conventions.md`).
+Only the app (`MyTerminalApp`, `Menu.h`) and the wx files of each widget may include wxWidgets headers: `widgets/Events.h`, `widgets/pages/` (`Pages`, `Books`, `SinglePage`) and the top level of `widgets/terminal/` (`wxTerminal`). Everything under `widgets/terminal/core/` (`shell/`, `parsers/`, `layers/`, `values/`) uses only the standard library and POSIX. Keep it that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/Screen.h"`). A class template's header includes its own `.cpp` by its path from `src/`, behind a `MYTERMINAL_<NAME>_TEMPLATE` guard (see the Files section of `docs/conventions.md`).
 
 ## Keep them current
 

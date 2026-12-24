@@ -17,10 +17,10 @@ include/                           all headers; MyTerminalApp at the top, each w
   Menu.h                           menu ids (ID_NEW_TAB, ID_CLOSE_TAB, …) and TAB_SHORTCUTS
   widgets/                         one directory per widget
     Events.h                       EVT_PAGE_CLOSE_REQUEST, EVT_PAGE_REMOVED, EVT_PAGES_EMPTY: events shared by the widgets and the app
-    books/                         the tabbed page container
-      Books.h                      Books<Page>: wxAuiNotebook that adds, selects and removes pages (class template; definitions in its .cpp)
-    single/                        the one-page container, for testing
-      SinglePage.h                 SinglePage<Page>: wxPanel holding one page (class template; definitions in its .cpp)
+    pages/                         the page containers (class templates; definitions in their .cpp)
+      Pages.h                      Pages<Page>: abstract base; adds pages, posts and handles close requests, sends the removal events
+      Books.h                      Books<Page>: wxAuiNotebook + Pages, the tabbed container
+      SinglePage.h                 SinglePage<Page>: wxPanel + Pages holding one page, for testing
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.h                 wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
       core/                        wx-free: the standard library and POSIX only
@@ -53,9 +53,9 @@ src/                               one .cpp per header that has out-of-line defi
   Main.cpp                         picks the container from MYTERMINAL_TABS, wxIMPLEMENT_APP
   MyTerminalApp.cpp                MyTerminalApp's template definitions (guarded, included by the header), WindowDestroyer
   widgets/                         one directory per widget
-    books/
+    pages/
+      Pages.cpp                    Pages' template definitions (guarded, included by Pages.h)
       Books.cpp                    Books' template definitions (guarded, included by Books.h)
-    single/
       SinglePage.cpp               SinglePage's template definitions (guarded, included by SinglePage.h)
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.cpp               wxTerminal: fd event source, key input, render, resize, shell exit
@@ -88,9 +88,9 @@ build/                ignored by git: CMake build tree
 
 ## Organizing rules
 
-- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` and `Menu.h` at the top; `widgets/Events.h`, `widgets/books/`, `widgets/single/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
+- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` and `Menu.h` at the top; `widgets/Events.h`, `widgets/pages/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
 - **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `widgets/terminal/core/values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
-- A class has exactly one `.cpp` file. For a class template (`MyTerminalApp`, `Books`, `SinglePage`) the header includes its `.cpp`, whose definitions are guarded by `MYTERMINAL_<NAME>_TEMPLATE` so it compiles to nothing on its own. See [conventions.md](conventions.md#files).
+- A class has exactly one `.cpp` file. For a class template (`MyTerminalApp`, `Pages`, `Books`, `SinglePage`) the header includes its `.cpp`, whose definitions are guarded by `MYTERMINAL_<NAME>_TEMPLATE` so it compiles to nothing on its own. See [conventions.md](conventions.md#files).
 - The topic headers in `widgets/terminal/core/values/` and `widgets/terminal/core/layers/Handlers.h` have no `.cpp`.
 - Headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/RenderGrid.h"`). CMake puts `include/` and `src/` on the include path; `src/` is there only so a template's header can include its `.cpp`.
 

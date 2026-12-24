@@ -7,8 +7,9 @@ The app can open several windows, each holding one or more terminals. Who does w
 | Piece | File | Job |
 |---|---|---|
 | `MyTerminalApp<Container>` | `include/MyTerminalApp.h`, `src/MyTerminalApp.cpp` | Creates the frames and their menu bars. Owns every frame in `windows`, one `AppWindow` per frame. Each `AppWindow` holds its frame, its container and the terminals shown in that frame (`terminals`). The app destroys them all. |
-| `Books<Page>` | `include/widgets/books/Books.h`, `src/widgets/books/Books.cpp` | Tabbed container, a `wxAuiNotebook`. It adds, selects and removes pages and keeps no list of them. |
-| `SinglePage<Page>` | `include/widgets/single/SinglePage.h`, `src/widgets/single/SinglePage.cpp` | One-page container, a `wxPanel` with a sizer. It is the old single-terminal window, kept for testing. |
+| `Pages<Page>` | `include/widgets/pages/Pages.h`, `src/widgets/pages/Pages.cpp` | Abstract base of both containers. It creates pages, posts and handles close requests, and sends the removal events. It keeps no list of pages. |
+| `Books<Page>` | `include/widgets/pages/Books.h`, `src/widgets/pages/Books.cpp` | Tabbed container: a `wxAuiNotebook` and a `Pages`. |
+| `SinglePage<Page>` | `include/widgets/pages/SinglePage.h`, `src/widgets/pages/SinglePage.cpp` | One-page container: a `wxPanel` with a sizer and a `Pages`. It is the old single-terminal window, kept for testing. |
 | `wxTerminal` | `src/widgets/terminal/wxTerminal.cpp` | A page. When its shell exits, it asks to be closed. |
 | Events | `include/widgets/Events.h` | `EVT_PAGE_CLOSE_REQUEST`, `EVT_PAGE_REMOVED`, `EVT_PAGES_EMPTY` |
 | Menu ids | `include/Menu.h` | `ID_NEW_TAB`, `ID_NEW_WINDOW`, `ID_CLOSE_TAB`, `ID_NEXT_TAB`, `ID_PREV_TAB`, `ID_SELECT_TAB_FIRST` … `+8` |
@@ -17,30 +18,40 @@ The hierarchy is `MyTerminalApp` → `wxFrame` → container → `wxTerminal`. T
 
 ## The container contract
 
-`MyTerminalApp` uses its container through a fixed set of members, checked at compile time. Both containers have them. As class templates, their `.cpp` files are included by their headers (see [conventions.md](../conventions.md#files)).
+A container derives from a wx window and from `Pages<Page>`, and passes itself to `Pages` as that window: `class Books : public wxAuiNotebook, public Pages<Page>`. `Pages` cannot itself be a `wxWindow`, because each container already has one and wx does not support virtual inheritance of `wxWindow`. So it holds the container's window as `self` and binds `EVT_PAGE_CLOSE_REQUEST` on it (wx allows a handler that is not a `wxEvtHandler`; `~Pages` unbinds it). As class templates, their `.cpp` files are included by their headers (see [conventions.md](../conventions.md#files)).
 
-The members:
+What `MyTerminalApp` calls, all on `Pages` except the constructor and `MULTIPLE_PAGES`:
 
 ```cpp
 explicit Container(wxWindow *parent);
-static constexpr bool MULTIPLE_PAGES;   // Books: true, SinglePage: false
+static constexpr bool MULTIPLE_PAGES;   // Books: true, SinglePage: false; read with if constexpr
 template <typename... Args>
-std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);   // std::make_unique<Page>(this, args...)
-void closeCurrent();                    // post a close request for the current page
-void closeAll();                        // remove every page now, without EVT_PAGES_EMPTY
-void selectNext(); void selectPrevious(); void select(std::size_t index);   // no-ops in SinglePage
+std::unique_ptr<Page> addPage(const wxString &title, Args &&...args);   // make_unique<Page>(&self, args...), insertPage, SetFocus
+void closeCurrent();                    // post a close request for currentPage()
+void closeAll();                        // remove currentPage() until there is none, without EVT_PAGES_EMPTY
+virtual void selectNext(); virtual void selectPrevious(); virtual void select(std::size_t index);   // no-ops unless overridden (Books)
 ```
 
-A container handles `EVT_PAGE_CLOSE_REQUEST` (whose event object is the page) as follows:
-1. It removes the page.
-2. It sends `EVT_PAGE_REMOVED` with the page as the event object.
-3. If no page is left, it sends `EVT_PAGES_EMPTY` with itself as the event object.
+What a container implements (protected, pure virtual in `Pages`):
+
+| Virtual | `Books` | `SinglePage` |
+|---|---|---|
+| `insertPage(Page &, title)` | `AddPage(&page, title, true)` | removes the old page if any, adds the new one to the sizer, `Layout()` |
+| `detachPage(wxWindow &) → bool` | `GetPageIndex`; if found, `RemovePage` | if it is the page, `Detach` it from the sizer |
+| `currentPage() → wxWindow *` | `GetCurrentPage()` | the page, or null |
+
+`addPage` is a member template, so it cannot be virtual; it calls the virtual `insertPage` instead.
+
+`Pages::onCloseRequest` handles `EVT_PAGE_CLOSE_REQUEST` (whose event object is the page) with `removePage(page, true)`:
+1. `detachPage` removes the page; if the container does not hold it, nothing else happens.
+2. The page is hidden, and `EVT_PAGE_REMOVED` is sent with the page as the event object.
+3. If `currentPage()` is now null, `EVT_PAGES_EMPTY` is sent with the container as the event object.
 
 ## Ownership: removal never destroys
 
 wx deletes a window's children along with it, but the terminals belong to the app. Two rules keep both true:
 
-1. **A container never destroys a page.** `Books` uses `RemovePage`, not `DeletePage`, and `SinglePage` detaches the page from its sizer. The page is hidden but is still a child of the container. The container then sends `EVT_PAGE_REMOVED` *synchronously* (`ProcessWindowEvent`). The app finds the page's window by its parent (the page is still a child of its container, and `findWindow` matches the container), erases the page from that window's `terminals`, and that `std::unique_ptr`'s `WindowDestroyer` calls `Destroy()`. `Destroy()` deletes a child window at once, so the page is gone before anything else can delete it.
+1. **A container never destroys a page.** `Books::detachPage` uses `RemovePage`, not `DeletePage`, and `SinglePage::detachPage` detaches the page from its sizer. The page is hidden but is still a child of the container. `Pages::removePage` then sends `EVT_PAGE_REMOVED` *synchronously* (`ProcessWindowEvent`). The app finds the page's window by its parent (the page is still a child of its container, and `findWindow` matches the container), erases the page from that window's `terminals`, and that `std::unique_ptr`'s `WindowDestroyer` calls `Destroy()`. `Destroy()` deletes a child window at once, so the page is gone before anything else can delete it.
 2. **Every close takes that path.** The shell exiting, ⌘W, the tab's × and closing a frame all end in the container's removal. So no `terminals` list ever holds a window that wx has already deleted, and when the last frame closes both containers are empty.
 
 The events need no back-pointers. A `wxCommandEvent` that a window does not handle goes to its parent, and from the top-level frame on to `wxTheApp`. So `EVT_PAGE_REMOVED` sent by the container goes through the frame and reaches the app's handler, which `OnInit` binds once.
@@ -49,7 +60,7 @@ Two requests are *posted* (`wxPostEvent`, which copies the event into the handle
 - `wxTerminal` posts its close request, so it is never destroyed inside one of its own methods.
 - AUI's × is vetoed (`onTabClose`) and turned into a posted request, so no page is removed while AUI is still handling its own event.
 
-A posted request whose page is already gone finds no index (`GetPageIndex`) and does nothing.
+A posted request whose page is already gone is not found by `detachPage` and does nothing.
 
 ## Opening
 
@@ -80,12 +91,12 @@ In a wx accelerator, `Ctrl` means Cmd on macOS. Menu accelerators are handled be
 ```mermaid
 sequenceDiagram
     participant T as wxTerminal
-    participant C as Books / SinglePage
+    participant C as Pages (Books / SinglePage)
     participant F as wxFrame
     participant A as MyTerminalApp
     T->>T: shell exits, onShellExit, requestClose()
     T-)C: EVT_PAGE_CLOSE_REQUEST (posted)
-    C->>C: RemovePage / Detach, Hide
+    C->>C: detachPage (RemovePage / Detach), Hide
     C->>F: EVT_PAGE_REMOVED (page)
     F->>A: propagates to the app
     A->>A: erase from the window's terminals, Destroy() the page
@@ -99,7 +110,7 @@ sequenceDiagram
 
 - **The shell exits.** `onShellExit` deletes the fd source, closes the shell, and posts `EVT_PAGE_CLOSE_REQUEST` (`requestClose`). The same happens if `spawn` fails in the constructor.
 - **⌘W** calls `closeCurrent()`, which posts the same request for the current page.
-- **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and posts the request.
+- **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and posts the request (`Pages::requestClose`).
 - **The last page goes.** The container sends `EVT_PAGES_EMPTY`. `onPagesEmpty` finds the `AppWindow` whose `pages` sent it and closes its frame.
 - **Closing a frame** (its close button, `Close`, or Quit, which closes every frame) calls `closeWindow` from the frame's `wxEVT_CLOSE_WINDOW`:
   1. `closeAll()` removes every page, so the app destroys every terminal of that window and its `terminals` ends empty. No `EVT_PAGES_EMPTY` is sent, because the frame is already closing.

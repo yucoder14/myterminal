@@ -19,17 +19,13 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 |---|---|
 | [`widgets/Events`](map/widgets/Events.md) | — (3 event types) |
 
-## `widgets/books/`
+## `widgets/pages/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/books/Books`](map/widgets/books/Books.md) | `Books<Page>` (12 functions, 1 constant) |
-
-## `widgets/single/`
-
-| Map file | Types (and other symbols) |
-|---|---|
-| [`widgets/single/SinglePage`](map/widgets/single/SinglePage.md) | `SinglePage<Page>` (9 functions, 1 constant) |
+| [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (16 functions) |
+| [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (9 functions, 1 constant) |
+| [`widgets/pages/SinglePage`](map/widgets/pages/SinglePage.md) | `SinglePage<Page>` (4 functions, 1 constant) |
 
 ## `widgets/terminal/`
 
