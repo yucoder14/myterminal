@@ -121,3 +121,4 @@ c6e8937,2026-12-24,43,3925,3346,144892,346600,fix: kill the shell with SIGKILL s
 79decb0,2026-12-24,43,3939,3358,145700,347032,refactor: give each window ownership of its terminals
 b99050b,2026-12-24,45,3969,3379,147560,348888,refactor: share page container code in an abstract Pages base
 5ae16f4,2026-12-24,45,3970,3380,147560,348888,feat: turn off tab splitting middle-click close and scroll buttons
+b36db23,2026-12-24,51,4081,3469,155660,392728,refactor: add a Pane layer and make MyTerminalApp a plain class

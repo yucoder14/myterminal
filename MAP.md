@@ -10,22 +10,30 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp<Container>`, `MyTerminalApp::AppWindow`, `WindowDestroyer` (13 functions, 1 alias) |
+| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp`, `MyTerminalApp::AppWindow` (12 functions, 1 constant) |
 | [`Menu`](map/Menu.md) | — (7 constants) |
 
 ## `widgets/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/Events`](map/widgets/Events.md) | — (3 event types) |
+| [`widgets/Events`](map/widgets/Events.md) | — (4 event types) |
+| [`widgets/WindowDestroyer`](map/widgets/WindowDestroyer.md) | `WindowDestroyer` (3 functions) |
 
 ## `widgets/pages/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (16 functions) |
-| [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (9 functions, 2 constants) |
-| [`widgets/pages/SinglePage`](map/widgets/pages/SinglePage.md) | `SinglePage<Page>` (4 functions, 1 constant) |
+| [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (18 functions) |
+| [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (10 functions, 1 constant) |
+| [`widgets/pages/SinglePage`](map/widgets/pages/SinglePage.md) | `SinglePage<Page>` (5 functions) |
+
+## `widgets/panes/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/panes/Pane`](map/widgets/panes/Pane.md) | `Pane` (4 functions) |
+| [`widgets/panes/SinglePane`](map/widgets/panes/SinglePane.md) | `SinglePane` (2 functions) |
 
 ## `widgets/terminal/`
 

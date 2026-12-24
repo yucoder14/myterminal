@@ -24,10 +24,10 @@
 - **Group by topic.** Plain value types, enums and constants that belong together share one header in `widgets/terminal/core/values/`, named after the topic: everything about the mouse is in `Mouse.h` (`MouseButton`, `MouseTracking`, the `MOUSE_*` constants), everything about colour in `Color.h`, and so on. There is no catch-all constants file; a new constant goes in the header for its topic, or a new topic header.
 - **A class with behaviour keeps its own header and `.cpp`**, named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). Its header may also hold small types that only it uses (`PenSlot` in `Pen.h`).
 - Each class has a single `.cpp` file. Do not split a class across several sources.
-- **A class template keeps its header and `.cpp` too** (`MyTerminalApp`, `Pages`, `Books`, `SinglePage`), but the `.cpp` is compiled through the header, not on its own:
+- **A class template keeps its header and `.cpp` too** (`Pages`, `Books`, `SinglePage`), but the `.cpp` is compiled through the header, not on its own:
   - The header declares the class, then ends with `#define MYTERMINAL_<NAME>_TEMPLATE` and `#include "<path>/<Name>.cpp"`, the source's path from `src/` (CMake puts both `include/` and `src/` on the include path).
   - The `.cpp` wraps its template definitions in `#ifdef MYTERMINAL_<NAME>_TEMPLATE … #endif`, so the build's glob compiles it to an empty object.
-  - Non-template definitions that belong to the same header go in an `#else` branch of that guard, which is compiled only in the `.cpp`'s own translation unit (`WindowDestroyer::operator()` in `MyTerminalApp.cpp`).
+  - Non-template definitions that belong to the same header go in an `#else` branch of that guard, which is compiled only in the `.cpp`'s own translation unit.
   - Includes needed only by the definitions go in the `.cpp`, as for any other class.
 - A struct may group related fields into nested structs (`Setting::Fonts`, read as `settings.fonts`).
 - Constant tables are defined as `inline const` in the header for their topic. A layer's dispatch tables share one header (`TOKEN_HANDLERS` and `CSI_HANDLERS` in `widgets/terminal/core/layers/Handlers.h`). Never hide a table in an anonymous namespace.
@@ -38,9 +38,10 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 
 | Directory | Holds | May include |
 |---|---|---|
-| top level | `MyTerminalApp` (the app: frames, menu bar, ownership of terminals) and `Menu.h` (menu ids) | `widgets/`, and wx |
-| `widgets/` | `Events.h`: the custom event types the widgets and the app share | wx |
+| top level | `MyTerminalApp` (the app: frames, containers, menu bar, ownership of panes) and `Menu.h` (menu ids) | `widgets/`, and wx |
+| `widgets/` | `Events.h`: the custom event types the widgets and the app share; `WindowDestroyer`: the `std::unique_ptr` deleter for wx windows | wx |
 | `widgets/pages/` | the page containers: `Pages`, their abstract base; `Books`, with tabs (`wxAuiNotebook`); `SinglePage`, with one page | `widgets/Events.h`, and wx |
+| `widgets/panes/` | the pages: `Pane`, the abstract base that owns terminals; `SinglePane`, with one terminal | `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/terminal/`, and wx |
 | `widgets/terminal/` | the terminal widget's wx half: `wxTerminal` | `widgets/terminal/core/`, and wx |
 | `widgets/terminal/core/values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`, `Unicode.h`); header only | the standard library and other `values/` headers |
 | `widgets/terminal/core/parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`, `Utf8Codec`) | `values/` |
@@ -48,7 +49,7 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 | `widgets/terminal/core/shell/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
 
 - **A widget separates its wx code from its wx-free code.** In `widgets/terminal/`, only the files at the top level (`wxTerminal`) use wx; everything under `core/` uses only the standard library and POSIX. A new widget with a wx-free half follows the same shape (`widgets/<name>/` for the wx class, `widgets/<name>/core/` for the rest).
-- wxWidgets headers are included only in the top-level files, `widgets/Events.h`, `widgets/pages/` and the top level of `widgets/terminal/`, never under a `core/` directory.
+- wxWidgets headers are included only in the top-level files, `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/pages/`, `widgets/panes/` and the top level of `widgets/terminal/`, never under a `core/` directory.
 - A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `widgets/terminal/core/layers/Handlers.h`), so `values/` never depends on another directory.
 - Include project headers by their full path from `include/`: `#include "widgets/terminal/core/layers/Screen.h"`, not `#include "Screen.h"` or `#include "layers/Screen.h"`.
 
@@ -80,8 +81,8 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
   - the value can be null (`wxEventLoopSource *pty_source`, or `const Cell *cellAt(...)`, which returns null for an empty cell);
   - it is reseated (`Screen *active`, which switches between the main and alternate screens);
   - wxWidgets owns its lifetime (windows and sizers given to a parent; the pointer is a non-owning view after `.release()`);
-  - the app owns a wx window: hold it in a `std::unique_ptr<T, WindowDestroyer>`, whose deleter calls `Destroy()` (never `delete`), as `MyTerminalApp` does for its frames and terminals;
-- **No explicit `new`.** Create objects with `std::make_unique` and pass ownership on by moving the `std::unique_ptr` (a container's `addPage` returns one, and the app moves it into its window's `terminals`). `WindowDestroyer` converts from `std::default_delete`, so `std::make_unique<wxFrame>(…)` moves straight into a `std::unique_ptr<wxFrame, WindowDestroyer>`. When wx takes ownership itself (sizers, menus, a menu bar, a container given to its frame), call `.release()` only in the call that hands the object to wx: `frame->SetSizer(sizer.release())`. Events that are queued are posted by value with `wxPostEvent`, not allocated for `QueueEvent`.
+  - the app or a widget owns a wx window: hold it in a `std::unique_ptr<T, WindowDestroyer>` (`widgets/WindowDestroyer.h`), whose deleter calls `Destroy()` (never `delete`), as `MyTerminalApp` does for its frames and panes and `Pane` for its terminals;
+- **No explicit `new`.** Create objects with `std::make_unique` and pass ownership on by moving the `std::unique_ptr` (a container's `addPage` returns one, and the app moves it into its window's `panes`). `WindowDestroyer` converts from `std::default_delete`, so `std::make_unique<wxFrame>(…)` moves straight into a `std::unique_ptr<wxFrame, WindowDestroyer>`. When wx takes ownership itself (sizers, menus, a menu bar, a container given to its frame's sizer), call `.release()` only in the call that hands the object to wx: `frame->SetSizer(sizer.release())`. Events that are queued are posted by value with `wxPostEvent`, not allocated for `QueueEvent`.
   - a C API requires one (`forkpty(&master_fd, …)`, `execvp(…, argv.data())`).
 
 ## Formatting

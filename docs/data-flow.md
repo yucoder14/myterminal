@@ -5,28 +5,30 @@
 ## Startup
 
 ```
-wxIMPLEMENT_APP(App)                       src/Main.cpp (App = MyTerminalApp<Books<wxTerminal>>, or <SinglePage<…>>)
+wxIMPLEMENT_APP(MyTerminalApp)             src/Main.cpp
   └─ MyTerminalApp::OnInit()                src/MyTerminalApp.cpp
+       ├─ argv: --single → single_page
        ├─ Bind(EVT_PAGE_REMOVED, EVT_PAGES_EMPTY, New Window, Quit)
-       └─ newWindow(): new wxFrame (600×400), new Container(frame) in a sizer, menu bar, bindMenu, Show
-            └─ newTerminal(pages): pages.addPage("bash", …), stored in that window's terminals
-                 └─ new wxTerminal(pages, …, settings = Setting{})   src/widgets/terminal/wxTerminal.cpp
-                 ├─ wxBG_STYLE_PAINT
-                 ├─ setColors(settings): default_foreground / default_background from settings (white on black)
-                 ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
-                 │    → font_width, font_height in pixels
-                 │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
-                 │      terminal.resize(rows, cols)
-                 ├─ shell.spawn("/bin/bash", {"bash"})  src/widgets/terminal/core/shell/Shell.cpp
-                 │    forkpty(); the child sets TERM=xterm-256color (TERM_TYPE) and calls execvp; the master fd is made non-blocking
-                 ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
-                 ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
-                 ├─ Bind(wxEVT_PAINT → render)
-                 ├─ Bind(wxEVT_CHAR  → processKeyPress)
-                 └─ Bind(wxEVT_SIZE  → onResize)
+       └─ newWindow(): new wxFrame (600×400), makePages(frame) (Books<Pane>, or SinglePage<Pane>) in a sizer, menu bar, bindMenu, Show
+            └─ newPane(pages): pages.addPage<SinglePane>("bash"), stored in that window's panes
+                 └─ new SinglePane(pages)                         src/widgets/panes/SinglePane.h
+                      └─ new wxTerminal(pane, …, settings = Setting{}), stored in the pane's terminals   src/widgets/terminal/wxTerminal.cpp
+                      ├─ wxBG_STYLE_PAINT
+                      ├─ setColors(settings): default_foreground / default_background from settings (white on black)
+                      ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
+                      │    → font_width, font_height in pixels
+                      │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
+                      │      terminal.resize(rows, cols)
+                      ├─ shell.spawn("/bin/bash", {"bash"})  src/widgets/terminal/core/shell/Shell.cpp
+                      │    forkpty(); the child sets TERM=xterm-256color (TERM_TYPE) and calls execvp; the master fd is made non-blocking
+                      ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
+                      ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
+                      ├─ Bind(wxEVT_PAINT → render)
+                      ├─ Bind(wxEVT_CHAR  → processKeyPress)
+                      └─ Bind(wxEVT_SIZE  → onResize)
 ```
 
-The frame puts the container in a vertical `wxBoxSizer` with `wxEXPAND`, and the container gives its page the whole area (`Books` through the notebook, `SinglePage` through its own sizer), so the terminal fills the frame and receives size events. See [feats/tabs.md](feats/tabs.md).
+The frame puts the container in a vertical `wxBoxSizer` with `wxEXPAND`, the container gives its page the whole area (`Books` through the notebook, `SinglePage` through its own sizer), and the pane gives its terminal the whole pane through the pane's sizer, so the terminal fills the frame and receives size events. See [feats/tabs.md](feats/tabs.md).
 
 ## Output path: from the shell to the screen
 
@@ -102,5 +104,5 @@ Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and moti
 - **The shell exits** (for example the user types `exit`). On macOS, `read()` on the master side then returns `0` or fails with `EIO`, so `shell.read` marks the shell as exited and `OnReadWaiting`, seeing `shell.exited()`, schedules `onShellExit`. `OnExceptionWaiting` just calls `OnReadWaiting`, so an exception on the fd goes through the same read and the same single exit path; a spurious exception drains nothing and changes nothing. Later wake-ups return early because `shell.exited()` is already true, so `onShellExit` is scheduled once. `onShellExit` is scheduled with `CallAfter`, so the event source is never deleted from inside its own callback. `onShellExit` then:
   1. deletes the event source;
   2. calls `shell.close()`, which sends `SIGKILL` (harmless if the shell is already gone), reaps it with `waitpid` so no zombie is left, and closes the pty fd. `SIGKILL` cannot be caught or ignored, so the blocking `waitpid` always returns; with `SIGHUP`, a shell that ignores it (`trap '' HUP`) would hang the UI thread. The cost is that bash gets no chance to clean up: it does not save its history or pass `SIGHUP` on to its background jobs, which keep running. The foreground job still gets `SIGHUP` from the kernel when the pty is closed;
-  3. posts `EVT_PAGE_CLOSE_REQUEST` (`requestClose`, with `wxPostEvent`). The container removes the page and the app destroys it; if it was the last page, the frame closes, and closing the last frame ends the app. See [feats/tabs.md](feats/tabs.md).
-- **The tab or window is closed** while the shell is still running. `wxTerminal::~wxTerminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.
+  3. posts `EVT_TERMINAL_CLOSE_REQUEST` (`requestClose`, with `wxPostEvent`). The terminal's pane destroys it; a pane left with no terminal posts `EVT_PAGE_CLOSE_REQUEST`, the container removes the pane and the app destroys it; if it was the last page, the frame closes, and closing the last frame ends the app. See [feats/tabs.md](feats/tabs.md).
+- **The tab or window is closed** while the shell is still running. The app destroys the pane, and the pane its terminals. `wxTerminal::~wxTerminal` deletes the event source. The `shell` member is destroyed after that, and `Shell::~Shell` calls `close()`, so the fd source is always removed before the fd is closed. `close()` is idempotent, so it is safe after `onShellExit` too.
