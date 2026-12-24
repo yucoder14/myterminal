@@ -2,7 +2,7 @@
 
 [← Architecture](../ARCHITECTURE.md)
 
-`verification/` is a Lean 4 project that models part of the C++ code and proves properties of the model. It covers `Grid`, the alternate screen (`src/layers/Grid.cpp`).
+`verification/` is a Lean 4 project that models part of the C++ code and proves properties of the model. It covers `Grid`, the alternate screen (`src/widgets/terminal/core/layers/Grid.cpp`).
 
 Lean cannot read C++, so there are two separate pieces of evidence:
 

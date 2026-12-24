@@ -15,40 +15,43 @@
 | Files | `PascalCase`, named after the class they declare or the topic they group | `RenderGrid.h`, `RenderGrid.cpp`, `Mouse.h` |
 
 - **`wxTerminal`** is the one type not in PascalCase. Its `wx` prefix marks it as the wxWidgets widget, apart from the wx-free core (`Shell`, `PtyParser`, `RenderGrid`). Its files are named after it (`wxTerminal.h`, `wxTerminal.cpp`).
-- **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyApp::OnInit`, and `wxTerminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
+- **Exceptions:** methods that override a wxWidgets virtual keep the wx name (`MyTerminalApp::OnInit`, and `wxTerminal::OnReadWaiting`, `OnWriteWaiting` and `OnExceptionWaiting` from `wxEventLoopSourceHandler`). Calls into the wx API and wx macros keep their own names.
 - **Event handlers** are named `on<Event>` (`onResize`, `onShellExit`). `render` and `processKeyPress` say what they do instead.
 - **Parameters** should not shadow members. Give them a distinct name (`bytes` for the buffer passed to `Shell::read`, not `read_buffer`).
 
 ## Files
 
-- **Group by topic.** Plain value types, enums and constants that belong together share one header in `values/`, named after the topic: everything about the mouse is in `Mouse.h` (`MouseButton`, `MouseTracking`, the `MOUSE_*` constants), everything about colour in `Color.h`, and so on. There is no catch-all constants file; a new constant goes in the header for its topic, or a new topic header.
+- **Group by topic.** Plain value types, enums and constants that belong together share one header in `widgets/terminal/core/values/`, named after the topic: everything about the mouse is in `Mouse.h` (`MouseButton`, `MouseTracking`, the `MOUSE_*` constants), everything about colour in `Color.h`, and so on. There is no catch-all constants file; a new constant goes in the header for its topic, or a new topic header.
 - **A class with behaviour keeps its own header and `.cpp`**, named after it in PascalCase (`RenderGrid.h`, `RenderGrid.cpp`). Its header may also hold small types that only it uses (`PenSlot` in `Pen.h`).
 - Each class has a single `.cpp` file. Do not split a class across several sources.
 - A struct may group related fields into nested structs (`Setting::Fonts`, read as `settings.fonts`).
-- Constant tables are defined as `inline const` in the header for their topic. A layer's dispatch tables share one header (`TOKEN_HANDLERS` and `CSI_HANDLERS` in `layers/Handlers.h`). Never hide a table in an anonymous namespace.
+- Constant tables are defined as `inline const` in the header for their topic. A layer's dispatch tables share one header (`TOKEN_HANDLERS` and `CSI_HANDLERS` in `widgets/terminal/core/layers/Handlers.h`). Never hide a table in an anonymous namespace.
 
 ## Directories
 
-Headers in `include/` and sources in `src/` are grouped by role, and a `.cpp` goes in the same sub-directory as its header:
+Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the top of `include/` and `src/`. Each widget has its own directory under `widgets/`, and new widgets go there too. A `.cpp` goes in the same sub-directory as its header.
 
 | Directory | Holds | May include |
 |---|---|---|
-| `values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`); header only | the standard library and other `values/` headers |
-| `parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`, `Utf8Codec`) | `values/` |
-| `layers/` | the wx-free screen model, the view over it and the facade over both (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`, `Viewport`, `Terminal`) | `values/`, `parsers/` |
-| `core/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
-| `gui/` | everything that uses wxWidgets (`MyApp`, `MyFrame`, `wxTerminal`) | any of the above, and wx |
+| top level | `MyTerminalApp`, the app entry point | `widgets/`, and wx |
+| `widgets/window/` | `Window`, the top-level frame | the widgets it lays out, and wx |
+| `widgets/terminal/` | the terminal widget's wx half: `wxTerminal` | `widgets/terminal/core/`, and wx |
+| `widgets/terminal/core/values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`, `Unicode.h`); header only | the standard library and other `values/` headers |
+| `widgets/terminal/core/parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`, `Utf8Codec`) | `values/` |
+| `widgets/terminal/core/layers/` | the wx-free screen model, the view over it and the facade over both (`Screen`, `LineBuffer`, `Grid`, `RenderGrid`, `Viewport`, `Terminal`) | `values/`, `parsers/` |
+| `widgets/terminal/core/shell/` | the shell process on a pty (`Shell`); POSIX only | `values/` |
 
-- wxWidgets headers are included only in `gui/`.
-- A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `layers/Handlers.h`), so `values/` never depends on another directory.
-- Include project headers by their path from `include/`: `#include "layers/Screen.h"`, not `#include "Screen.h"`.
+- **A widget separates its wx code from its wx-free code.** In `widgets/terminal/`, only the files at the top level (`wxTerminal`) use wx; everything under `core/` uses only the standard library and POSIX. A new widget with a wx-free half follows the same shape (`widgets/<name>/` for the wx class, `widgets/<name>/core/` for the rest).
+- wxWidgets headers are included only in `MyTerminalApp`, `widgets/window/` and the top level of `widgets/terminal/`, never under a `core/` directory.
+- A constant table that points to a layer's functions lives with that layer, not in `values/` (`TOKEN_HANDLERS` and `CSI_HANDLERS` are in `widgets/terminal/core/layers/Handlers.h`), so `values/` never depends on another directory.
+- Include project headers by their full path from `include/`: `#include "widgets/terminal/core/layers/Screen.h"`, not `#include "Screen.h"` or `#include "layers/Screen.h"`.
 
 ## Enums
 
 - Use `enum class`, not plain `enum`, so the values stay scoped and do not leak into the global namespace.
 - Values are `UPPER_SNAKE` and are always written qualified: `PtyDataType::ANSI`.
 - **No magic numbers in a `switch`.** When the cases of a `switch` are a closed set of numeric codes, give them names in an `enum class` and switch on that (`case EraseMode::TO_START:`, not `case 1:`), and pass the enum, not an `int`, to the function that switches. When the numbers come from a protocol, set each enum value to its wire value, so that converting at the boundary is a single `static_cast` (`static_cast<EraseMode>(csi.arg(0, 0))`). Unknown values then fall into `default:`.
-- **An enum is only for several cases.** When the code acts on a single value, give that value a named constant in the topic header under `values/` and test it with an `if`, instead of an `enum class` with one member and a `switch` with one case.
+- **An enum is only for several cases.** When the code acts on a single value, give that value a named constant in the topic header under `widgets/terminal/core/values/` and test it with an `if`, instead of an `enum class` with one member and a `switch` with one case.
 
 ## Headers
 

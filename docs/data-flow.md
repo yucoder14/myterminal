@@ -5,17 +5,17 @@
 ## Startup
 
 ```
-IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
-  └─ MyApp::OnInit()
-       └─ new MyFrame("Test")              src/gui/MyFrame.cpp (600×400 wxFrame)
-            └─ new wxTerminal(this, …, settings = Setting{})   src/gui/wxTerminal.cpp
+IMPLEMENT_APP(MyTerminalApp)               src/MyTerminalApp.cpp
+  └─ MyTerminalApp::OnInit()
+       └─ new Window("Test")              src/widgets/window/Window.cpp (600×400 wxFrame)
+            └─ new wxTerminal(this, …, settings = Setting{})   src/widgets/terminal/wxTerminal.cpp
                  ├─ wxBG_STYLE_PAINT
                  ├─ setColors(settings): default_foreground / default_background from settings (white on black)
                  ├─ setFont(settings): settings.fonts size and face (default 15 pt teletype); regular, bold, italic and bold-italic fonts
                  │    → font_width, font_height in pixels
                  │    → fitGridToWindow(): rows = max(1, window_height / font_height), cols likewise;
                  │      terminal.resize(rows, cols)
-                 ├─ shell.spawn("/bin/bash", {"bash"})  src/core/Shell.cpp
+                 ├─ shell.spawn("/bin/bash", {"bash"})  src/widgets/terminal/core/shell/Shell.cpp
                  │    forkpty(); the child sets TERM=xterm-256color (TERM_TYPE) and calls execvp; the master fd is made non-blocking
                  ├─ AddSourceForFD(shell.fd(), this, INPUT | EXCEPTION)
                  ├─ shell.setWindowSize(rows, cols): ioctl(TIOCSWINSZ) so the shell knows rows × cols
@@ -24,7 +24,7 @@ IMPLEMENT_APP(MyApp)                       src/gui/MyApp.cpp
                  └─ Bind(wxEVT_SIZE  → onResize)
 ```
 
-`MyFrame` puts the `wxTerminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
+`Window` puts the `wxTerminal` in a vertical `wxBoxSizer` with `wxEXPAND`, so the widget fills the frame and receives size events.
 
 ## Output path: from the shell to the screen
 
@@ -51,8 +51,8 @@ flowchart LR
 
 1. **Wake** (`wxTerminal::OnReadWaiting`). The fd from `shell.fd()` is registered with the wx event loop. On macOS that is a `CFFileDescriptor` on the main CFRunLoop, backed by kqueue. The main thread sleeps until the shell writes something, and then wx calls `OnReadWaiting` on the main thread. Nothing runs while the terminal is idle.
 2. **Read** (`Shell::read`). `OnReadWaiting` calls `shell.read(bytes)`. The fd is non-blocking, so `Shell::read` keeps reading until `read()` returns `EAGAIN`, and one wake-up drains everything that is available. Each pass asks the pty how many bytes are waiting (`ioctl(FIONREAD)`), resizes its `read_buffer` member (a `std::vector<char>`) to that size, with `MIN_READ_SIZE` (4096) as the minimum, then reads into it and appends the bytes actually read to `bytes`. Once the shell side has closed (EOF or `EIO`), `shell.exited()` becomes true. `resize` keeps the allocated memory, so the vector grows to the largest burst seen and is reused after that. There is no fixed limit.
-3. **Tokenize** (`Terminal::feed`). `OnReadWaiting` hands the bytes to `terminal.feed(bytes)`, the wx-free facade over the model (`src/layers/Terminal.cpp`). `feed` calls `parser.parse(bytes)`: `PtyParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `feed` appends to `raw_data`. The tokenizer state is private to `Terminal`'s `PtyParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
-4. **Apply** (`RenderGrid::formatRawData`, called by `feed`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/layers/Handlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
+3. **Tokenize** (`Terminal::feed`). `OnReadWaiting` hands the bytes to `terminal.feed(bytes)`, the wx-free facade over the model (`src/widgets/terminal/core/layers/Terminal.cpp`). `feed` calls `parser.parse(bytes)`: `PtyParser` turns the bytes of one read into a `std::vector<PtyData>` of complete tokens, which `feed` appends to `raw_data`. The tokenizer state is private to `Terminal`'s `PtyParser` member, so an escape sequence split across two reads is still recognized. See [ansi-handling.md](ansi-handling.md).
+4. **Apply** (`RenderGrid::formatRawData`, called by `feed`). This drains the queue in order. `applyToken` sends `ANSI` tokens to `applyAnsi` (see [ansi-handling.md](ansi-handling.md)), because a private mode may switch screens. Every other type is looked up in `TOKEN_HANDLERS` (`include/widgets/terminal/core/layers/Handlers.h`), a table of pointers to `Screen` member functions, and the handler is called on the active screen (see [screen-model.md](screen-model.md)):
    - `PRINTABLE` → `onPrintable` → `putChar` (or `combineChar` for a combining mark): writes the character, one or two columns wide, and advances the cursor (see [feats/unicode.md](feats/unicode.md)). On the main screen the logical line just gets longer; wrapping is worked out when the screen is laid out.
    - `BACKSPACE` → `onBackspace` → `backspace`: moves one column left.
    - `TAB` → `onTab`: moves to the next multiple of 8 columns with `moveCursor`.
@@ -68,14 +68,14 @@ flowchart LR
 
 ## Input path: from the keyboard to the shell
 
-`wxTerminal::processKeyPress` (`wxEVT_CHAR`) works out the character, or which arrow was pressed, and asks `Terminal` for the bytes: `terminal.typeText(c)` (the character as UTF-8) or `terminal.typeArrow(Arrow::UP …)` (`enum class Arrow` in `include/values/Keys.h`). Both return the view to the bottom (`Viewport::scrollToBottom`), so typing while scrolled back returns to the live screen. `processKeyPress` passes the bytes to `shell.write`; a key that produces none writes nothing. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`wxTerminal::processKeyPress` (`wxEVT_CHAR`) works out the character, or which arrow was pressed, and asks `Terminal` for the bytes: `terminal.typeText(c)` (the character as UTF-8) or `terminal.typeArrow(Arrow::UP …)` (`enum class Arrow` in `include/widgets/terminal/core/values/Keys.h`). Both return the view to the bottom (`Viewport::scrollToBottom`), so typing while scrolled back returns to the live screen. `processKeyPress` passes the bytes to `shell.write`; a key that produces none writes nothing. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|
 | Printable Unicode (≥ 32) | the character, UTF-8 encoded (`Utf8Codec::encode`) |
 | Control characters (< 32): Ctrl-letter as macOS delivers it, Tab, Return, Esc, Backspace | sent unchanged, for example Ctrl-C → 0x03, which the pty's line discipline turns into `SIGINT` for the foreground job |
 | Raw Ctrl (`wxMOD_RAW_CONTROL`) + a key from `@` to `~`, if wx reports the key itself | `key & CONTROL_MASK` (0x1F), so `c` and `C` both give 0x03 and `[` gives Esc |
-| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/values/Keys.h`). While the program has turned on application cursor keys (`CSI ?1 h`, `RenderGrid::appCursorKeys()`), `ESC O A/B/C/D` instead (`APP_ARROW_UP` and so on). Chosen by `Terminal::arrowBytes` |
+| Arrow keys | `ESC [ A/B/C/D` (`ARROW_UP`, `ARROW_DOWN`, `ARROW_RIGHT`, `ARROW_LEFT`: `constexpr std::string_view` constants in `include/widgets/terminal/core/values/Keys.h`). While the program has turned on application cursor keys (`CSI ?1 h`, `RenderGrid::appCursorKeys()`), `ESC O A/B/C/D` instead (`APP_ARROW_UP` and so on). Chosen by `Terminal::arrowBytes` |
 
 ## Scroll path
 
@@ -83,7 +83,7 @@ flowchart LR
 
 ## Mouse and focus path
 
-Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and motion (`wxEVT_MOTION`, `onMouseMotion`) are sent to the shell only while the program has asked for mouse reporting (`CSI ?1000`/`?1002`/`?1003 h`, `Terminal::mouseReporting()`). `wxTerminal::pointerAt` turns the event into a `MousePointer` (cell and modifiers, `include/values/Mouse.h`), and `Terminal::mouseButton` or `Terminal::mouseMotion` returns the report: `Terminal::mouseReport` encodes the button, the modifiers and the cell as `ESC [ < b ; x ; y M`/`m` (SGR, `CSI ?1006 h`) or as `ESC [ M` and three bytes. Focus changes (`wxEVT_SET_FOCUS`, `wxEVT_KILL_FOCUS`, `onFocus`) write what `Terminal::focus` returns: `ESC [ I` / `ESC [ O` while focus reporting is on (`CSI ?1004 h`), nothing otherwise. The full trace is in [feats/vim.md](feats/vim.md).
+Mouse buttons (`wxEVT_LEFT_DOWN` … `wxEVT_RIGHT_UP`, `onMouseButton`) and motion (`wxEVT_MOTION`, `onMouseMotion`) are sent to the shell only while the program has asked for mouse reporting (`CSI ?1000`/`?1002`/`?1003 h`, `Terminal::mouseReporting()`). `wxTerminal::pointerAt` turns the event into a `MousePointer` (cell and modifiers, `include/widgets/terminal/core/values/Mouse.h`), and `Terminal::mouseButton` or `Terminal::mouseMotion` returns the report: `Terminal::mouseReport` encodes the button, the modifiers and the cell as `ESC [ < b ; x ; y M`/`m` (SGR, `CSI ?1006 h`) or as `ESC [ M` and three bytes. Focus changes (`wxEVT_SET_FOCUS`, `wxEVT_KILL_FOCUS`, `onFocus`) write what `Terminal::focus` returns: `ESC [ I` / `ESC [ O` while focus reporting is on (`CSI ?1004 h`), nothing otherwise. The full trace is in [feats/vim.md](feats/vim.md).
 
 ## Resize path
 

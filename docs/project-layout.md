@@ -12,54 +12,61 @@ notes.md              learning notes and research log
 docs/                 detailed design documentation
   metrics.csv         code and binary size at every commit, written by tools/metrics.sh
   feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md)
-include/              all headers, grouped by role; classes one per file, values grouped by topic
-  values/             enums, constants and plain structs; header only, depends on no other directory
-    Cell.h            Style (a cell's colours and attributes), Cell (keycode, Style, width, combining marks), enum classes CellWidth and SgrCode
-    Color.h           Color, ColorKind, Rgb, ColorFormat, ANSI_PALETTE, SGR colour ranges, 256-colour cube and greys
-    Commands.h        enum classes EraseMode, EscapeCommand, PrivateMode: what Screen and RenderGrid act on, valued as on the wire
-    Keys.h            enum class Arrow, bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
-    Mouse.h           enum classes MouseButton, MouseTracking, struct MousePointer, and the MOUSE_* report constants
-    Reports.h         enum class DeviceReport, replies to requests, focus reports
-    Setting.h         Setting (colours, fonts), TERM_TYPE
-    Tokens.h          PtyData, PtyDataType, ControlChar, StringIntroducer, the parser's byte ranges
-    Unicode.h         UTF-8 masks and ranges, REPLACEMENT_CHARACTER, WIDE_COLUMNS, MAX_COMBINING_MARKS, UTF8_LOCALE
-  parsers/            turning pty bytes into tokens and commands
-    PtyParser.h       PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
-    ParsedAnsi.h      ParsedAnsi: one CSI sequence, parsed in its constructor
-    Utf8Codec.h       Utf8Codec: incremental UTF-8 decoder, encoder for typed input, character width
-  layers/             the wx-free screen model
-    Screen.h          Screen: screen interface (virtual primitives, shared token and CSI handlers)
-    LineBuffer.h      LineBuffer: main screen, logical lines, reflow, scrollback
-    Grid.h            Grid: alternate screen, fixed rows × cols
-    Pen.h             Pen: the current SGR style, SGR parsing, and the styles saved per screen (enum class PenSlot)
-    RenderGrid.h      RenderGrid: owns both screens, the Pen and the modes, dispatches tokens and CSI commands, queues replies
-    Viewport.h        Viewport: the scroll position over a const RenderGrid &, gives the cells and cursor to draw
-    Terminal.h        Terminal: facade owning PtyParser, RenderGrid and Viewport; feed output, read cells, encode input
-    Handlers.h        TOKEN_HANDLERS and CSI_HANDLERS: token type / CSI final byte → Screen handler tables (header only)
-  core/               the shell process, POSIX only
-    Shell.h           Shell: the shell process on a pty (spawn, read, write, window size, close)
-  gui/                everything that uses wxWidgets
-    MyApp.h           MyApp: the wxApp entry point
-    MyFrame.h         MyFrame: the top-level window
-    wxTerminal.h      wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
-src/                  one .cpp per header that has out-of-line definitions, in the same sub-directory as its header
-  parsers/
-    PtyParser.cpp     PtyParser: tokenizer state machine
-    ParsedAnsi.cpp    ParsedAnsi: constructor (regex parsing), argument accessors
-  layers/
-    Screen.cpp        Screen: token and CSI handlers built on the primitives
-    LineBuffer.cpp    LineBuffer
-    Grid.cpp          Grid
-    Pen.cpp           Pen: SGR parsing, saving and restoring
-    RenderGrid.cpp    RenderGrid: token dispatch, CSI dispatch, screen switching, replies
-    Viewport.cpp      Viewport: scrolling, the rows of the view, returning to the bottom
-    Terminal.cpp      Terminal: feeding output, arrow keys, wheel routing, mouse and focus reports
-  core/
-    Shell.cpp         Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
-  gui/
-    MyApp.cpp         IMPLEMENT_APP, MyApp::OnInit
-    MyFrame.cpp       MyFrame constructor
-    wxTerminal.cpp    wxTerminal: fd event source, key input, render, resize, shell exit
+include/                           all headers; MyTerminalApp at the top, each widget in its own directory under widgets/
+  MyTerminalApp.h                  MyTerminalApp: the wxApp entry point
+  widgets/                         one directory per widget
+    window/                        the top-level window
+      Window.h                     Window: the top-level window
+    terminal/                      the terminal widget: wx half at the top, wx-free half in core/
+      wxTerminal.h                 wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
+      core/                        wx-free: the standard library and POSIX only
+        values/                    enums, constants and plain structs; header only, depends on no other directory
+          Cell.h                   Style (a cell's colours and attributes), Cell (keycode, Style, width, combining marks), enum classes CellWidth and SgrCode
+          Color.h                  Color, ColorKind, Rgb, ColorFormat, ANSI_PALETTE, SGR colour ranges, 256-colour cube and greys
+          Commands.h               enum classes EraseMode, EscapeCommand, PrivateMode: what Screen and RenderGrid act on, valued as on the wire
+          Keys.h                   enum class Arrow, bytes sent for the arrow keys (normal and application mode), CONTROL_MASK
+          Mouse.h                  enum classes MouseButton, MouseTracking, struct MousePointer, and the MOUSE_* report constants
+          Reports.h                enum class DeviceReport, replies to requests, focus reports
+          Setting.h                Setting (colours, fonts), TERM_TYPE
+          Tokens.h                 PtyData, PtyDataType, ControlChar, StringIntroducer, the parser's byte ranges
+          Unicode.h                UTF-8 masks and ranges, REPLACEMENT_CHARACTER, WIDE_COLUMNS, MAX_COMBINING_MARKS, UTF8_LOCALE
+        parsers/                   turning pty bytes into tokens and commands
+          PtyParser.h              PtyParser: byte tokenizer that turns pty bytes into PtyData tokens
+          ParsedAnsi.h             ParsedAnsi: one CSI sequence, parsed in its constructor
+          Utf8Codec.h              Utf8Codec: incremental UTF-8 decoder, encoder for typed input, character width
+        layers/                    the wx-free screen model, the view and the facade
+          Screen.h                 Screen: screen interface (virtual primitives, shared token and CSI handlers)
+          LineBuffer.h             LineBuffer: main screen, logical lines, reflow, scrollback
+          Grid.h                   Grid: alternate screen, fixed rows × cols
+          Pen.h                    Pen: the current SGR style, SGR parsing, and the styles saved per screen (enum class PenSlot)
+          RenderGrid.h             RenderGrid: owns both screens, the Pen and the modes, dispatches tokens and CSI commands, queues replies
+          Viewport.h               Viewport: the scroll position over a const RenderGrid &, gives the cells and cursor to draw
+          Terminal.h               Terminal: facade owning PtyParser, RenderGrid and Viewport; feed output, read cells, encode input
+          Handlers.h               TOKEN_HANDLERS and CSI_HANDLERS: token type / CSI final byte → Screen handler tables (header only)
+        shell/                     the shell process, POSIX only
+          Shell.h                  Shell: the shell process on a pty (spawn, read, write, window size, close)
+src/                               one .cpp per header that has out-of-line definitions, in the same sub-directory as its header
+  MyTerminalApp.cpp                IMPLEMENT_APP, MyTerminalApp::OnInit
+  widgets/                         one directory per widget
+    window/                        the top-level window
+      Window.cpp                   Window constructor
+    terminal/                      the terminal widget: wx half at the top, wx-free half in core/
+      wxTerminal.cpp               wxTerminal: fd event source, key input, render, resize, shell exit
+      core/                        wx-free: the standard library and POSIX only
+        parsers/                   turning pty bytes into tokens and commands
+          PtyParser.cpp            PtyParser: tokenizer state machine
+          ParsedAnsi.cpp           ParsedAnsi: constructor (regex parsing), argument accessors
+          Utf8Codec.cpp            Utf8Codec: decoding, encoding, character width
+        layers/                    the wx-free screen model, the view and the facade
+          Screen.cpp               Screen: token and CSI handlers built on the primitives
+          LineBuffer.cpp           LineBuffer
+          Grid.cpp                 Grid
+          Pen.cpp                  Pen: SGR parsing, saving and restoring
+          RenderGrid.cpp           RenderGrid: token dispatch, CSI dispatch, screen switching, replies
+          Viewport.cpp             Viewport: scrolling, the rows of the view, returning to the bottom
+          Terminal.cpp             Terminal: feeding output, arrow keys, wheel routing, mouse and focus reports
+        shell/                     the shell process, POSIX only
+          Shell.cpp                Shell: forkpty (TERM set for the child), non-blocking drain, TIOCSWINSZ, SIGHUP and waitpid
 tools/                developer scripts
   metrics.sh          records code and Release binary size per commit in docs/metrics.csv (see metrics.md)
 verification/         Lean 4 project: a model of Grid and proofs about it (see verification.md)
@@ -74,11 +81,11 @@ build/                ignored by git: CMake build tree
 
 ## Organizing rules
 
-- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its role (`values/`, `parsers/`, `layers/`, `core/`, `gui/`); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
-- **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
+- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` at the top; `widgets/window/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
+- **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `widgets/terminal/core/values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
 - A class has exactly one `.cpp` file.
-- The topic headers in `values/` and `layers/Handlers.h` have no `.cpp`.
-- Headers are included by their path from `include/` (`#include "layers/RenderGrid.h"`). CMake puts only `include/` on the include path.
+- The topic headers in `widgets/terminal/core/values/` and `widgets/terminal/core/layers/Handlers.h` have no `.cpp`.
+- Headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/RenderGrid.h"`). CMake puts only `include/` on the include path.
 
 ## Build
 

@@ -18,9 +18,9 @@ def build():
     DRIVER.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["c++", "-std=c++17", "-Wall", "-Wextra", f"-I{REPO / 'include'}",
-         str(VERIFICATION / "cross" / "grid_driver.cpp"), str(REPO / "src" / "layers" / "Grid.cpp"),
-         str(REPO / "src" / "layers" / "Screen.cpp"), str(REPO / "src" / "parsers" / "ParsedAnsi.cpp"),
-         str(REPO / "src" / "parsers" / "Utf8Codec.cpp"),
+         str(VERIFICATION / "cross" / "grid_driver.cpp"), str(REPO / "src" / "widgets" / "terminal" / "core" / "layers" / "Grid.cpp"),
+         str(REPO / "src" / "widgets" / "terminal" / "core" / "layers" / "Screen.cpp"), str(REPO / "src" / "widgets" / "terminal" / "core" / "parsers" / "ParsedAnsi.cpp"),
+         str(REPO / "src" / "widgets" / "terminal" / "core" / "parsers" / "Utf8Codec.cpp"),
          "-o", str(DRIVER)],
         check=True,
     )

@@ -6,51 +6,63 @@ Where every class, function, enum and constant is declared and defined, with the
 
 Line numbers are a snapshot: when code moves, update the matching file in `map/` (see `CLAUDE.md`).
 
-## `core/`
+## Top level
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`core/Shell`](map/core/Shell.md) | `Shell` (11 functions, 1 constant) |
+| [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp` (3 functions) |
 
-## `gui/`
-
-| Map file | Types (and other symbols) |
-|---|---|
-| [`gui/MyApp`](map/gui/MyApp.md) | `MyApp` (3 functions) |
-| [`gui/MyFrame`](map/gui/MyFrame.md) | `MyFrame` (1 function) |
-| [`gui/wxTerminal`](map/gui/wxTerminal.md) | `wxTerminal` (20 functions) |
-
-## `layers/`
+## `widgets/window/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`layers/Grid`](map/layers/Grid.md) | `Grid` (27 functions) |
-| [`layers/Handlers`](map/layers/Handlers.md) | `TokenHandler`, `CsiHandler` (2 constants) |
-| [`layers/LineBuffer`](map/layers/LineBuffer.md) | `LineBuffer`, `LineBuffer::Row`, `LineBuffer::Line` (47 functions) |
-| [`layers/Pen`](map/layers/Pen.md) | `PenSlot`, `Pen` (5 functions) |
-| [`layers/RenderGrid`](map/layers/RenderGrid.md) | `RenderGrid` (27 functions) |
-| [`layers/Screen`](map/layers/Screen.md) | `Screen` (48 functions) |
-| [`layers/Terminal`](map/layers/Terminal.md) | `Terminal` (18 functions) |
-| [`layers/Viewport`](map/layers/Viewport.md) | `Viewport` (10 functions) |
+| [`widgets/window/Window`](map/widgets/window/Window.md) | `Window` (1 function) |
 
-## `parsers/`
+## `widgets/terminal/`
+
+The wx half of the terminal widget.
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`parsers/ParsedAnsi`](map/parsers/ParsedAnsi.md) | `ParsedAnsi` (10 functions) |
-| [`parsers/PtyParser`](map/parsers/PtyParser.md) | `PtyParser` (4 functions) |
-| [`parsers/Utf8Codec`](map/parsers/Utf8Codec.md) | `Utf8Codec` (5 functions) |
+| [`widgets/terminal/wxTerminal`](map/widgets/terminal/wxTerminal.md) | `wxTerminal` (20 functions) |
 
-## `values/`
+## `widgets/terminal/core/shell/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`values/Cell`](map/values/Cell.md) | `Style`, `CellWidth`, `Cell`, `SgrCode` (2 functions) |
-| [`values/Color`](map/values/Color.md) | `ColorKind`, `Color`, `Rgb`, `ColorFormat` (2 functions, 13 constants) |
-| [`values/Commands`](map/values/Commands.md) | `EraseMode`, `EscapeCommand`, `PrivateMode` |
-| [`values/Keys`](map/values/Keys.md) | `Arrow` (9 constants) |
-| [`values/Mouse`](map/values/Mouse.md) | `MouseButton`, `MouseTracking`, `MousePointer` (10 constants) |
-| [`values/Reports`](map/values/Reports.md) | `DeviceReport` (11 constants) |
-| [`values/Setting`](map/values/Setting.md) | `Setting`, `Setting::Fonts` (1 constant) |
-| [`values/Tokens`](map/values/Tokens.md) | `ControlChar`, `PtyDataType`, `PtyData`, `StringIntroducer` (6 constants) |
-| [`values/Unicode`](map/values/Unicode.md) | — (24 constants) |
+| [`widgets/terminal/core/shell/Shell`](map/widgets/terminal/core/shell/Shell.md) | `Shell` (11 functions, 1 constant) |
+
+## `widgets/terminal/core/layers/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/terminal/core/layers/Grid`](map/widgets/terminal/core/layers/Grid.md) | `Grid` (27 functions) |
+| [`widgets/terminal/core/layers/Handlers`](map/widgets/terminal/core/layers/Handlers.md) | `TokenHandler`, `CsiHandler` (2 constants) |
+| [`widgets/terminal/core/layers/LineBuffer`](map/widgets/terminal/core/layers/LineBuffer.md) | `LineBuffer`, `LineBuffer::Row`, `LineBuffer::Line` (47 functions) |
+| [`widgets/terminal/core/layers/Pen`](map/widgets/terminal/core/layers/Pen.md) | `PenSlot`, `Pen` (5 functions) |
+| [`widgets/terminal/core/layers/RenderGrid`](map/widgets/terminal/core/layers/RenderGrid.md) | `RenderGrid` (27 functions) |
+| [`widgets/terminal/core/layers/Screen`](map/widgets/terminal/core/layers/Screen.md) | `Screen` (48 functions) |
+| [`widgets/terminal/core/layers/Terminal`](map/widgets/terminal/core/layers/Terminal.md) | `Terminal` (18 functions) |
+| [`widgets/terminal/core/layers/Viewport`](map/widgets/terminal/core/layers/Viewport.md) | `Viewport` (10 functions) |
+
+## `widgets/terminal/core/parsers/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/terminal/core/parsers/ParsedAnsi`](map/widgets/terminal/core/parsers/ParsedAnsi.md) | `ParsedAnsi` (10 functions) |
+| [`widgets/terminal/core/parsers/PtyParser`](map/widgets/terminal/core/parsers/PtyParser.md) | `PtyParser` (4 functions) |
+| [`widgets/terminal/core/parsers/Utf8Codec`](map/widgets/terminal/core/parsers/Utf8Codec.md) | `Utf8Codec` (5 functions) |
+
+## `widgets/terminal/core/values/`
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/terminal/core/values/Cell`](map/widgets/terminal/core/values/Cell.md) | `Style`, `CellWidth`, `Cell`, `SgrCode` (2 functions) |
+| [`widgets/terminal/core/values/Color`](map/widgets/terminal/core/values/Color.md) | `ColorKind`, `Color`, `Rgb`, `ColorFormat` (2 functions, 13 constants) |
+| [`widgets/terminal/core/values/Commands`](map/widgets/terminal/core/values/Commands.md) | `EraseMode`, `EscapeCommand`, `PrivateMode` |
+| [`widgets/terminal/core/values/Keys`](map/widgets/terminal/core/values/Keys.md) | `Arrow` (9 constants) |
+| [`widgets/terminal/core/values/Mouse`](map/widgets/terminal/core/values/Mouse.md) | `MouseButton`, `MouseTracking`, `MousePointer` (10 constants) |
+| [`widgets/terminal/core/values/Reports`](map/widgets/terminal/core/values/Reports.md) | `DeviceReport` (11 constants) |
+| [`widgets/terminal/core/values/Setting`](map/widgets/terminal/core/values/Setting.md) | `Setting`, `Setting::Fonts` (1 constant) |
+| [`widgets/terminal/core/values/Tokens`](map/widgets/terminal/core/values/Tokens.md) | `ControlChar`, `PtyDataType`, `PtyData`, `StringIntroducer` (6 constants) |
+| [`widgets/terminal/core/values/Unicode`](map/widgets/terminal/core/values/Unicode.md) | — (24 constants) |

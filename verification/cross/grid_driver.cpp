@@ -5,9 +5,9 @@
 #include <sstream>
 #include <string>
 
-#include "layers/Grid.h"
-#include "values/Cell.h"
-#include "values/Commands.h"
+#include "widgets/terminal/core/layers/Grid.h"
+#include "widgets/terminal/core/values/Cell.h"
+#include "widgets/terminal/core/values/Commands.h"
 
 static Color readColor(std::istringstream &words) {
 	int kind = 0;

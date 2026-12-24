@@ -1,7 +1,7 @@
 /-!
 # A model of `Grid`
 
-A line-by-line model of the alternate screen in `src/layers/Grid.cpp`.
+A line-by-line model of the alternate screen in `src/widgets/terminal/core/layers/Grid.cpp`.
 Each C++ method is one pure function from `Grid` to `Grid`.
 
 The C++ code stores sizes and the cursor as `int` and clamps them; here they are `Nat`,
@@ -11,14 +11,14 @@ take an `Int` and clamp it the same way.
 
 namespace Verification
 
-/-- `include/values/Color.h`: the default colour, a palette index or 24-bit RGB. -/
+/-- `include/widgets/terminal/core/values/Color.h`: the default colour, a palette index or 24-bit RGB. -/
 inductive Color where
   | default
   | indexed (n : Nat)
   | rgb (r g b : Nat)
   deriving DecidableEq, Repr, Inhabited
 
-/-- `include/values/Style.h`: how a cell is drawn. -/
+/-- `include/widgets/terminal/core/values/Style.h`: how a cell is drawn. -/
 structure Style where
   foreground : Color := .default
   background : Color := .default
@@ -31,14 +31,14 @@ structure Style where
   strikethrough : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
-/-- `include/values/Cell.h`: a cell holds one character, or the right half of a wide one. -/
+/-- `include/widgets/terminal/core/values/Cell.h`: a cell holds one character, or the right half of a wide one. -/
 inductive CellWidth where
   | narrow
   | wide
   | spacer
   deriving DecidableEq, Repr, Inhabited
 
-/-- `include/values/Cell.h`: one character cell; keycode `0` means empty. -/
+/-- `include/widgets/terminal/core/values/Cell.h`: one character cell; keycode `0` means empty. -/
 structure Cell where
   keycode : Char := '\x00'
   style : Style := {}
@@ -46,10 +46,10 @@ structure Cell where
   combining : List Char := []
   deriving DecidableEq, Repr, Inhabited
 
-/-- `MAX_COMBINING_MARKS` in `include/values/Unicode.h`. -/
+/-- `MAX_COMBINING_MARKS` in `include/widgets/terminal/core/values/Unicode.h`. -/
 def maxCombiningMarks : Nat := 8
 
-/-- `WIDE_COLUMNS` in `include/values/Unicode.h`. -/
+/-- `WIDE_COLUMNS` in `include/widgets/terminal/core/values/Unicode.h`. -/
 def wideColumns : Nat := 2
 
 def Cell.blank : Cell := {}
@@ -57,7 +57,7 @@ def Cell.blank : Cell := {}
 /-- `Screen::blankCell`: an erased cell keeps only the pen's background (background color erase). -/
 def Cell.blankWith (pen : Style) : Cell := { style := { background := pen.background } }
 
-/-- `include/values/EraseMode.h`, plus `other` for any parameter without a name. -/
+/-- `include/widgets/terminal/core/values/EraseMode.h`, plus `other` for any parameter without a name. -/
 inductive EraseMode where
   | toEnd
   | toStart

@@ -10,15 +10,15 @@ The program has seven layers. Each layer depends only on the layers below it.
 
 | Layer | Types and functions | Directory | Depends on | Responsibility |
 |---|---|---|---|---|
-| **GUI shell** | `MyApp`, `MyFrame` | `gui/` | wxWidgets | Start the app, create the window, lay out the widget |
-| **Controller / view** | `wxTerminal` (a `wxWindow`) | `gui/` | wx, shell, facade | Register the shell's fd with the wx event loop, turn wx events (keys, mouse, focus, resize) into `Terminal` calls and write the bytes they return to the shell, paint cells |
-| **Facade** | `Terminal` | `layers/` | parsing, view, model | The wx-free entry point to the terminal core: feed it shell output, ask it what to draw, and turn user input into the bytes to send (arrow keys, wheel, mouse and focus reports) |
-| **View** | `Viewport` | `layers/` | model, standard library | Keep the scroll position and give the cells and cursor to draw, reading the `RenderGrid` through a `const` reference |
-| **Shell** | `Shell` | `core/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
-| **Parsing** | `PtyParser`, `ParsedAnsi`, `Utf8Codec` | `parsers/` | standard library, POSIX locale (`wcwidth_l`) | Turn raw bytes into typed tokens (decoding UTF-8), and CSI strings into commands |
-| **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `layers/`, with `Cell` and `Setting` in `values/` | parsing types, standard library | Apply escape codes to the two screens; hold the screen contents, the cursor, the scrollback and the alternate screen |
+| **GUI shell** | `MyTerminalApp`, `Window` | top level, `widgets/window/` | wxWidgets | Start the app, create the window, lay out the widget |
+| **Controller / view** | `wxTerminal` (a `wxWindow`) | `widgets/terminal/` | wx, shell, facade | Register the shell's fd with the wx event loop, turn wx events (keys, mouse, focus, resize) into `Terminal` calls and write the bytes they return to the shell, paint cells |
+| **Facade** | `Terminal` | `core/layers/` | parsing, view, model | The wx-free entry point to the terminal core: feed it shell output, ask it what to draw, and turn user input into the bytes to send (arrow keys, wheel, mouse and focus reports) |
+| **View** | `Viewport` | `core/layers/` | model, standard library | Keep the scroll position and give the cells and cursor to draw, reading the `RenderGrid` through a `const` reference |
+| **Shell** | `Shell` | `core/shell/` | POSIX only | Spawn the shell on a pty, drain its output, write input, set the window size, hang up and reap it on close |
+| **Parsing** | `PtyParser`, `ParsedAnsi`, `Utf8Codec` | `core/parsers/` | standard library, POSIX locale (`wcwidth_l`) | Turn raw bytes into typed tokens (decoding UTF-8), and CSI strings into commands |
+| **Model** | `RenderGrid`, `Pen`, `Screen` (`LineBuffer`, `Grid`), `Cell`, `Setting` | `core/layers/`, with `Cell` and `Setting` in `core/values/` | parsing types, standard library | Apply escape codes to the two screens; hold the screen contents, the cursor, the scrollback and the alternate screen |
 
-Each directory has its headers under `include/` and its sources under `src/`. `values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
+The code is grouped by widget. `MyTerminalApp` sits at the top of `include/` and `src/`; each widget has a directory under `widgets/` (`window/`, `terminal/`). The terminal widget keeps its wx half (`wxTerminal`) at the top of `widgets/terminal/` and its wx-free half under `widgets/terminal/core/`; the Directory column above is relative to `widgets/terminal/` for the terminal's layers. Each directory has its headers under `include/` and its sources under `src/`. `core/values/` holds the enums, constants and plain structs that any layer may use; it is header only and depends on nothing else. See [docs/project-layout.md](docs/project-layout.md).
 
 The shell, parsing and model layers do not include any wxWidgets header. What the screen should contain is decided apart from how it is drawn and how events arrive. That keeps the terminal core testable on its own and leaves the GUI toolkit replaceable.
 

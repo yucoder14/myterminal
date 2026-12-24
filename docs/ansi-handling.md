@@ -4,8 +4,8 @@
 
 Bytes from the pty go through two stages:
 
-1. **Tokenizing** (`PtyParser::parse`, `src/parsers/PtyParser.cpp`) splits the byte stream into typed `PtyData` tokens.
-2. **Parsing** (the `ParsedAnsi` constructor, `src/parsers/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
+1. **Tokenizing** (`PtyParser::parse`, `src/widgets/terminal/core/parsers/PtyParser.cpp`) splits the byte stream into typed `PtyData` tokens.
+2. **Parsing** (the `ParsedAnsi` constructor, `src/widgets/terminal/core/parsers/ParsedAnsi.cpp`) breaks the contents of one CSI token into a command and its arguments.
 
 ## Tokenizer state machine
 
@@ -28,18 +28,18 @@ stateDiagram-v2
 ```
 
 - The state is three flags, `esc`, `csi` and `in_string`, plus the buffers `pending_ansi` and `pending_escape`. All are private members of `PtyParser`, so `wxTerminal` knows nothing about tokenizing; it only owns an `PtyParser parser`. Because the parser object lasts across reads, an escape sequence split across two `read()` calls is still recognized.
-- An escape sequence without `[` may have intermediate bytes (0x20–0x2F, `INTERMEDIATE_FIRST` to `INTERMEDIATE_LAST` in `include/values/Tokens.h`) before its final byte, as in `ESC ( B` (select the ASCII character set, part of `sgr0`). They are collected in `pending_escape`, so the whole sequence becomes one `ESCAPE` token (`ansicode` = `"(B"`) and no byte of it is drawn. An `ESC` clears `pending_escape`.
+- An escape sequence without `[` may have intermediate bytes (0x20–0x2F, `INTERMEDIATE_FIRST` to `INTERMEDIATE_LAST` in `include/widgets/terminal/core/values/Tokens.h`) before its final byte, as in `ESC ( B` (select the ASCII character set, part of `sgr0`). They are collected in `pending_escape`, so the whole sequence becomes one `ESCAPE` token (`ansicode` = `"(B"`) and no byte of it is drawn. An `ESC` clears `pending_escape`.
 - A CSI sequence ends at its final byte, any byte from 0x40 to 0x7E (`CSI_FINAL_FIRST` to `CSI_FINAL_LAST`), so letters, `@`, `` ` ``, `{`, `|` and `~` all end it.
-- **Control strings are dropped.** `ESC P` (DCS), `ESC ]` (OSC, such as a window title), `ESC X` (SOS), `ESC ^` (PM) and `ESC _` (APC) open a string. The five introducers are `enum class StringIntroducer : char` (`include/values/Tokens.h`), tested by the private `PtyParser::startsString`. Inside a string (`in_string`) every byte is dropped until BEL or `ESC`; an `ESC` ends the string and starts an escape sequence, so the terminator `ESC \` becomes an `ESCAPE` token with `ansicode` `"\"` (one backslash), which `onEscape` ignores. No token is made from the string, so its payload is never drawn: vim's `ESC P zz ESC \` used to print `zz`.
+- **Control strings are dropped.** `ESC P` (DCS), `ESC ]` (OSC, such as a window title), `ESC X` (SOS), `ESC ^` (PM) and `ESC _` (APC) open a string. The five introducers are `enum class StringIntroducer : char` (`include/widgets/terminal/core/values/Tokens.h`), tested by the private `PtyParser::startsString`. Inside a string (`in_string`) every byte is dropped until BEL or `ESC`; an `ESC` ends the string and starts an escape sequence, so the terminator `ESC \` becomes an `ESCAPE` token with `ansicode` `"\"` (one backslash), which `onEscape` ignores. No token is made from the string, so its payload is never drawn: vim's `ESC P zz ESC \` used to print `zz`.
 - `parse(const std::vector<char> &bytes)` is the only public method. It runs every byte through the private `parseByte(char, tokens)`, which appends any completed token, and returns them as a `std::vector<PtyData>`.
 - **UTF-8.** Outside an escape sequence, a byte above 0x7F goes to the private `Utf8Codec utf8` member, and a completed code point becomes a `PRINTABLE` token whose `keycode` (`char32_t`) is the code point. Invalid input gives U+FFFD, and an ASCII byte that cuts a sequence short first emits U+FFFD. The decoder keeps its state across reads, like the escape state. See [feats/unicode.md](feats/unicode.md).
 - Control bytes (BEL 7, BS 8, TAB 9, LF 10, CR 13) map directly to a `PtyDataType`. They are matched before the `esc` and `csi` states are checked.
 - A token is returned only when no flag is set after the byte, so only complete tokens reach the queue. A control byte arriving inside a sequence is dropped and does not end it.
-- The control bytes (`enum class ControlChar : char`, for example `ControlChar::ESCAPE` = 27) and `enum class PtyDataType` are in `include/values/Tokens.h`. Their values are always written qualified, for example `PtyDataType::ANSI`. `PtyParser::parse` switches on `static_cast<ControlChar>(b)`; any byte that is not a listed control byte falls to `default`.
+- The control bytes (`enum class ControlChar : char`, for example `ControlChar::ESCAPE` = 27) and `enum class PtyDataType` are in `include/widgets/terminal/core/values/Tokens.h`. Their values are always written qualified, for example `PtyDataType::ANSI`. `PtyParser::parse` switches on `static_cast<ControlChar>(b)`; any byte that is not a listed control byte falls to `default`.
 
 ## CSI parser
 
-`RenderGrid::applyAnsi` (`src/layers/RenderGrid.cpp`) constructs a `ParsedAnsi` directly from the token's `ansicode`, which is already a `std::string`, so nothing is copied. The `explicit ParsedAnsi(const std::string &csi)` constructor is the only way to get one, so every field is always set. It uses regular expressions, compiled once as `static const` locals, to fill in its private state, which is read through accessors:
+`RenderGrid::applyAnsi` (`src/widgets/terminal/core/layers/RenderGrid.cpp`) constructs a `ParsedAnsi` directly from the token's `ansicode`, which is already a `std::string`, so nothing is copied. The `explicit ParsedAnsi(const std::string &csi)` constructor is the only way to get one, so every field is always set. It uses regular expressions, compiled once as `static const` locals, to fill in its private state, which is read through accessors:
 
 | Accessor | Rule |
 |---|---|
@@ -60,9 +60,9 @@ The argument defaults also live in `ParsedAnsi`:
 
 ## Supported sequences
 
-`RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/values/Commands.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final byte in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/layers/Handlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
+`RenderGrid::applyAnsi` converts each private mode number to a `PrivateMode` (`include/widgets/terminal/core/values/Commands.h`) with a `static_cast` and sends it to `setPrivateMode`/`unsetPrivateMode`; numbers with no enum value fall into `default:` and are ignored. Otherwise it looks up the final byte in `CSI_HANDLERS`, a `std::unordered_map<char, void (Screen::*)(const ParsedAnsi &)>` defined in `include/widgets/terminal/core/layers/Handlers.h`, and calls the handler on the active screen: `(active->*handler)(parsed_ansi)`.
 
-Escape sequences without `[` arrive as an `ESCAPE` token whose `ansicode` holds the bytes after `ESC`. `TOKEN_HANDLERS` sends them to `Screen::onEscape`. A one-byte sequence is converted to an `EscapeCommand` (`include/values/Commands.h`, valued as the byte) and switched on; bytes with no enum value fall into `default:` and are ignored. Longer sequences (character set selection such as `ESC ( B` and `ESC ( 0`, `ESC # 8`) are ignored, as are the keypad modes `ESC =` and `ESC >`.
+Escape sequences without `[` arrive as an `ESCAPE` token whose `ansicode` holds the bytes after `ESC`. `TOKEN_HANDLERS` sends them to `Screen::onEscape`. A one-byte sequence is converted to an `EscapeCommand` (`include/widgets/terminal/core/values/Commands.h`, valued as the byte) and switched on; bytes with no enum value fall into `default:` and are ignored. Longer sequences (character set selection such as `ESC ( B` and `ESC ( 0`, `ESC # 8`) are ignored, as are the keypad modes `ESC =` and `ESC >`.
 
 | Sequence | `Screen` handler | Built on | Effect |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Escape sequences without `[` arrive as an `ESCAPE` token whose `ansicode` holds 
 | `ESC E`: `EscapeCommand::NEXT_LINE` (NEL) | `onEscape` | `carriageReturn()`, `lineFeed()` | to the start of the next row, scrolling on the bottom row |
 | `ESC M`: `EscapeCommand::REVERSE_INDEX` (RI) | `onEscape` | `reverseIndex()` | cursor up one row; on the top row, scroll the screen down instead (a blank row appears at the top). `less` uses it to scroll backward. |
 
-Each handler is a non-virtual `Screen` method, written once in `src/layers/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
+Each handler is a non-virtual `Screen` method, written once in `src/widgets/terminal/core/layers/Screen.cpp` on top of the virtual primitives, so both screens share it. Argument defaults come from `csi.arg`, `csi.count()` and `csi.position()` (see above). Every move is clamped to the screen by `moveCursor`.
 
 | Sequence | `Screen` handler | Built on | Effect |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Final byte `m` (SGR, colours and attributes) is also handled in `RenderGrid`: `p
 
 Private modes stay in `RenderGrid` because switching screens is `RenderGrid`'s job, not something a `Screen` can do. `wxTerminal` reads the modes through `appCursorKeys()`, `cursorVisible()`, `mouseTracking()`, `mouseSgr()` and `focusEvents()`.
 
-Replies to requests are appended to `RenderGrid::replies`, a `std::string`. `Terminal::feed` takes them with `takeReplies()` right after `formatRawData` and returns them, and `wxTerminal::OnReadWaiting` writes them to the pty, so they reach the program as if typed. The reply strings and final bytes are in `include/values/Reports.h` (`STATUS_OK_REPLY`, `PRIMARY_ATTRIBUTES_REPLY`, `SECONDARY_ATTRIBUTES_REPLY`, `CURSOR_REPORT_FINAL`, …); the report numbers are `enum class DeviceReport` (`include/values/Reports.h`).
+Replies to requests are appended to `RenderGrid::replies`, a `std::string`. `Terminal::feed` takes them with `takeReplies()` right after `formatRawData` and returns them, and `wxTerminal::OnReadWaiting` writes them to the pty, so they reach the program as if typed. The reply strings and final bytes are in `include/widgets/terminal/core/values/Reports.h` (`STATUS_OK_REPLY`, `PRIMARY_ATTRIBUTES_REPLY`, `SECONDARY_ATTRIBUTES_REPLY`, `CURSOR_REPORT_FINAL`, …); the report numbers are `enum class DeviceReport` (`include/widgets/terminal/core/values/Reports.h`).
 
 Any other final byte is tokenized and parsed but then ignored.
 

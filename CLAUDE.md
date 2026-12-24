@@ -21,7 +21,7 @@ Before you fix a bug or add a feature, check `docs/known-issues.md`: it may alre
 
 ## Layer rule
 
-Only files in `gui/` (`MyApp`, `MyFrame`, `wxTerminal`) may include wxWidgets headers. `core/` (`Shell`), `parsers/`, `layers/` and `values/` use only the standard library and POSIX. Keep them that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "layers/Screen.h"`).
+Only the app entry point (`MyTerminalApp`) and the wx files of each widget may include wxWidgets headers: `widgets/window/` (`Window`) and the top level of `widgets/terminal/` (`wxTerminal`). Everything under `widgets/terminal/core/` (`shell/`, `parsers/`, `layers/`, `values/`) uses only the standard library and POSIX. Keep it that way. New files go in the sub-directory for their role (see the Directories section of `docs/conventions.md`), and project headers are included by their path from `include/` (`#include "widgets/terminal/core/layers/Screen.h"`).
 
 ## Keep them current
 
@@ -44,11 +44,11 @@ cmake --build build
 - The default build type is Debug. Sources are picked up by a recursive glob over `src/`, so new `.cpp` files need no CMake edit.
 - `build/compile_commands.json` is exported for clangd. Ignore or delete any CMake files in the repo root (`CMakeCache.txt`, `Makefile`, `CMakeFiles/`, `compile_commands.json`, …): they are leftovers from an old in-source configure, and the root `compile_commands.json` is stale.
 - There is no unit test suite and no linter. To verify a change, build it and run the app.
-- `verification/` holds a Lean model of `Grid` with proofs (see `docs/verification.md`). After changing `src/layers/Grid.cpp`, update the model in `verification/Verification/Grid.lean`, then run `cd verification && lake build` (checks the proofs) and `python3 verification/cross/check.py` (compares the model with the C++).
+- `verification/` holds a Lean model of `Grid` with proofs (see `docs/verification.md`). After changing `src/widgets/terminal/core/layers/Grid.cpp`, update the model in `verification/Verification/Grid.lean`, then run `cd verification && lake build` (checks the proofs) and `python3 verification/cross/check.py` (compares the model with the C++).
 - `tools/metrics.sh` records the code size and Release binary size of every new commit in `docs/metrics.csv` (see `docs/metrics.md`). Run it after committing, and commit the updated CSV with the next change.
 - `misc/` is git-ignored scratch code (early experiments). `verification/` is a tracked Lean 4 project with its own Lake build. Neither is part of the CMake build; don't treat them as app sources.
 
 ## Working agreements
 
 - Commit and push only when asked. Use conventional commit messages (`refactor:`, `fix:`, `docs:`, …).
-- Plan first and wait for approval before a change that adds, removes or moves a class, crosses layers, or touches `src/layers/Grid.cpp` (which also needs the Lean model updated). Docs-only edits and fixes inside one file go ahead.
+- Plan first and wait for approval before a change that adds, removes or moves a class, crosses layers, or touches `src/widgets/terminal/core/layers/Grid.cpp` (which also needs the Lean model updated). Docs-only edits and fixes inside one file go ahead.

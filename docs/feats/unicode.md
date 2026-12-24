@@ -33,23 +33,23 @@ sequenceDiagram
 
 ## Step by step
 
-1. **Decoding** (`PtyParser::parseByte`, `src/parsers/PtyParser.cpp`). Outside an escape sequence, a byte above 0x7F (`UTF8_ASCII_LAST`) goes to the parser's `Utf8Codec utf8` member, and a finished code point becomes a `PRINTABLE` token whose `keycode` (`char32_t`) is the code point. An ASCII byte first calls `utf8.abort()`: if a sequence was cut short, that gives U+FFFD (`REPLACEMENT_CHARACTER`), which is emitted before the byte is handled as usual. Escape sequences and control strings are ASCII, so they are tokenized as before.
-2. **`Utf8Codec::decode`** (`src/parsers/Utf8Codec.cpp`) keeps its state (`code`, `smallest`, `remaining`) between calls, so a character split across two `read()`s still decodes. It returns:
+1. **Decoding** (`PtyParser::parseByte`, `src/widgets/terminal/core/parsers/PtyParser.cpp`). Outside an escape sequence, a byte above 0x7F (`UTF8_ASCII_LAST`) goes to the parser's `Utf8Codec utf8` member, and a finished code point becomes a `PRINTABLE` token whose `keycode` (`char32_t`) is the code point. An ASCII byte first calls `utf8.abort()`: if a sequence was cut short, that gives U+FFFD (`REPLACEMENT_CHARACTER`), which is emitted before the byte is handled as usual. Escape sequences and control strings are ASCII, so they are tokenized as before.
+2. **`Utf8Codec::decode`** (`src/widgets/terminal/core/parsers/Utf8Codec.cpp`) keeps its state (`code`, `smallest`, `remaining`) between calls, so a character split across two `read()`s still decodes. It returns:
    - nothing while a sequence is incomplete;
    - the code point when the last continuation byte arrives;
    - U+FFFD for a stray continuation byte, a byte that is not a lead byte, an overlong form (below `smallest`), a surrogate (`SURROGATE_FIRST`–`SURROGATE_LAST`) or a value above `MAX_CODE_POINT`;
    - U+FFFD for a sequence that is broken by a new lead byte, which then starts a new sequence.
 
-   The masks, tags and ranges are constants in `include/values/Unicode.h`.
-3. **Width** (`Screen::onPrintable`, `src/layers/Screen.cpp`). `Utf8Codec::width` asks `wcwidth_l` with a UTF-8 `locale_t` that `newlocale` makes once (`UTF8_LOCALE`), so the process's global locale is never changed. ASCII is width 1 without the call. A result of 0 (a combining mark) goes to `combineChar`; 2 (`WIDE_COLUMNS`) gives a wide character; anything else, including -1 for an unknown code point, counts as 1. Width 0 or 2 goes on to `putChar(c, columns)`.
-4. **Cells** (`include/values/Cell.h`). A `Cell` has a `char32_t keycode`, a `CellWidth width` and a `std::u32string combining`. A wide character is stored as two cells: the **lead** (`CellWidth::WIDE`, with the keycode) and a **spacer** to its right (`CellWidth::SPACER`, keycode 0).
-5. **Writing on the alternate screen** (`Grid::putChar`, `src/layers/Grid.cpp`).
+   The masks, tags and ranges are constants in `include/widgets/terminal/core/values/Unicode.h`.
+3. **Width** (`Screen::onPrintable`, `src/widgets/terminal/core/layers/Screen.cpp`). `Utf8Codec::width` asks `wcwidth_l` with a UTF-8 `locale_t` that `newlocale` makes once (`UTF8_LOCALE`), so the process's global locale is never changed. ASCII is width 1 without the call. A result of 0 (a combining mark) goes to `combineChar`; 2 (`WIDE_COLUMNS`) gives a wide character; anything else, including -1 for an unknown code point, counts as 1. Width 0 or 2 goes on to `putChar(c, columns)`.
+4. **Cells** (`include/widgets/terminal/core/values/Cell.h`). A `Cell` has a `char32_t keycode`, a `CellWidth width` and a `std::u32string combining`. A wide character is stored as two cells: the **lead** (`CellWidth::WIDE`, with the keycode) and a **spacer** to its right (`CellWidth::SPACER`, keycode 0).
+5. **Writing on the alternate screen** (`Grid::putChar`, `src/widgets/terminal/core/layers/Grid.cpp`).
    - A pending wrap is taken first, as for any character.
    - A wide character that does not fit (the cursor is in the last column) wraps to the next row first. On a 1-column grid it is stored as narrow.
    - `breakWide` runs on each column the character covers: if a column is either half of an older wide character, both halves of that one become `blankCell()`. So a pair is never left half overwritten.
    - The spacer, then the lead, are written with the pen.
    - If the character ends on the last column, the cursor stays there with the pending wrap set; otherwise it moves right by the width.
-6. **Writing on the main screen** (`LineBuffer::putChar`, `src/layers/LineBuffer.cpp`). The line stores the lead and the spacer at `cursor_offset` and `cursor_offset + 1`, breaking older pairs the same way. Each `Line` keeps a count of its `WIDE` cells (`wide_cells`, maintained by `setCell` and `recountWide`).
+6. **Writing on the main screen** (`LineBuffer::putChar`, `src/widgets/terminal/core/layers/LineBuffer.cpp`). The line stores the lead and the spacer at `cursor_offset` and `cursor_offset + 1`, breaking older pairs the same way. Each `Line` keeps a count of its `WIDE` cells (`wide_cells`, maintained by `setCell` and `recountWide`).
 7. **Wrapping a line with wide characters** (`LineBuffer::segmentEnd`). A visual row is normally `width` cells long. If its last cell would be the lead of a wide character, the row ends one cell early, and the character starts the next row; the last column stays blank. `segmentBegin(line, segment)` and `segmentOf(line, offset)` walk the segments this way, and every place that used to compute `k * width`, `offset / width` or `offset % width` uses them. A line with `wide_cells == 0` keeps the plain arithmetic, so ASCII output pays nothing. Because wrapping is still worked out at layout time, a resize re-wraps wide characters correctly.
 8. **Combining marks** (`combineChar` on both screens). The mark is appended to the cell before the cursor, or to the cursor's cell while a wrap is pending (the character just written in the last column). If that cell is a spacer, the mark goes to the lead on its left. A cell holds at most `MAX_COMBINING_MARKS` (8) marks; more are dropped, so a long run of marks cannot grow one cell without limit. At column 0 with no wrap pending there is no cell before the cursor, and the mark is dropped.
 9. **Editing next to wide characters.** Range edits break the pairs at their edges before they change cells:
@@ -58,7 +58,7 @@ sequenceDiagram
    - `insertChars` (`ICH`): the cursor cell, and the cell that will be pushed into the last column;
    - `Grid::resize`: a lead cut off at the new right edge is cleared.
 10. **Reading.** `cellAt` and `cellAtRow` return null only for a cell that is keycode 0, default style, `NARROW` and has no marks, so spacers are returned. The cursor column counts both cells of a wide character, so `CSI 6 n` after `한a` on an empty row replies `ESC [ 1 ; 4 R`.
-11. **Drawing** (`wxTerminal::render`, `src/gui/wxTerminal.cpp`). Spacer cells are skipped. A `WIDE` cell fills its background and draws underline and strikethrough over `WIDE_COLUMNS * font_width`. `wxTerminal::glyph` builds the text, the keycode followed by its marks, as a `wxString`, and CoreText picks a fallback font for characters the terminal font lacks (CJK, emoji). The cursor rectangle is two columns wide over a `WIDE` cell.
+11. **Drawing** (`wxTerminal::render`, `src/widgets/terminal/wxTerminal.cpp`). Spacer cells are skipped. A `WIDE` cell fills its background and draws underline and strikethrough over `WIDE_COLUMNS * font_width`. `wxTerminal::glyph` builds the text, the keycode followed by its marks, as a `wxString`, and CoreText picks a fallback font for characters the terminal font lacks (CJK, emoji). The cursor rectangle is two columns wide over a `WIDE` cell.
 
 ## Input
 

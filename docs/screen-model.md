@@ -4,14 +4,14 @@
 
 | File | Type | Role |
 |---|---|---|
-| `include/values/Cell.h` | `struct Cell`, `struct Style`, `enum class CellWidth` | A cell is one character, `char32_t keycode` (`0` means no character), the `Style style` it is drawn with (foreground and background `Color` and seven attribute flags), its `CellWidth width` (`NARROW`, the `WIDE` left half of a two-column character, or the `SPACER` right half) and the combining marks attached to it (`std::u32string combining`). Header only. |
-| `include/values/Color.h` | `struct Color`, `enum class ColorKind` | Default, palette index or RGB colour. Header only. |
-| `include/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
-| `include/layers/LineBuffer.h`, `src/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
-| `include/layers/Grid.h`, `src/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
-| `include/layers/RenderGrid.h`, `src/layers/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
-| `include/layers/Viewport.h`, `src/layers/Viewport.cpp` | `class Viewport` | Keeps the scroll position; reads the `RenderGrid` through a `const` reference and gives the cells and cursor to draw |
-| `include/layers/Terminal.h`, `src/layers/Terminal.cpp` | `class Terminal` | Facade over the parser, `RenderGrid` and `Viewport`: the only part of the core `wxTerminal` talks to |
+| `include/widgets/terminal/core/values/Cell.h` | `struct Cell`, `struct Style`, `enum class CellWidth` | A cell is one character, `char32_t keycode` (`0` means no character), the `Style style` it is drawn with (foreground and background `Color` and seven attribute flags), its `CellWidth width` (`NARROW`, the `WIDE` left half of a two-column character, or the `SPACER` right half) and the combining marks attached to it (`std::u32string combining`). Header only. |
+| `include/widgets/terminal/core/values/Color.h` | `struct Color`, `enum class ColorKind` | Default, palette index or RGB colour. Header only. |
+| `include/widgets/terminal/core/layers/Screen.h` | `class Screen` | Abstract interface implemented by both screens |
+| `include/widgets/terminal/core/layers/LineBuffer.h`, `src/widgets/terminal/core/layers/LineBuffer.cpp` | `class LineBuffer : public Screen` | Main screen: logical lines and scrollback, reflowed to the current width |
+| `include/widgets/terminal/core/layers/Grid.h`, `src/widgets/terminal/core/layers/Grid.cpp` | `class Grid : public Screen` | Alternate screen: a fixed `rows × cols` grid |
+| `include/widgets/terminal/core/layers/RenderGrid.h`, `src/widgets/terminal/core/layers/RenderGrid.cpp` | `class RenderGrid` | Owns both screens, dispatches tokens and CSI commands to the active one |
+| `include/widgets/terminal/core/layers/Viewport.h`, `src/widgets/terminal/core/layers/Viewport.cpp` | `class Viewport` | Keeps the scroll position; reads the `RenderGrid` through a `const` reference and gives the cells and cursor to draw |
+| `include/widgets/terminal/core/layers/Terminal.h`, `src/widgets/terminal/core/layers/Terminal.cpp` | `class Terminal` | Facade over the parser, `RenderGrid` and `Viewport`: the only part of the core `wxTerminal` talks to |
 
 ## The `Screen` interface
 
@@ -20,12 +20,12 @@
 **Virtual primitives**, implemented by each screen. Every one is in **visual** coordinates, meaning screen rows and columns at the current size:
 
 - **Writing and moving:** `putChar(c, columns)` (1 or 2 columns), `combineChar(mark)` (attaches a combining mark to the previous character), `lineFeed`, `reverseIndex`, `carriageReturn`, `backspace`, `moveCursor(row, col)`
-- **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
+- **Erasing and editing a row:** `eraseInLine(EraseMode)`, `eraseInDisplay(EraseMode)`, `deleteChars(std::size_t count)`, `insertChars(std::size_t count)`, `eraseChars(std::size_t count)`. `EraseMode` (`include/widgets/terminal/core/values/Commands.h`) is `TO_END`, `TO_START` (cursor included), `ALL` or `SCROLLBACK`; its values equal the CSI `J`/`K` parameter, so `eraseLine` and `eraseDisplay` convert with a `static_cast`, and any other value is ignored. `eraseInLine` ignores `SCROLLBACK`.
 - **Reading:** `cellAt(row, col)` returns `const Cell *`, which is **null for an empty or out-of-range cell**; `cursor(row &, col &)`. Both read the screen the shell addresses, because the CSI handlers build their moves on `cursor`. `wxTerminal` does not draw from them directly: it draws through `Terminal::cellAt` and `Terminal::cursor`, which go to `Viewport::cellAt` and `Viewport::cursor`, which read the active screen when the view follows the bottom and the scrolled rows of the main screen otherwise, with row `-1` when the cursor is not in the view (see [feats/scroll.md](feats/scroll.md)).
 - **Scroll region and rows:** `setScrollRegion(top, bottom)` (0-based, clamped by the screen), `insertRows(count)`, `deleteRows(count)`, `scrollRegionUp(count)`, `scrollRegionDown(count)`. Only `Grid` implements them fully; see below.
 - **Sizing:** `resize(rows, cols)`, `rowCount()` (the number of rows, which `setMargins` uses for a missing bottom margin)
 
-**Non-virtual handlers**, written once in `src/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
+**Non-virtual handlers**, written once in `src/widgets/terminal/core/layers/Screen.cpp` in terms of the primitives (the template-method pattern). They give `RenderGrid`'s dispatch tables one uniform signature per table:
 
 - **Token handlers**, `void (const PtyData &)`: `onPrintable` (asks `Utf8Codec::width` and calls `combineChar` for width 0, `putChar` otherwise), `onBackspace`, `onTab`, `onCarriageReturn`, `onNewline`, `onEscape`
 - **CSI handlers**, `void (const ParsedAnsi &)`: `cursorUp`, `cursorDown`, `cursorForward`, `cursorBackward`, `cursorToColumn`, `cursorToRow`, `cursorToPosition`, `eraseDisplay`, `eraseLine`, `deleteCharacters`, `insertCharacters`, `eraseCharacters`, `setMargins`, `insertLines`, `deleteLines`, `scrollContentUp`, `scrollContentDown`
@@ -68,7 +68,7 @@ The result is a `std::vector<std::optional<Row>>`, one entry per visual row, whe
 
 ### Rows for the view
 
-`LineBuffer` keeps only the **screen** that the shell addresses (`layout()`, the bottom `height` rows). The scrolled **view** belongs to `Viewport` (`include/layers/Viewport.h`), which holds its top row as a `(line, segment)` anchor and reads the main screen through a const row API on `LineBuffer`:
+`LineBuffer` keeps only the **screen** that the shell addresses (`layout()`, the bottom `height` rows). The scrolled **view** belongs to `Viewport` (`include/widgets/terminal/core/layers/Viewport.h`), which holds its top row as a `(line, segment)` anchor and reads the main screen through a const row API on `LineBuffer`:
 
 - **Navigation:** `screenTop()` (`layout()[0]`, empty with less than a screen of content), `rowAbove(row &)` and `rowBelow(row &)` (one visual row per call, false at the ends), `rowExists(row)`.
 - **Reading:** `cellAtRow(row, col)` (null for an empty or out-of-range cell, like `cellAt`), `cursorRow()` (the cursor's `(line, segment)`).

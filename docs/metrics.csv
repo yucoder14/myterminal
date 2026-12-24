@@ -113,3 +113,4 @@ d10f556,2026-12-23,35,3039,2584,112000,290824,refactor: put a wx-free Terminal f
 3e2b713,2026-12-23,35,3039,2584,112000,290824,docs: note that held keys without accent variants do not repeat
 bcdd26f,2026-12-23,38,3482,2982,130104,311592,feat: decode UTF-8 and draw wide characters and combining marks
 c50f42f,2026-12-23,38,3482,2982,130104,311592,docs: fix Mermaid diagrams that fail to render on GitHub
+bbbd810,2026-12-23,38,3482,2982,130104,311592,docs: split the code map into map/ and refresh CLAUDE.md
