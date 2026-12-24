@@ -72,7 +72,7 @@ flowchart LR
 
 ## Input path: from the keyboard to the shell
 
-`wxTerminal::processKeyPress` (`wxEVT_CHAR`) works out the character, or which arrow was pressed, and asks `Terminal` for the bytes: `terminal.typeText(c)` (the character as UTF-8) or `terminal.typeArrow(Arrow::UP …)` (`enum class Arrow` in `include/widgets/terminal/core/values/Keys.h`). Both return the view to the bottom (`Viewport::scrollToBottom`), so typing while scrolled back returns to the live screen. `processKeyPress` passes the bytes to `shell.write`; a key that produces none writes nothing. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
+`wxTerminal::processKeyPress` (`wxEVT_CHAR`) first offers the key to its pane as `EVT_TERMINAL_KEY`, a copy of the event that propagates up the window chain. A `MultiPane` may take it (synced input, see [feats/panes.md](feats/panes.md)); a `SinglePane` lets it through. If nothing handles it, `wxTerminal::type` works out the character, or which arrow was pressed, and asks `Terminal` for the bytes: `terminal.typeText(c)` (the character as UTF-8) or `terminal.typeArrow(Arrow::UP …)` (`enum class Arrow` in `include/widgets/terminal/core/values/Keys.h`). Both return the view to the bottom (`Viewport::scrollToBottom`), so typing while scrolled back returns to the live screen. `type` passes the bytes to `shell.write`; a key that produces none writes nothing. The widget never draws typed characters itself. They appear only when the shell echoes them back through the output path, as in a real terminal.
 
 | Key | Bytes sent |
 |---|---|

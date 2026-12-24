@@ -22,6 +22,7 @@ public:
 
 	void render(wxPaintEvent &event);
 	void processKeyPress(wxKeyEvent &event);
+	void type(const wxKeyEvent &event);
 	void onResize(wxSizeEvent &event);
 	void onMouseWheel(wxMouseEvent &event);
 	void onMouseButton(wxMouseEvent &event);
@@ -30,6 +31,7 @@ public:
 
 	void setColors(const Setting &settings);
 	void setFont(const Setting &settings);
+	wxSize cellSize() const;
 
 private:
 	void onShellExit();

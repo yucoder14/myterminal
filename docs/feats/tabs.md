@@ -10,12 +10,13 @@ The app can open several windows. Each holds one or more pages, and each page is
 | `Pages<Page>` | `include/widgets/pages/Pages.h`, `src/widgets/pages/Pages.cpp` | Abstract base of both containers. It creates pages, posts and handles close requests, and sends the removal events. It keeps no list of pages. The app uses it as `Pages<Pane>`. |
 | `Books<Page>` | `include/widgets/pages/Books.h`, `src/widgets/pages/Books.cpp` | Tabbed container: a `wxAuiNotebook` and a `Pages`. Its style is `TAB_STYLE`: tabs on top, reordering by drag, and a × on the active tab. AUI's default also splits the notebook into panes when a tab is dragged to an edge, closes a tab on middle-click and shows scroll buttons when the tabs overflow; those flags are left out. AUI still scrolls the tab bar to keep the selected tab visible. |
 | `SinglePage<Page>` | `include/widgets/pages/SinglePage.h`, `src/widgets/pages/SinglePage.cpp` | One-page container: a `wxPanel` with a sizer and a `Pages`. It is the old single-terminal window, kept for testing. |
-| `Pane` | `include/widgets/panes/Pane.h`, `src/widgets/panes/Pane.cpp` | Abstract page: a `wxWindow` with a sizer that owns its terminals (`terminals`). It forwards focus to its active terminal, and closes a terminal when the terminal asks. |
-| `SinglePane` | `include/widgets/panes/SinglePane.h`, `src/widgets/panes/SinglePane.cpp` | A pane that holds exactly one `wxTerminal`. |
+| `Pane` | `include/widgets/panes/Pane.h`, `src/widgets/panes/Pane.cpp` | Abstract page: a `wxWindow` that owns its terminals (`terminals`). It forwards focus to its active terminal, closes a terminal when the terminal asks, and closes its active terminal on ⌘W (`closeActive`). |
+| `SinglePane` | `include/widgets/panes/SinglePane.h`, `src/widgets/panes/SinglePane.cpp` | A pane that holds exactly one `wxTerminal`. Used with `--single`. |
+| `MultiPane` | `include/widgets/panes/MultiPane.h`, `src/widgets/panes/MultiPane.cpp` | The pane of every tab: terminals split into a tree. See [panes.md](panes.md). |
 | `wxTerminal` | `src/widgets/terminal/wxTerminal.cpp` | A terminal. When its shell exits, it asks its pane to close it. |
 | `WindowDestroyer` | `include/widgets/WindowDestroyer.h`, `src/widgets/WindowDestroyer.cpp` | `std::unique_ptr` deleter that calls `Destroy()`, for every wx window the app or a pane owns. |
-| Events | `include/widgets/Events.h` | `EVT_PAGE_CLOSE_REQUEST`, `EVT_PAGE_REMOVED`, `EVT_PAGES_EMPTY`, `EVT_TERMINAL_CLOSE_REQUEST` |
-| Menu ids | `include/Menu.h` | `ID_NEW_TAB`, `ID_NEW_WINDOW`, `ID_CLOSE_TAB`, `ID_NEXT_TAB`, `ID_PREV_TAB`, `ID_SELECT_TAB_FIRST` … `+8` |
+| Events | `include/widgets/Events.h` | `EVT_PAGE_CLOSE_REQUEST`, `EVT_PAGE_REMOVED`, `EVT_PAGES_EMPTY`, `EVT_TERMINAL_CLOSE_REQUEST`, and `EVT_TERMINAL_KEY`, `EVT_TERMINAL_SHIFT_CLICK` for [panes](panes.md) |
+| Menu ids | `include/Menu.h` | `ID_NEW_TAB`, `ID_NEW_WINDOW`, `ID_CLOSE_PANE`, `ID_SPLIT_STACKED`, `ID_SPLIT_SIDE_BY_SIDE`, `ID_NEXT_TAB`, `ID_PREV_TAB`, `ID_SELECT_TAB_FIRST` … `+8` |
 
 The hierarchy is `MyTerminalApp` → `wxFrame` → `Pages<Pane>` (`Books` or `SinglePage`) → `Pane` → `wxTerminal`.
 
@@ -31,6 +32,7 @@ What `MyTerminalApp` calls, all on `Pages<Pane>`:
 template <typename Concrete, typename... Args>
 std::unique_ptr<Concrete> addPage(const wxString &title, Args &&...args);   // make_unique<Concrete>(&self, args...), insertPage, SetFocus
 wxWindow &window();                     // the container as a window (self): for the frame's sizer and to match event objects
+Page *current();                        // the current page as a Page (currentPage() cast), or null
 virtual bool multiplePages() const;     // pure; Books: true, SinglePage: false
 void closeCurrent();                    // post a close request for currentPage()
 void closeAll();                        // remove currentPage() until there is none, without EVT_PAGES_EMPTY
@@ -54,12 +56,12 @@ What a container implements (protected, pure virtual in `Pages`):
 
 ## Panes
 
-A `Pane` is a plain `wxWindow` with a vertical sizer, not a `wxPanel`, whose Tab-key navigation could fight with `wxTerminal`'s `wxWANTS_CHARS`. A `wxWindow` with a sizer re-lays its children out when it is resized.
+A `Pane` is a plain `wxWindow`, not a `wxPanel`, whose Tab-key navigation could fight with `wxTerminal`'s `wxWANTS_CHARS`. `Pane` itself lays nothing out: `SinglePane` gives itself a vertical sizer, which re-lays its terminal out when it is resized, and `MultiPane` places its terminals by hand (see [panes.md](panes.md)).
 
 - **Terminals.** `terminals` is a protected `std::vector<std::unique_ptr<wxTerminal, WindowDestroyer>>`; the terminals are child windows of the pane. `SinglePane`'s constructor creates one `wxTerminal` with `std::make_unique`, adds it to the sizer with `1, wxEXPAND`, and moves it into `terminals`.
 - **Focus.** `Pages::addPage` and `Books::onPageChanged` focus the page. `Pane::SetFocus` (an override, so it keeps the wx name) forwards to `activeTerminal()`. `activeTerminal()` is pure virtual and returns a pointer, null when the pane has no terminal left; then the pane focuses itself. `SinglePane` returns its one terminal.
 - **Closing a terminal.** `wxTerminal::requestClose` posts `EVT_TERMINAL_CLOSE_REQUEST` with itself as the event object. The event is not handled by the terminal, so it goes up to the pane, whose `onTerminalCloseRequest`:
-  1. finds the terminal in `terminals` and erases it, which destroys it;
+  1. finds the terminal in `terminals`, calls the `terminalRemoved` hook (a no-op in `Pane`; `MultiPane` takes the pane out of its tree), and erases it, which destroys it;
   2. if `terminals` is now empty, posts `EVT_PAGE_CLOSE_REQUEST` with the pane as the event object. That request goes up to the container, which removes the pane as above.
 
   The handler does not call `Skip()`, so the terminal's request stops at the pane.
@@ -70,7 +72,7 @@ wx deletes a window's children along with it, but the panes belong to the app an
 
 1. **A container never destroys a page.** `Books::detachPage` uses `RemovePage`, not `DeletePage`, and `SinglePage::detachPage` detaches the page from its sizer. The page is hidden but is still a child of the container. `Pages::removePage` then sends `EVT_PAGE_REMOVED` *synchronously* (`ProcessWindowEvent`). The app finds the page's window by its parent (the page is still a child of its container, and `findWindow` matches `&pages->window()`), erases the pane from that window's `panes`, and that `std::unique_ptr`'s `WindowDestroyer` calls `Destroy()`. `Destroy()` deletes a child window at once, so the pane is gone before anything else can delete it.
 2. **A pane destroys its terminals before wx can.** Destroying a pane destroys its `terminals` member, and each terminal through `Destroy()`, before the `wxWindow` base destructor deletes the remaining children. So each terminal is destroyed once.
-3. **Every close takes that path.** The shell exiting, ⌘W, the tab's × and closing a frame all end in the container's removal. So no `panes` list ever holds a window that wx has already deleted, and when the last frame closes every container is empty.
+3. **Every close takes that path.** The shell exiting, ⌘W, the tab's × and closing a frame all end in the terminal's or the container's removal. So no `panes` list ever holds a window that wx has already deleted, and when the last frame closes every container is empty.
 
 The events need no back-pointers. A `wxCommandEvent` that a window does not handle goes to its parent, and from the top-level frame on to `wxTheApp`. So `EVT_PAGE_REMOVED` sent by the container goes through the frame and reaches the app's handler, which `OnInit` binds once.
 
@@ -89,7 +91,7 @@ A posted request whose page or terminal is already gone is not found (`detachPag
   2. adds a new menu bar (`makeMenuBar`);
   3. binds the frame's menu ids and its `wxEVT_CLOSE_WINDOW` (`bindMenu`);
   4. shows the frame, stores `AppWindow{frame, pages, panes}` with an empty `panes`, and calls `newPane`.
-- **`newPane(pages)`.** It calls `pages.addPage<SinglePane>("bash")`. The container creates the `SinglePane` with `std::make_unique` as its own child (the pane creates its terminal), adds it, selects it and focuses it, and returns the `std::unique_ptr`. The app finds the `AppWindow` for `pages` and moves it straight into that window's `panes`, so ownership is never held by a raw pointer. The `std::unique_ptr<SinglePane>` converts to `std::unique_ptr<Pane, WindowDestroyer>` because `WindowDestroyer` can be built from a `std::default_delete`.
+- **`newPane(pages)`.** It calls `pages.addPage<MultiPane>("bash")`, or `addPage<SinglePane>` with `--single`. The container creates the pane with `std::make_unique` as its own child (the pane creates its terminal), adds it, selects it and focuses it, and returns the `std::unique_ptr`. The app finds the `AppWindow` for `pages` and moves it straight into that window's `panes`, so ownership is never held by a raw pointer. The `std::unique_ptr<MultiPane>` (or `<SinglePane>`) converts to `std::unique_ptr<Pane, WindowDestroyer>` because `WindowDestroyer` can be built from a `std::default_delete`.
 - **New Tab (⌘T)** goes to `newTab`. When `pages.multiplePages()` is true, it adds a pane to that frame's container; with `SinglePage` it opens a new window.
 - **New Window (⌘N)** calls `newWindow()`.
 
@@ -133,7 +135,7 @@ sequenceDiagram
 ```
 
 - **The shell exits.** `onShellExit` deletes the fd source, closes the shell, and posts `EVT_TERMINAL_CLOSE_REQUEST` (`requestClose`). The same happens if `spawn` fails in the constructor. The pane destroys the terminal; a `SinglePane` is then empty and asks to be closed.
-- **⌘W** calls `closeCurrent()`, which posts `EVT_PAGE_CLOSE_REQUEST` for the current pane. Removing the pane destroys all its terminals.
+- **⌘W** (Close, `ID_CLOSE_PANE`) calls `pages.current()->closeActive()`, which posts `EVT_TERMINAL_CLOSE_REQUEST` for the pane's active terminal, exactly as if its shell had exited. In a `MultiPane` the other panes take its space; the tab closes with its last terminal. A `SinglePane` closes at once. `closeCurrent()` is no longer bound to a key.
 - **The tab's ×.** AUI sends `wxEVT_AUINOTEBOOK_PAGE_CLOSE`; `Books::onTabClose` vetoes it and posts the request (`Pages::requestClose`).
 - **The last page goes.** The container sends `EVT_PAGES_EMPTY`. `onPagesEmpty` finds the `AppWindow` whose container sent it and closes its frame.
 - **Closing a frame** (its close button, `Close`, or Quit, which closes every frame) calls `closeWindow` from the frame's `wxEVT_CLOSE_WINDOW`:

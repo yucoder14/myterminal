@@ -11,20 +11,20 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 | Map file | Types (and other symbols) |
 |---|---|
 | [`MyTerminalApp`](map/MyTerminalApp.md) | `MyTerminalApp`, `MyTerminalApp::AppWindow` (12 functions, 1 constant) |
-| [`Menu`](map/Menu.md) | — (7 constants) |
+| [`Menu`](map/Menu.md) | — (9 constants) |
 
 ## `widgets/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/Events`](map/widgets/Events.md) | — (4 event types) |
+| [`widgets/Events`](map/widgets/Events.md) | — (6 event types) |
 | [`widgets/WindowDestroyer`](map/widgets/WindowDestroyer.md) | `WindowDestroyer` (3 functions) |
 
 ## `widgets/pages/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (18 functions) |
+| [`widgets/pages/Pages`](map/widgets/pages/Pages.md) | `Pages<Page>` (19 functions) |
 | [`widgets/pages/Books`](map/widgets/pages/Books.md) | `Books<Page>` (10 functions, 1 constant) |
 | [`widgets/pages/SinglePage`](map/widgets/pages/SinglePage.md) | `SinglePage<Page>` (5 functions) |
 
@@ -32,8 +32,18 @@ Line numbers are a snapshot: when code moves, update the matching file in `map/`
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/panes/Pane`](map/widgets/panes/Pane.md) | `Pane` (4 functions) |
+| [`widgets/panes/Pane`](map/widgets/panes/Pane.md) | `Pane` (7 functions) |
 | [`widgets/panes/SinglePane`](map/widgets/panes/SinglePane.md) | `SinglePane` (2 functions) |
+| [`widgets/panes/MultiPane`](map/widgets/panes/MultiPane.md) | `MultiPane` (28 functions) |
+
+## `widgets/panes/core/`
+
+The wx-free half of the panes: the split layout.
+
+| Map file | Types (and other symbols) |
+|---|---|
+| [`widgets/panes/core/Panes`](map/widgets/panes/core/Panes.md) | `Orientation`, `Direction`, `Rect`, `Sash` (13 constants) |
+| [`widgets/panes/core/SplitTree`](map/widgets/panes/core/SplitTree.md) | `SplitTree`, `SplitTree::Node`, `SplitTree::Step` (21 functions) |
 
 ## `widgets/terminal/`
 
@@ -41,7 +51,7 @@ The wx half of the terminal widget.
 
 | Map file | Types (and other symbols) |
 |---|---|
-| [`widgets/terminal/wxTerminal`](map/widgets/terminal/wxTerminal.md) | `wxTerminal` (21 functions) |
+| [`widgets/terminal/wxTerminal`](map/widgets/terminal/wxTerminal.md) | `wxTerminal` (23 functions) |
 
 ## `widgets/terminal/core/shell/`
 

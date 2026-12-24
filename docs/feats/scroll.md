@@ -80,7 +80,7 @@ The view is anchored by its **top** row, not by a distance from the bottom. Outp
 | Trigger | Where | What happens |
 |---|---|---|
 | Scrolling down to the screen's top row | `Viewport::scroll` → `followsBottom()` | `top` is cleared |
-| A key that sends bytes | `wxTerminal::processKeyPress` → `Terminal::typeText` / `typeArrow` → `Viewport::scrollToBottom` | The view returns to the bottom before the bytes are written |
+| A key that sends bytes | `wxTerminal::processKeyPress` → `wxTerminal::type` → `Terminal::typeText` / `typeArrow` → `Viewport::scrollToBottom` | The view returns to the bottom before the bytes are written |
 | `ESC [ 3 J` (erase scrollback) | `LineBuffer::eraseInDisplay(EraseMode::SCROLLBACK)` increments `history_epoch`; `Viewport::update` sees it | The lines before the anchor are gone, so the view returns to the bottom |
 | Switching to the alternate screen | `Viewport::update`, called by `Terminal::feed` after `formatRawData` | `top` is cleared while the alternate screen is active, so leaving vim shows the live screen |
 

@@ -26,6 +26,7 @@ public:
 	std::unique_ptr<Concrete> addPage(const wxString &title, Args &&...args);
 
 	wxWindow &window();
+	Page *current();
 	virtual bool multiplePages() const = 0;
 	void closeCurrent();
 	void closeAll();

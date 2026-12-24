@@ -8,4 +8,4 @@ A [`Pane`](Pane.md) that holds exactly one `wxTerminal`.
 |---|---|---|---|
 | `SinglePane` | class | `include/widgets/panes/SinglePane.h:13` | — |
 | `SinglePane::SinglePane` | constructor | `include/widgets/panes/SinglePane.h:15` | inline |
-| `SinglePane::activeTerminal` | override | `include/widgets/panes/SinglePane.h:23` | `src/widgets/panes/SinglePane.cpp:3` |
+| `SinglePane::activeTerminal` | override | `include/widgets/panes/SinglePane.h:24` | `src/widgets/panes/SinglePane.cpp:3` |

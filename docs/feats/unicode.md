@@ -62,7 +62,7 @@ sequenceDiagram
 
 ## Input
 
-`wxTerminal::processKeyPress` passes `event.GetUnicodeKey()` whole to `Terminal::typeText(char32_t)`, which returns the view to the bottom and returns `Utf8Codec::encode(c)`: 1 to 4 bytes of UTF-8, with surrogates and values above U+10FFFF replaced by U+FFFD. Characters composed by an input method (Korean, accented letters) arrive the same way, one `wxEVT_CHAR` per character.
+`wxTerminal::type` (called from `processKeyPress`) passes `event.GetUnicodeKey()` whole to `Terminal::typeText(char32_t)`, which returns the view to the bottom and returns `Utf8Codec::encode(c)`: 1 to 4 bytes of UTF-8, with surrogates and values above U+10FFFF replaced by U+FFFD. Characters composed by an input method (Korean, accented letters) arrive the same way, one `wxEVT_CHAR` per character.
 
 ## State
 

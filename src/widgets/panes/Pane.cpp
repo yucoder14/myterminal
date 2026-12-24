@@ -11,6 +11,22 @@ void Pane::SetFocus() {
 	}
 }
 
+void Pane::closeActive() {
+	wxTerminal *terminal = activeTerminal();
+	if (terminal == nullptr) {
+		return;
+	}
+	wxCommandEvent request(EVT_TERMINAL_CLOSE_REQUEST);
+	request.SetEventObject(terminal);
+	wxPostEvent(this, request);
+}
+
+void Pane::split(Orientation WXUNUSED(orientation)) {
+}
+
+void Pane::terminalRemoved(wxTerminal &WXUNUSED(terminal)) {
+}
+
 void Pane::onTerminalCloseRequest(wxCommandEvent &event) {
 	wxObject *closed = event.GetEventObject();
 	auto terminal = std::find_if(terminals.begin(), terminals.end(),
@@ -18,6 +34,7 @@ void Pane::onTerminalCloseRequest(wxCommandEvent &event) {
 	if (terminal == terminals.end()) {
 		return;
 	}
+	terminalRemoved(**terminal);
 	terminals.erase(terminal);
 
 	if (terminals.empty()) {

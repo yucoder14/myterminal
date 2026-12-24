@@ -6,7 +6,7 @@ Things that are part of the current wiring and that anyone changing the code sho
 
 ## Input and output
 
-- **The return value of `write()` is not checked** in `processKeyPress`, so a partial or failed write to the pty is silently dropped.
+- **The return value of `write()` is not checked** in `wxTerminal::type`, so a partial or failed write to the pty is silently dropped.
 - **Held keys without accent variants do not repeat.** With macOS press-and-hold on (`ApplePressAndHoldEnabled`, the default), holding `j`, `m`, `b`, `x`, `v`, `q` or a digit sends one character instead of a stream. wxOSX passes keys through Cocoa's text input (`interpretKeyEvents`), so held keys go to the press-and-hold input method (InputMethodKit). myterminal runs as an unbundled executable and cannot reach that service reliably (the console logs `error messaging the mach port for IMKCFRunLoopWakeUpReliable`), so the repeats never arrive as `wxEVT_CHAR`. Workaround: launch with `./build/myterminal -ApplePressAndHoldEnabled NO`. Possible fixes: turn the setting off for the app at startup (`CFPreferencesSetAppValue` from C++, or `NSUserDefaults registerDefaults:` from Objective-C++); resend the first press's bytes on `wxEVT_KEY_DOWN` auto-repeats (`wxKeyEvent::IsAutoRepeat()`) so Cocoa never sees them; or package the app as a `.app` bundle.
 
 ## Screen model
@@ -26,6 +26,15 @@ Things that are part of the current wiring and that anyone changing the code sho
 - **A huge CSI number throws.** `ParsedAnsi` reads each run of digits with `std::stoi`, which throws `std::out_of_range` for a number that does not fit in an `int`, and nothing catches it.
 - **Character sets, the keypad mode and reset are ignored.** `ESC ( 0` (line-drawing characters) is parsed but not applied, so box-drawing shows as plain letters such as `q` and `x`. `ESC =`/`ESC >` and the full reset `ESC c` are ignored. OSC, DCS and the other control strings are dropped whole, so a window title (`ESC ] 0 ; title BEL`) is never shown.
 - **Bracketed paste (`CSI ?2004 h`) is ignored.** The terminal has no paste yet, so there is nothing to bracket.
+
+## Panes
+
+- **Pane keys take keys from the shell in tabs.** In a `MultiPane`, Option+:, Option+", Option+arrow (bash's and zsh's word movement in some setups), Ctrl+Option+arrow, Shift+arrow and Option+s never reach the program. `--single` windows keep every key.
+- **The split keys fall back to US key positions.** Option+: and Option+" are matched on the character when wx reports it, else on the `;` and `'` keys with Shift, which is where `:` and `"` sit on a US layout. Option+s is matched on the key code `'S'`, because Option composes a different character (ß) on macOS.
+- **Dragging a divider resizes the shells on every mouse move.** Each `relayout` sets the panes' sizes, and each terminal whose rows or columns change sends `TIOCSWINSZ`, so a full-screen program redraws many times during a drag.
+- **A Shift+click is not reported to the program.** It toggles the pane's selection instead, so the program sees the button's release without its press.
+- **Sync sends keys, not pastes or mouse events.** Only keystrokes go to the synced panes. Mouse and wheel events go to the pane under the pointer.
+- **The layout is not saved.** A tab's splits, ratios, selection and sync are lost when the tab closes; there is no way to move a pane to another tab or swap two panes.
 
 ## Mouse
 

@@ -41,7 +41,8 @@ Code is grouped by widget. `MyTerminalApp` (the `wxApp` entry point) sits at the
 | top level | `MyTerminalApp` (the app: frames, containers, menu bar, ownership of panes) and `Menu.h` (menu ids) | `widgets/`, and wx |
 | `widgets/` | `Events.h`: the custom event types the widgets and the app share; `WindowDestroyer`: the `std::unique_ptr` deleter for wx windows | wx |
 | `widgets/pages/` | the page containers: `Pages`, their abstract base; `Books`, with tabs (`wxAuiNotebook`); `SinglePage`, with one page | `widgets/Events.h`, and wx |
-| `widgets/panes/` | the pages: `Pane`, the abstract base that owns terminals; `SinglePane`, with one terminal | `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/terminal/`, and wx |
+| `widgets/panes/` | the pages: `Pane`, the abstract base that owns terminals; `SinglePane`, with one terminal; `MultiPane`, with terminals split into a tree | `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/panes/core/`, `widgets/terminal/`, and wx |
+| `widgets/panes/core/` | the panes' wx-free layout: `Panes.h` (layout types, sizes, pane keys, frame colours) and `SplitTree` | the standard library and `widgets/terminal/core/values/` |
 | `widgets/terminal/` | the terminal widget's wx half: `wxTerminal` | `widgets/terminal/core/`, and wx |
 | `widgets/terminal/core/values/` | enums, constants and plain structs grouped by topic (`Cell.h`, `Color.h`, `Commands.h`, `Keys.h`, `Mouse.h`, `Reports.h`, `Setting.h`, `Tokens.h`, `Unicode.h`); header only | the standard library and other `values/` headers |
 | `widgets/terminal/core/parsers/` | turning bytes into tokens and commands (`PtyParser`, `ParsedAnsi`, `Utf8Codec`) | `values/` |

@@ -27,6 +27,11 @@ wxWindow &Pages<Page>::window() {
 }
 
 template <typename Page>
+Page *Pages<Page>::current() {
+	return static_cast<Page *>(currentPage());
+}
+
+template <typename Page>
 void Pages<Page>::closeCurrent() {
 	wxWindow *page = currentPage();
 	if (page) {

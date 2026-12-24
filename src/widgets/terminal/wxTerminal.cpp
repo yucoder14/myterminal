@@ -174,6 +174,16 @@ void wxTerminal::render(wxPaintEvent &WXUNUSED(event)) {
 }
 
 void wxTerminal::processKeyPress(wxKeyEvent &event) {
+	wxKeyEvent typed(event);
+	typed.SetEventType(EVT_TERMINAL_KEY);
+	typed.SetEventObject(this);
+	typed.ResumePropagation(wxEVENT_PROPAGATE_MAX);
+	if (!ProcessWindowEvent(typed)) {
+		type(event);
+	}
+}
+
+void wxTerminal::type(const wxKeyEvent &event) {
 	std::string out;
 
 	wxChar unicode = event.GetUnicodeKey();
@@ -231,6 +241,13 @@ void wxTerminal::onMouseWheel(wxMouseEvent &event) {
 }
 
 void wxTerminal::onMouseButton(wxMouseEvent &event) {
+	if (event.GetEventType() == wxEVT_LEFT_DOWN && event.ShiftDown()) {
+		wxCommandEvent click(EVT_TERMINAL_SHIFT_CLICK);
+		click.SetEventObject(this);
+		if (ProcessWindowEvent(click)) {
+			return;
+		}
+	}
 	if (event.ButtonDown()) {
 		SetFocus();
 	}
@@ -323,6 +340,10 @@ void wxTerminal::setFont(const Setting &settings) {
 
 	fitGridToWindow();
 	Refresh();
+}
+
+wxSize wxTerminal::cellSize() const {
+	return wxSize(font_width, font_height);
 }
 
 void wxTerminal::fitGridToWindow() {

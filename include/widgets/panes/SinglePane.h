@@ -14,6 +14,7 @@ class SinglePane : public Pane {
 public:
 	explicit SinglePane(wxWindow *parent)
 	: Pane(parent) {
+		SetSizer(std::make_unique<wxBoxSizer>(wxVERTICAL).release());
 		std::unique_ptr<wxTerminal, WindowDestroyer> terminal =
 				std::make_unique<wxTerminal>(this, wxID_ANY, wxDefaultPosition, wxDefaultSize);
 		GetSizer()->Add(terminal.get(), 1, wxEXPAND);

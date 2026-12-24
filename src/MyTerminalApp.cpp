@@ -9,6 +9,7 @@
 #include "widgets/Events.h"
 #include "widgets/pages/Books.h"
 #include "widgets/pages/SinglePage.h"
+#include "widgets/panes/MultiPane.h"
 #include "widgets/panes/SinglePane.h"
 
 bool MyTerminalApp::OnInit() {
@@ -47,8 +48,13 @@ void MyTerminalApp::newWindow() {
 
 void MyTerminalApp::newPane(Pages<Pane> &pages) {
 	AppWindow *window = findWindow(&pages.window());
-	if (window) {
+	if (!window) {
+		return;
+	}
+	if (single_page) {
 		window->panes.emplace_back(pages.addPage<SinglePane>(wxT("bash")));
+	} else {
+		window->panes.emplace_back(pages.addPage<MultiPane>(wxT("bash")));
 	}
 }
 
@@ -84,7 +90,24 @@ void MyTerminalApp::closeAllWindows() {
 void MyTerminalApp::bindMenu(wxFrame &frame, Pages<Pane> &pages) {
 	frame.Bind(wxEVT_CLOSE_WINDOW, [this, &frame](wxCloseEvent &) { closeWindow(frame); });
 	frame.Bind(wxEVT_MENU, [this, &pages](wxCommandEvent &) { newTab(pages); }, ID_NEW_TAB);
-	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) { pages.closeCurrent(); }, ID_CLOSE_TAB);
+	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) {
+		Pane *pane = pages.current();
+		if (pane != nullptr) {
+			pane->closeActive();
+		}
+	}, ID_CLOSE_PANE);
+	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) {
+		Pane *pane = pages.current();
+		if (pane != nullptr) {
+			pane->split(Orientation::STACKED);
+		}
+	}, ID_SPLIT_STACKED);
+	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) {
+		Pane *pane = pages.current();
+		if (pane != nullptr) {
+			pane->split(Orientation::SIDE_BY_SIDE);
+		}
+	}, ID_SPLIT_SIDE_BY_SIDE);
 	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) { pages.selectNext(); }, ID_NEXT_TAB);
 	frame.Bind(wxEVT_MENU, [&pages](wxCommandEvent &) { pages.selectPrevious(); }, ID_PREV_TAB);
 	for (std::size_t i = 0; i < TAB_SHORTCUTS; ++i) {
@@ -98,7 +121,10 @@ std::unique_ptr<wxMenuBar> MyTerminalApp::makeMenuBar() const {
 	shell_menu->Append(ID_NEW_TAB, wxT("New Tab\tCtrl+T"));
 	shell_menu->Append(ID_NEW_WINDOW, wxT("New Window\tCtrl+N"));
 	shell_menu->AppendSeparator();
-	shell_menu->Append(ID_CLOSE_TAB, wxT("Close Tab\tCtrl+W"));
+	shell_menu->Append(ID_SPLIT_STACKED, wxT("Split Top and Bottom"));
+	shell_menu->Append(ID_SPLIT_SIDE_BY_SIDE, wxT("Split Side by Side"));
+	shell_menu->AppendSeparator();
+	shell_menu->Append(ID_CLOSE_PANE, wxT("Close\tCtrl+W"));
 	shell_menu->Append(wxID_EXIT);
 
 	std::unique_ptr<wxMenu> window_menu = std::make_unique<wxMenu>();

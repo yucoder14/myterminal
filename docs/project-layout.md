@@ -11,12 +11,12 @@ README.md             goals checklist, prerequisites, build steps
 notes.md              learning notes and research log
 docs/                 detailed design documentation
   metrics.csv         code and binary size at every commit, written by tools/metrics.sh
-  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md, tabs.md)
+  feats/              one write-up per feature, tracing it end to end (scroll.md, colors.md, vim.md, unicode.md, tabs.md, panes.md)
 include/                           all headers; MyTerminalApp at the top, each widget in its own directory under widgets/
   MyTerminalApp.h                  MyTerminalApp: the wxApp; frames, containers (Pages<Pane>, Books or SinglePage with --single), menu bar, owns each frame's panes
-  Menu.h                           menu ids (ID_NEW_TAB, ID_CLOSE_TAB, …) and TAB_SHORTCUTS
+  Menu.h                           menu ids (ID_NEW_TAB, ID_CLOSE_PANE, …) and TAB_SHORTCUTS
   widgets/                         one directory per widget
-    Events.h                       EVT_PAGE_CLOSE_REQUEST, EVT_PAGE_REMOVED, EVT_PAGES_EMPTY, EVT_TERMINAL_CLOSE_REQUEST: events shared by the widgets and the app
+    Events.h                       EVT_PAGE_CLOSE_REQUEST, EVT_PAGE_REMOVED, EVT_PAGES_EMPTY, EVT_TERMINAL_CLOSE_REQUEST, EVT_TERMINAL_KEY, EVT_TERMINAL_SHIFT_CLICK: events shared by the widgets and the app
     WindowDestroyer.h              WindowDestroyer: std::unique_ptr deleter that calls Destroy() on a wx window
     pages/                         the page containers (class templates; definitions in their .cpp)
       Pages.h                      Pages<Page>: abstract base; adds pages, posts and handles close requests, sends the removal events
@@ -24,7 +24,11 @@ include/                           all headers; MyTerminalApp at the top, each w
       SinglePage.h                 SinglePage<Page>: wxPanel + Pages holding one page, for testing
     panes/                         the pages: panes that own terminals
       Pane.h                       Pane: abstract wxWindow that owns its terminals, forwards focus and closes a terminal on request
-      SinglePane.h                 SinglePane: a Pane with exactly one wxTerminal
+      SinglePane.h                 SinglePane: a Pane with exactly one wxTerminal (used with --single)
+      MultiPane.h                  MultiPane: a Pane with terminals split into a tree; pane keys, divider drag, selection, synced input
+      core/                        wx-free: the split layout
+        Panes.h                    Orientation, Direction, Rect, Sash, sizes, pane keys, frame colours
+        SplitTree.h                SplitTree: binary tree of splits; rects, dividers, neighbours, resizing
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.h                 wxTerminal: the widget (fd event source, wx events → Terminal calls, painting, resize)
       core/                        wx-free: the standard library and POSIX only
@@ -63,8 +67,11 @@ src/                               one .cpp per header that has out-of-line defi
       Books.cpp                    Books' template definitions (guarded, included by Books.h)
       SinglePage.cpp               SinglePage's template definitions (guarded, included by SinglePage.h)
     panes/
-      Pane.cpp                     Pane: focus forwarding, closing a terminal
+      Pane.cpp                     Pane: focus forwarding, closing a terminal (closeActive, terminalRemoved hook)
       SinglePane.cpp               SinglePane: its active terminal
+      MultiPane.cpp                MultiPane: layout, focus, pane keys, Ctrl+a prefix, sync, divider drag, painting the frames
+      core/
+        SplitTree.cpp              SplitTree: split, remove, layout, sashes, neighbour, resize
     terminal/                      the terminal widget: wx half at the top, wx-free half in core/
       wxTerminal.cpp               wxTerminal: fd event source, key input, render, resize, shell exit
       core/                        wx-free: the standard library and POSIX only
@@ -96,7 +103,7 @@ build/                ignored by git: CMake build tree
 
 ## Organizing rules
 
-- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` and `Menu.h` at the top; `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/pages/`, `widgets/panes/`; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
+- Declarations go in `include/` and definitions in `src/`, each in the sub-directory for its widget and role (`MyTerminalApp` and `Menu.h` at the top; `widgets/Events.h`, `widgets/WindowDestroyer.h`, `widgets/pages/`, `widgets/panes/` with `widgets/panes/core/` for the wx-free split layout; `widgets/terminal/` for `wxTerminal` and `widgets/terminal/core/{values,parsers,layers,shell}/` for the wx-free code); a `.cpp` sits in the same sub-directory as its header. See [conventions.md](conventions.md#directories).
 - **Classes one per file, values by topic.** A class with behaviour has its own header and `.cpp`, named after it (`RenderGrid.h`, `RenderGrid.cpp`). Plain structs, enums and constants are grouped by topic in `widgets/terminal/core/values/` (`Mouse.h`, `Color.h`, …). See [conventions.md](conventions.md#files).
 - A class has exactly one `.cpp` file. For a class template (`Pages`, `Books`, `SinglePage`) the header includes its `.cpp`, whose definitions are guarded by `MYTERMINAL_<NAME>_TEMPLATE` so it compiles to nothing on its own. See [conventions.md](conventions.md#files).
 - The topic headers in `widgets/terminal/core/values/` and `widgets/terminal/core/layers/Handlers.h` have no `.cpp`.
